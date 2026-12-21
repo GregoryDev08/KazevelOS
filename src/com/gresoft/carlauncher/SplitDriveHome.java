@@ -48,6 +48,7 @@ final class SplitDriveHome extends PctLayout implements ThemeOverlay {
     private final TextView song, artist, timeLine;
     private final LuxuryHome.Bar progress;
     private final ImageButton btnPlay;
+    private final View mediaCard;
 
     SplitDriveHome(WebHomeActivity activity, MiniMap map, FrameLayout mapFrame, ImageView arrow) {
         super(activity);
@@ -140,7 +141,7 @@ final class SplitDriveHome extends PctLayout implements ThemeOverlay {
         addView(odoTouch);
 
         // ----- Tarjeta central: reproductor -----
-        view("66.2,31,32.6,33", round(ThemeConfig.SPL_CARD, ThemeConfig.SPL_BORDER, 22));
+        mediaCard = view("66.2,31,32.6,33", round(ThemeConfig.SPL_CARD, ThemeConfig.SPL_BORDER, 22));
         cover = new ImageView(a);
         cover.setTag("67.8,33.2,8,14.2");
         cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -211,11 +212,12 @@ final class SplitDriveHome extends PctLayout implements ThemeOverlay {
         v.setClipToOutline(true);
     }
 
-    private void view(String tag, Drawable bg) {
+    private View view(String tag, Drawable bg) {
         View v = new View(a);
         v.setTag(tag);
         v.setBackground(bg);
         addView(v);
+        return v;
     }
 
     private TextView text(String s, String tag, int color, boolean bold, int gravity) {
@@ -314,6 +316,11 @@ final class SplitDriveHome extends PctLayout implements ThemeOverlay {
     }
 
     /** Saca el mapa y la flecha de esta capa para que la actividad los devuelva a la pantalla clasica. */
+    @Override
+    public View mediaSwipeView() {
+        return mediaCard;
+    }
+
     @Override
     public void release() {
         removeView(mapContainer);

@@ -49,6 +49,7 @@ final class BentoAmoledHome extends PctLayout implements ThemeOverlay {
     private final TextView source, song, artist, tElapsed, tRemaining;
     private final WaveformProgressView wave;
     private final ImageButton btnPlay;
+    private final View mediaCard;
     private final TextView speed, odo, rangeLabel, fuelLabel;
     private final LuxuryHome.Bar fuelBar;
     private final TextView badge;
@@ -81,7 +82,7 @@ final class BentoAmoledHome extends PctLayout implements ThemeOverlay {
         addView(divider);
 
         // ----- Columna izquierda: multimedia -----
-        card("2,11,31,86", GREEN);
+        mediaCard = card("2,11,31,86", GREEN);
         cover = new ImageView(a);
         cover.setTag("8,13.4,19,33.8");
         cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -215,7 +216,7 @@ final class BentoAmoledHome extends PctLayout implements ThemeOverlay {
         return g;
     }
 
-    private void card(String tag, int color) {
+    private View card(String tag, int color) {
         View v = new View(a);
         v.setTag(tag);
         GradientDrawable halo = outline(0x00000000, (color & 0x00FFFFFF) | 0x26000000, 4, 22);
@@ -224,6 +225,7 @@ final class BentoAmoledHome extends PctLayout implements ThemeOverlay {
         ld.setLayerInset(1, px(2), px(2), px(2), px(2));
         v.setBackground(ld);
         addView(v);
+        return v;
     }
 
     private void capsule(String tag) {
@@ -302,6 +304,16 @@ final class BentoAmoledHome extends PctLayout implements ThemeOverlay {
     @Override
     public View asView() {
         return this;
+    }
+
+    @Override
+    public View mediaSwipeView() {
+        return mediaCard;
+    }
+
+    @Override
+    public View mediaWaveView() {
+        return wave;
     }
 
     @Override

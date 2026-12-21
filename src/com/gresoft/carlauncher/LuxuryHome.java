@@ -52,6 +52,7 @@ final class LuxuryHome extends PctLayout implements ThemeOverlay {
     private final TextView song, artist, tElapsed, tRemaining;
     private final Bar progress;
     private final ImageButton btnPlay;
+    private final View mediaCard;
 
     private String carKey;
 
@@ -141,7 +142,7 @@ final class LuxuryHome extends PctLayout implements ThemeOverlay {
         wxCity = text("", "81.7,59.4,16,3.2,2.0", ThemeConfig.LUX_MUTED, false, Gravity.CENTER_VERTICAL | Gravity.START);
 
         // ----- Reproductor -----
-        card("60.8,65.8,37.8,31.2", 24);
+        mediaCard = card("60.8,65.8,37.8,31.2", 24);
         View playerTouch = new View(a);
         playerTouch.setTag("62,67,9.6,17");
         playerTouch.setOnClickListener(v -> a.openPlayerSourceFromTheme());
@@ -192,6 +193,11 @@ final class LuxuryHome extends PctLayout implements ThemeOverlay {
     public void onLocation(android.location.Location l) { }
 
     @Override
+    public View mediaSwipeView() {
+        return mediaCard;
+    }
+
+    @Override
     public void release() { }
 
     // ---------- Construccion ----------
@@ -209,7 +215,7 @@ final class LuxuryHome extends PctLayout implements ThemeOverlay {
     }
 
     /** Tarjeta de cristal esmerilado: blanco translucido, borde #D5DEE8 y sombra suave por capas. */
-    private void card(String tag, float radiusDp) {
+    private View card(String tag, float radiusDp) {
         View v = new View(a);
         v.setTag(tag);
         GradientDrawable shadow1 = new GradientDrawable();
@@ -225,6 +231,7 @@ final class LuxuryHome extends PctLayout implements ThemeOverlay {
         ld.setLayerInset(2, 0, 0, 0, px(4));
         v.setBackground(ld);
         addView(v);
+        return v;
     }
 
     private TextView text(String s, String tag, int color, boolean bold, int gravity) {

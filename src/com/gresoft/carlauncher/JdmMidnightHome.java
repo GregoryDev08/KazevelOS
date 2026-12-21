@@ -62,6 +62,7 @@ final class JdmMidnightHome extends PctLayout implements ThemeOverlay {
     private final ImageView navIcon, cover;
     private final LuxuryHome.Bar progress;
     private final ImageButton btnPlay;
+    private final View mediaCard;
     private final NeonBtn[] btns = new NeonBtn[4];
     private final String[] btnSlots = {LauncherPrefs.SHORTCUT_NAV, LauncherPrefs.SHORTCUT_PHONE,
             LauncherPrefs.SHORTCUT_RADIO, LauncherPrefs.SHORTCUT_BT};
@@ -179,10 +180,10 @@ final class JdmMidnightHome extends PctLayout implements ThemeOverlay {
         navName = text("Navegación", "89.6,35.2,8.4,4.4,2.2", CYAN, true, Gravity.CENTER_VERTICAL | Gravity.START);
 
         // ----- Reproductor compacto -----
-        View media = new View(a);
-        media.setTag("73,42.4,25.5,16");
-        media.setBackground(outline(0xD90A0F16, 0xFF263042, 1.4f, 14));
-        addView(media);
+        mediaCard = new View(a);
+        mediaCard.setTag("73,42.4,25.5,16");
+        mediaCard.setBackground(outline(0xD90A0F16, 0xFF263042, 1.4f, 14));
+        addView(mediaCard);
         cover = new ImageView(a);
         cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
         cover.setTag("74,44.2,4.8,8.5");
@@ -313,6 +314,11 @@ final class JdmMidnightHome extends PctLayout implements ThemeOverlay {
     @Override
     public View asView() {
         return this;
+    }
+
+    @Override
+    public View mediaSwipeView() {
+        return mediaCard;
     }
 
     @Override

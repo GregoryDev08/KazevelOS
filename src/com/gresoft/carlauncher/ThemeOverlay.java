@@ -27,6 +27,12 @@ interface ThemeOverlay {
 
     void onLocation(Location l);
 
+    /** Vista del bloque de reproductor para detectar deslizar izquierda/derecha (siguiente/anterior). */
+    default View mediaSwipeView() { return null; }
+
+    /** Onda con seek tactil dentro del reproductor (para no pisar el arrastre de progreso). */
+    default View mediaWaveView() { return null; }
+
     /** La actividad esta visible (true) u oculta (false): las capas animadas arrancan/paran sus temporizadores. */
     default void setActive(boolean on) { }
 

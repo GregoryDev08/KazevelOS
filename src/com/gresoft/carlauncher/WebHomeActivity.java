@@ -176,8 +176,9 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
         if (!Odometer.isConfigured(this)) Odometer.setCurrentKm(this, LauncherPrefs.DEFAULT_ODOMETER);
         if (prefs.seenGps() < 0) prefs.setSeenGps(Odometer.prefs(this).getFloat("gps_km", 0f));
 
-        // Servicio de odometro GPS y SCV en segundo plano
+        // Servicio de odometro GPS y SCV en segundo plano + servidor SPP remoto
         startService(new Intent(this, Odometer.class));
+        SppRemoteService.sync(this);
         LoudnessInit.apply(this); // "Volumen" (loudness) de com.jancar.audiosettings activado al encender
 
         lights = new LightsMonitor(this, on -> applyTheme());
@@ -1161,18 +1162,74 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
     // ---------- Velocimetro, combustible, odometro ----------
 
     private GestureDetector driveSwipe;
+    private boolean touchInMediaZone;
+    private boolean mediaSwiped;
+    private float mediaDownX;
+    private float mediaDownY;
 
-    /** Deslizar el inicio hacia la izquierda abre la pantalla de conduccion (velocimetro y mapa grandes). */
+    private static boolean isViewHit(View v, float rawX, float rawY) {
+        if (v == null || v.getVisibility() != View.VISIBLE || v.getWidth() <= 0 || v.getHeight() <= 0) {
+            return false;
+        }
+        int[] loc = new int[2];
+        v.getLocationOnScreen(loc);
+        return rawX >= loc[0] && rawX <= loc[0] + v.getWidth()
+                && rawY >= loc[1] && rawY <= loc[1] + v.getHeight();
+    }
+
+    /**
+     * - Deslizar horizontalmente sobre el reproductor (en cualquiera de los 8 temas): siguiente / anterior cancion.
+     * - Deslizar hacia la izquierda fuera del reproductor: abre la pantalla de conduccion.
+     */
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        int action = ev.getActionMasked();
+        float density = getResources().getDisplayMetrics().density;
+
+        if (action == MotionEvent.ACTION_DOWN) {
+            touchInMediaZone = false;
+            mediaSwiped = false;
+            View mZone = (overlay != null && overlay.mediaSwipeView() != null)
+                    ? overlay.mediaSwipeView() : playerTouch;
+            View wZone = (overlay != null) ? overlay.mediaWaveView() : wave;
+            if (isViewHit(mZone, ev.getRawX(), ev.getRawY())) {
+                boolean onSeekableWave = wZone != null && nowPlaying != null && nowPlaying.canSeek()
+                        && isViewHit(wZone, ev.getRawX(), ev.getRawY());
+                if (!onSeekableWave) {
+                    touchInMediaZone = true;
+                    mediaDownX = ev.getRawX();
+                    mediaDownY = ev.getRawY();
+                }
+            }
+        } else if (action == MotionEvent.ACTION_MOVE && touchInMediaZone && !mediaSwiped) {
+            float dx = ev.getRawX() - mediaDownX;
+            float dy = ev.getRawY() - mediaDownY;
+            if (Math.abs(dx) > 48 * density && Math.abs(dx) > 1.35f * Math.abs(dy)) {
+                mediaSwiped = true;
+                nowPlayingControl(dx < 0 ? 2 : 0);
+                MotionEvent cancel = MotionEvent.obtain(ev);
+                cancel.setAction(MotionEvent.ACTION_CANCEL);
+                super.dispatchTouchEvent(cancel);
+                cancel.recycle();
+                return true;
+            }
+        } else if (mediaSwiped && (action == MotionEvent.ACTION_MOVE
+                || action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)) {
+            if (action != MotionEvent.ACTION_MOVE) {
+                touchInMediaZone = false;
+                mediaSwiped = false;
+            }
+            return true;
+        }
+
         if (driveSwipe == null) {
             driveSwipe = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
                 @Override
                 public boolean onFling(MotionEvent a, MotionEvent e, float vx, float vy) {
                     if (a == null || e == null) return false;
                     float dx = e.getX() - a.getX();
-                    float density = getResources().getDisplayMetrics().density;
-                    if (dx < -120 * density && Math.abs(dx) > 2 * Math.abs(e.getY() - a.getY())) {
+                    float d = getResources().getDisplayMetrics().density;
+                    if (dx < -120 * d && Math.abs(dx) > 2 * Math.abs(e.getY() - a.getY())) {
                         startActivity(new Intent(WebHomeActivity.this, DriveActivity.class));
                         return true;
                     }
@@ -1180,8 +1237,15 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
                 }
             });
         }
-        driveSwipe.onTouchEvent(ev);
-        return super.dispatchTouchEvent(ev);
+        if (!touchInMediaZone && !mediaSwiped) {
+            driveSwipe.onTouchEvent(ev);
+        }
+        boolean handled = super.dispatchTouchEvent(ev);
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            touchInMediaZone = false;
+            mediaSwiped = false;
+        }
+        return handled;
     }
 
     private void setSpeed(int kmhValue) {

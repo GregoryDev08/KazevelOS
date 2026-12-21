@@ -58,6 +58,7 @@ final class OverlandTacticalHome extends PctLayout implements ThemeOverlay {
     private final FuelSeg fuelSeg;
     private final TextView song, artist;
     private final ImageButton btnPlay;
+    private final View mediaCard;
     private final TextView navName;
     private final ImageView navIcon;
     private final RubberKey[] keys = new RubberKey[5];
@@ -146,7 +147,7 @@ final class OverlandTacticalHome extends PctLayout implements ThemeOverlay {
         addView(fuelTouch);
 
         // ----- Barra multimedia compacta -----
-        panel("51,65.2,47,12.8", 12);
+        mediaCard = panel("51,65.2,47,12.8", 12);
         song = text("Nada sonando", "52.8,66.6,25.4,4.8,3.0", TEXT, true, Gravity.CENTER_VERTICAL | Gravity.START);
         artist = text("", "52.8,71.6,25.4,4,2.3", MUTED, false, Gravity.CENTER_VERTICAL | Gravity.START);
         song.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -238,7 +239,7 @@ final class OverlandTacticalHome extends PctLayout implements ThemeOverlay {
     }
 
     /** Panel pizarra con borde fino y remates naranjas tenues (estilo placa tactica). */
-    private void panel(String tag, float radiusDp) {
+    private View panel(String tag, float radiusDp) {
         View v = new View(a);
         v.setTag(tag);
         GradientDrawable base = outline((SLATE & 0x00FFFFFF) | 0xD9000000, EDGE, 1.6f, radiusDp);
@@ -247,6 +248,7 @@ final class OverlandTacticalHome extends PctLayout implements ThemeOverlay {
         ld.setLayerInset(1, px(3), px(3), px(3), px(3));
         v.setBackground(ld);
         addView(v);
+        return v;
     }
 
     private void clip(View v, final float radiusDp) {
@@ -292,6 +294,11 @@ final class OverlandTacticalHome extends PctLayout implements ThemeOverlay {
     @Override
     public View asView() {
         return this;
+    }
+
+    @Override
+    public View mediaSwipeView() {
+        return mediaCard;
     }
 
     @Override

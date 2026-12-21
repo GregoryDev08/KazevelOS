@@ -61,6 +61,7 @@ final class CyberHudHome extends PctLayout implements ThemeOverlay {
     private final TextView mapHeading, song, artist, timeLine;
     private final WaveformProgressView wave;
     private final ImageButton btnPlay;
+    private final View mediaCard;
     private final ImageView carView;
     private String carKey;
     private boolean active;
@@ -136,10 +137,10 @@ final class CyberHudHome extends PctLayout implements ThemeOverlay {
         mapHeading.setPadding(px(6), 0, px(6), 0);
 
         // ----- Columna derecha: reproductor -----
-        View media = new View(a);
-        media.setTag("70,50,28,34");
-        media.setBackground(neon(PANEL, RED, 14));
-        addView(media);
+        mediaCard = new View(a);
+        mediaCard.setTag("70,50,28,34");
+        mediaCard.setBackground(neon(PANEL, RED, 14));
+        addView(mediaCard);
         song = text("Nada sonando", "71.6,51.6,24,4.6,3.2", TEXT, true, Gravity.CENTER_VERTICAL | Gravity.START);
         artist = text("", "71.6,56.2,24,3.6,2.3", MUTED, false, Gravity.CENTER_VERTICAL | Gravity.START);
         song.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -268,6 +269,16 @@ final class CyberHudHome extends PctLayout implements ThemeOverlay {
     @Override
     public View asView() {
         return this;
+    }
+
+    @Override
+    public View mediaSwipeView() {
+        return mediaCard;
+    }
+
+    @Override
+    public View mediaWaveView() {
+        return wave;
     }
 
     @Override

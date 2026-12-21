@@ -60,6 +60,7 @@ final class RetroSynthHome extends PctLayout implements ThemeOverlay {
     private final Spectrum spectrum;
     private final Cassette cassette;
     private final TextView keyPrev, keyPlay, keyNext;
+    private final View mediaCard;
 
     private boolean active, playing, attached;
     private Visualizer viz;
@@ -131,7 +132,7 @@ final class RetroSynthHome extends PctLayout implements ThemeOverlay {
         spectrum.setTag("35.6,4.4,28.8,33.2");
         addView(spectrum);
 
-        panel("34.5,41,31,43", MAGENTA);
+        mediaCard = panel("34.5,41,31,43", MAGENTA);
         cassette = new Cassette(a);
         cassette.setTag("35.4,42.2,29.2,29");
         addView(cassette);
@@ -211,11 +212,12 @@ final class RetroSynthHome extends PctLayout implements ThemeOverlay {
         return ld;
     }
 
-    private void panel(String tag, int color) {
+    private View panel(String tag, int color) {
         View v = new View(a);
         v.setTag(tag);
         v.setBackground(neon(PANEL_FILL, color, 14));
         addView(v);
+        return v;
     }
 
     private void clip(View v, final float radiusDp) {
@@ -304,6 +306,11 @@ final class RetroSynthHome extends PctLayout implements ThemeOverlay {
     @Override
     public View asView() {
         return this;
+    }
+
+    @Override
+    public View mediaSwipeView() {
+        return mediaCard;
     }
 
     @Override
