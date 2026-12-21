@@ -18,6 +18,7 @@ public class BootReceiver extends BroadcastReceiver {
             c.startService(new Intent(c, Odometer.class));
         } catch (RuntimeException ignored) {
         }
+        SppRemoteService.sync(c);
         if (c.getSharedPreferences("launcher_prefs_boot", Context.MODE_PRIVATE).getBoolean(PREF, false)) {
             try {
                 c.startActivity(new Intent(c, WebHomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));

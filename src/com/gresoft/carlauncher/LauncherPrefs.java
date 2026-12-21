@@ -838,6 +838,60 @@ final class LauncherPrefs {
         p.edit().putBoolean("cover_online", on).apply();
     }
 
+    // ---------- Fuentes rapidas del reproductor flotante + control remoto SPP ----------
+
+    static final String FSRC_BT = "bt";
+    static final String FSRC_LOCAL = "local";
+    static final String FSRC_RADIO = "radio";
+    static final String FSRC_APP = "app";
+
+    static final String[] FLOATING_SOURCES = {FSRC_BT, FSRC_LOCAL, FSRC_RADIO, FSRC_APP};
+
+    static String floatingSourceLabel(String src) {
+        if (FSRC_LOCAL.equals(src)) return "Música Local";
+        if (FSRC_RADIO.equals(src)) return "Radio FM";
+        if (FSRC_APP.equals(src)) return "App (Spotify/YTM)";
+        return "Bluetooth";
+    }
+
+    static String floatingSourceShort(String src) {
+        if (FSRC_LOCAL.equals(src)) return "Local";
+        if (FSRC_RADIO.equals(src)) return "Radio";
+        if (FSRC_APP.equals(src)) return "App";
+        return "BT";
+    }
+
+    private static String normalizeFloatingSource(String v, String def) {
+        if (FSRC_BT.equals(v) || FSRC_LOCAL.equals(v) || FSRC_RADIO.equals(v) || FSRC_APP.equals(v)) {
+            return v;
+        }
+        return def;
+    }
+
+    String floatingSourceA() {
+        return normalizeFloatingSource(p.getString("floating_src_a", FSRC_BT), FSRC_BT);
+    }
+
+    void setFloatingSourceA(String src) {
+        p.edit().putString("floating_src_a", normalizeFloatingSource(src, FSRC_BT)).apply();
+    }
+
+    String floatingSourceB() {
+        return normalizeFloatingSource(p.getString("floating_src_b", FSRC_LOCAL), FSRC_LOCAL);
+    }
+
+    void setFloatingSourceB(String src) {
+        p.edit().putString("floating_src_b", normalizeFloatingSource(src, FSRC_LOCAL)).apply();
+    }
+
+    boolean sppRemoteEnabled() {
+        return p.getBoolean("spp_remote_on", true);
+    }
+
+    void setSppRemoteEnabled(boolean on) {
+        p.edit().putBoolean("spp_remote_on", on).apply();
+    }
+
     String stockRadio() {
         return p.getString("radio_stock", "");
     }

@@ -1,22 +1,15 @@
 package com.gresoft.carlauncher;
 
-import android.content.ComponentName;
 import android.content.Context;
-import android.content.Intent;
-import android.content.ServiceConnection;
 import android.location.Location;
 import android.media.AudioManager;
-import android.os.IBinder;
-import android.os.Parcel;
-import android.os.RemoteException;
 import android.os.SystemClock;
-import android.provider.Settings;
 import android.util.Log;
 
 import java.util.Locale;
 
 /**
- * SCV: volumen automatico por velocidad conectado al amplificador real de Jancar:
+ * SCV: volumen automatico por velocidad conectado al amplificador real de Jancar (via {@link McuAudio}):
  * - >= 60 km/h durante 2.5 s -> sube +3 niveles
  * - >= 85 km/h durante 2.5 s -> sube +5 niveles
  * - <= 45 km/h durante 3.5 s -> restaura el volumen original exacto
@@ -27,17 +20,6 @@ final class SpeedVolume {
     static final long UP_HOLD_MS = 2500;
     static final long DOWN_HOLD_MS = 3500;
 
-    private static final String KEY_MCU_VOL = "mcu_system_volume";
-    private static final String KEY_MCU_MAX = "mcu_max_volume";
-    private static final String ACTION_AUDIO = "com.jancar.services.action.audio";
-    private static final String PKG_SERVICES = "com.jancar.services";
-    private static final String DESC_IAUDIO = "com.jancar.services.audio.IAudio";
-    private static final int TX_GET_PARAM = 8;
-    private static final int TX_SET_PARAM = 9;
-    private static final int TX_GET_ACTIVE_VOLUME_ID = 0x2b;
-    private static final int TX_GET_MASTER_MAX = 0x2d;
-    private static final int PARAM_VOLUME_MASTER = 10;
-
     private static SpeedVolume instance;
 
     static synchronized SpeedVolume get(Context c) {
@@ -45,12 +27,9 @@ final class SpeedVolume {
         return instance;
     }
 
-    private final Context ctx;
+    private final McuAudio mcu;
     private final AudioManager am;
     private final LauncherPrefs prefs;
-
-    private IBinder audioBinder;
-    private boolean audioBound;
 
     private int boostStage;      // 0 = normal, 1 = +3, 2 = +5
     private int baseMcuVol = -1;
@@ -62,35 +41,10 @@ final class SpeedVolume {
     private long underSince;
 
     private SpeedVolume(Context c) {
-        ctx = c;
-        am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        mcu = McuAudio.get(c);
+        am = mcu.audioManager();
         prefs = new LauncherPrefs(c);
-        bindAudioService();
     }
-
-    private void bindAudioService() {
-        if (audioBound) return;
-        try {
-            Intent i = new Intent(ACTION_AUDIO).setPackage(PKG_SERVICES);
-            audioBound = ctx.bindService(i, audioConn, Context.BIND_AUTO_CREATE);
-        } catch (Exception e) {
-            Log.w(TAG, "No se pudo enlazar IAudio", e);
-        }
-    }
-
-    private final ServiceConnection audioConn = new ServiceConnection() {
-        @Override
-        public void onServiceConnected(ComponentName name, IBinder service) {
-            audioBinder = service;
-            Log.i(TAG, "IAudio conectado: vol=" + getIAudioVolume() + " max=" + readMaxVolume());
-        }
-
-        @Override
-        public void onServiceDisconnected(ComponentName name) {
-            audioBinder = null;
-            audioBound = false;
-        }
-    };
 
     static float speedKmh(Location l, Location prev) {
         float fromGps = l.hasSpeed() ? l.getSpeed() * 3.6f : -1f;
@@ -111,7 +65,7 @@ final class SpeedVolume {
     }
 
     synchronized void onSpeed(float kmh) {
-        if (audioBinder == null) bindAudioService();
+        mcu.bindIfNeeded();
         long now = SystemClock.elapsedRealtime();
 
         if (!prefs.scvEnabled()) {
@@ -128,7 +82,7 @@ final class SpeedVolume {
         float down = prefs.scvRestoreSpeed();
 
         if (boostStage > 0 && !usedStreamFallback && lastAppliedMcu >= 0) {
-            int curMcu = readMcuVolume();
+            int curMcu = mcu.readMcuVolume();
             if (curMcu >= 0 && curMcu != lastAppliedMcu) {
                 int stepOffset = boostStage == 2 ? steps2 : steps1;
                 baseMcuVol = Math.max(0, curMcu - stepOffset);
@@ -167,7 +121,7 @@ final class SpeedVolume {
 
     private void applyBoostStage(int stage, float kmh) {
         int steps = stage == 2 ? prefs.scvBoost2() : prefs.scvBoost1();
-        int curMcu = readMcuVolume();
+        int curMcu = mcu.readMcuVolume();
 
         if (curMcu >= 0) {
             if (boostStage == 0) {
@@ -175,9 +129,9 @@ final class SpeedVolume {
                 usedStreamFallback = false;
             }
             int base = baseMcuVol >= 0 ? baseMcuVol : curMcu;
-            int max = Math.max(readMaxVolume(), base);
+            int max = Math.max(mcu.readMaxVolume(), base);
             int target = Math.max(base, Math.min(max, base + steps));
-            int applied = writeMcuVolume(target);
+            int applied = mcu.writeMcuVolume(target);
             boostStage = stage;
             lastAppliedMcu = applied;
             Log.i(TAG, String.format(Locale.US,
@@ -218,7 +172,7 @@ final class SpeedVolume {
         usedStreamFallback = false;
 
         if (!wasFallback && targetMcu >= 0) {
-            int applied = writeMcuVolume(targetMcu);
+            int applied = mcu.writeMcuVolume(targetMcu);
             Log.i(TAG, String.format(Locale.US,
                     "RESTORE MCU (%s) vel=%.1f km/h  base=%d  actual=%d",
                     why, kmh, targetMcu, applied));
@@ -229,107 +183,6 @@ final class SpeedVolume {
                         "RESTORE STREAM (%s) vel=%.1f km/h  base=%d",
                         why, kmh, targetStream));
             } catch (Exception ignored) { }
-        }
-    }
-
-    private int readMaxVolume() {
-        int mcuMax = Settings.System.getInt(ctx.getContentResolver(), KEY_MCU_MAX, -1);
-        if (mcuMax > 0) return mcuMax;
-        int masterMax = getIAudioMasterMax();
-        if (masterMax > 0) return masterMax;
-        return 40;
-    }
-
-    private int readMcuVolume() {
-        int iaudio = getIAudioVolume();
-        if (iaudio >= 0) return iaudio;
-        return Settings.System.getInt(ctx.getContentResolver(), KEY_MCU_VOL, -1);
-    }
-
-    private int writeMcuVolume(int target) {
-        int clamped = Math.max(0, Math.min(readMaxVolume(), target));
-        setIAudioVolume(clamped);
-        try {
-            Settings.System.putInt(ctx.getContentResolver(), KEY_MCU_VOL, clamped);
-        } catch (Exception ignored) { }
-        int after = readMcuVolume();
-        return after >= 0 ? after : clamped;
-    }
-
-    private int getActiveVolumeId() {
-        IBinder s = audioBinder;
-        if (s == null || !s.isBinderAlive()) return PARAM_VOLUME_MASTER;
-        Parcel data = Parcel.obtain(), reply = Parcel.obtain();
-        try {
-            data.writeInterfaceToken(DESC_IAUDIO);
-            s.transact(TX_GET_ACTIVE_VOLUME_ID, data, reply, 0);
-            reply.readException();
-            int id = reply.readInt();
-            return id > 0 ? id : PARAM_VOLUME_MASTER;
-        } catch (Exception e) {
-            return PARAM_VOLUME_MASTER;
-        } finally {
-            data.recycle();
-            reply.recycle();
-        }
-    }
-
-    private int getIAudioMasterMax() {
-        IBinder s = audioBinder;
-        if (s == null || !s.isBinderAlive()) return -1;
-        Parcel data = Parcel.obtain(), reply = Parcel.obtain();
-        try {
-            data.writeInterfaceToken(DESC_IAUDIO);
-            s.transact(TX_GET_MASTER_MAX, data, reply, 0);
-            reply.readException();
-            return reply.readInt();
-        } catch (Exception e) {
-            return -1;
-        } finally {
-            data.recycle();
-            reply.recycle();
-        }
-    }
-
-    private int getIAudioVolume() {
-        IBinder s = audioBinder;
-        if (s == null || !s.isBinderAlive()) return -1;
-        int volId = getActiveVolumeId();
-        Parcel data = Parcel.obtain(), reply = Parcel.obtain();
-        try {
-            data.writeInterfaceToken(DESC_IAUDIO);
-            data.writeInt(volId);
-            s.transact(TX_GET_PARAM, data, reply, 0);
-            reply.readException();
-            return reply.readInt();
-        } catch (Exception e) {
-            return -1;
-        } finally {
-            data.recycle();
-            reply.recycle();
-        }
-    }
-
-    private void setIAudioVolume(int value) {
-        IBinder s = audioBinder;
-        if (s == null || !s.isBinderAlive()) return;
-        int activeId = getActiveVolumeId();
-        int[] ids = activeId == PARAM_VOLUME_MASTER
-                ? new int[]{PARAM_VOLUME_MASTER}
-                : new int[]{activeId, PARAM_VOLUME_MASTER};
-        for (int id : ids) {
-            Parcel data = Parcel.obtain(), reply = Parcel.obtain();
-            try {
-                data.writeInterfaceToken(DESC_IAUDIO);
-                data.writeInt(id);
-                data.writeInt(value);
-                s.transact(TX_SET_PARAM, data, reply, 0);
-                reply.readException();
-            } catch (RemoteException ignored) {
-            } finally {
-                data.recycle();
-                reply.recycle();
-            }
         }
     }
 }
