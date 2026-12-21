@@ -52,6 +52,7 @@ public class RadioActivity extends DashActivity implements RadioBridge.Listener 
         store = getSharedPreferences("radio", MODE_PRIVATE);
         band = Math.max(0, Math.min(BANDS.length - 1, store.getInt("band", 0)));
         build();
+        NowPlaying.get(this).onStartingSource(NowPlaying.Source.OTHER);
         showBand(band);
         radio = RadioBridge.get(this);
         wakeChip();

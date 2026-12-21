@@ -198,6 +198,7 @@ final class SettingsDialog {
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         dialog.setContentView(root);
+        dialog.setOnDismissListener(d -> SppRemoteService.setStatusListener(null));
         Window w = dialog.getWindow();
         if (w != null) {
             w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
@@ -670,6 +671,34 @@ final class SettingsDialog {
             paintFloating.run();
         });
         paintFloating.run();
+
+        TextView fSub = txt("Cambio rápido entre 2 fuentes desde el reproductor flotante (toca para cambiar):",
+                12.5f, false, MUTED);
+        fSub.setPadding(0, px(8), 0, px(4));
+        cf.addView(fSub);
+
+        LinearLayout rfSrc = row(cf);
+        final Button btnSrcA = pillBtn("", BLUE, null);
+        final Button btnSrcB = pillBtn("", UiPalette.accent, null);
+        addWeighted(rfSrc, btnSrcA);
+        addWeighted(rfSrc, btnSrcB);
+        final Runnable paintFloatSources = () -> {
+            btnSrcA.setText("Fuente A: " + LauncherPrefs.floatingSourceLabel(a.prefs.floatingSourceA()));
+            btnSrcB.setText("Fuente B: " + LauncherPrefs.floatingSourceLabel(a.prefs.floatingSourceB()));
+            setBtnSelected(btnSrcA, true, BLUE);
+            setBtnSelected(btnSrcB, true, UiPalette.accent);
+        };
+        btnSrcA.setOnClickListener(v -> {
+            String next = nextFloatingSource(a.prefs.floatingSourceA(), a.prefs.floatingSourceB());
+            a.prefs.setFloatingSourceA(next);
+            paintFloatSources.run();
+        });
+        btnSrcB.setOnClickListener(v -> {
+            String next = nextFloatingSource(a.prefs.floatingSourceB(), a.prefs.floatingSourceA());
+            a.prefs.setFloatingSourceB(next);
+            paintFloatSources.run();
+        });
+        paintFloatSources.run();
 
         // Abrir GreSoft al encender (radios que salen del reposo sin mostrar el inicio)
         LinearLayout cb = card("Abrir GreSoft al encender",
@@ -1269,6 +1298,63 @@ final class SettingsDialog {
             a.openNotificationListenerSettings();
         });
 
+        // Control Remoto Bluetooth SPP (volumen MCU y apps desde el celular)
+        LinearLayout cSpp = card("Control Remoto Bluetooth (SPP)",
+                "Permite controlar desde tu celular el volumen real del radio (MCU), música y apps vía SPP (UUID 00001101-...-8000-00805F9B34FB).");
+        LinearLayout rSppToggle = row(cSpp);
+        final Button sppOn = pillBtn("Activado", GREEN, null);
+        final Button sppOff = pillBtn("Desactivado", GREEN, null);
+        addWeighted(rSppToggle, sppOn);
+        addWeighted(rSppToggle, sppOff);
+
+        final TextView sppStatus = txt("", 12.5f, true, 0xFF9FE8FF);
+        sppStatus.setPadding(0, px(4), 0, px(2));
+        cSpp.addView(sppStatus);
+
+        final TextView mcuInfo = txt("", 12, false, MUTED);
+        mcuInfo.setPadding(0, 0, 0, px(6));
+        cSpp.addView(mcuInfo);
+
+        final Runnable paintSpp = () -> {
+            boolean enabled = a.prefs.sppRemoteEnabled();
+            setBtnSelected(sppOn, enabled, GREEN);
+            setBtnSelected(sppOff, !enabled, GREEN);
+            sppStatus.setText("Estado SPP: " + SppRemoteService.statusText());
+            McuAudio mcu = McuAudio.get(a);
+            mcuInfo.setText(String.format(Locale.US,
+                    "Amplificador: %s · Volumen actual: %d / %d · Comandos: vol+, vol-, mute, play, next, prev, bt, local, radio",
+                    mcu.isMcuAvailable() ? "MCU Hardware (IAudio)" : "Android Stream",
+                    mcu.getVolume(), mcu.getMaxVolume()));
+        };
+        sppOn.setOnClickListener(v -> {
+            a.prefs.setSppRemoteEnabled(true);
+            SppRemoteService.sync(a);
+            paintSpp.run();
+        });
+        sppOff.setOnClickListener(v -> {
+            a.prefs.setSppRemoteEnabled(false);
+            SppRemoteService.sync(a);
+            paintSpp.run();
+        });
+        SppRemoteService.setStatusListener(() -> {
+            if (dialog.isShowing()) paintSpp.run();
+        });
+        paintSpp.run();
+
+        LinearLayout rVolTest = row(cSpp);
+        addWeighted(rVolTest, pillBtn("Probar Vol −", BLUE, v -> {
+            McuAudio.get(a).stepVolume(-1);
+            paintSpp.run();
+        }));
+        addWeighted(rVolTest, pillBtn("Mute", AMBER, v -> {
+            McuAudio.get(a).toggleMute();
+            paintSpp.run();
+        }));
+        addWeighted(rVolTest, pillBtn("Probar Vol +", GREEN, v -> {
+            McuAudio.get(a).stepVolume(1);
+            paintSpp.run();
+        }));
+
         LinearLayout c3 = card("Ajustes del sistema Android",
                 "Wi-Fi, fecha y hora, almacenamiento y aplicaciones del radio.");
         fullBtn(c3, "Abrir Ajustes de Android", 0xFF9B5DE5, v -> {
@@ -1508,6 +1594,20 @@ final class SettingsDialog {
     }
 
     // ---------- Helpers de construccion visual ----------
+
+    private static String nextFloatingSource(String current, String other) {
+        String[] all = LauncherPrefs.FLOATING_SOURCES;
+        int idx = 0;
+        for (int i = 0; i < all.length; i++) {
+            if (all[i].equals(current)) {
+                idx = i;
+                break;
+            }
+        }
+        String cand = all[(idx + 1) % all.length];
+        if (cand.equals(other)) cand = all[(idx + 2) % all.length];
+        return cand;
+    }
 
     private LinearLayout card(String title, String description) {
         LinearLayout c = new LinearLayout(a);

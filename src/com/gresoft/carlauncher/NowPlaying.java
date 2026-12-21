@@ -61,7 +61,7 @@ final class NowPlaying {
     private static final String JANCAR_BT_MUSIC = "com.jancar.music/com.jancar.music.activity.BTMusicActivity";
 
     // Acciones de transporte
-    private static final int ACT_PLAYPAUSE = 0, ACT_NEXT = 1, ACT_PREV = 2, ACT_PLAY = 3;
+    private static final int ACT_PLAYPAUSE = 0, ACT_NEXT = 1, ACT_PREV = 2, ACT_PLAY = 3, ACT_PAUSE = 4;
     // Vias de envio
     private static final int ST_SESSION = 0, ST_KEY_AUDIO = 1, ST_KEY_BROADCAST = 2, ST_JANCAR_BT = 3;
     private static final String[] ST_NAMES = {"TransportControls", "AudioManager.dispatchMediaKeyEvent",
@@ -207,6 +207,7 @@ final class NowPlaying {
                 case "com.bt.ACTION_BT_MUSIC_PLAY":
                     setPlayingReal(bt, true, now);
                     bt.updated = now;
+                    onExternalSourceBecameActive(Source.BT);
                     break;
                 case "com.bt.ACTION_BT_MUSIC_PAUSE":
                     setPlayingReal(bt, false, now);
@@ -328,6 +329,8 @@ final class NowPlaying {
 
     private void readSession() {
         long now = SystemClock.elapsedRealtime();
+        boolean appWas = app.playing;
+        boolean btWas = bt.playing;
         if (controller == null) {
             app.title = "";
             app.artist = "";
@@ -339,6 +342,8 @@ final class NowPlaying {
         }
         if (btController != null) applyController(bt, btController, false, now);
         if (localController != null && !internalOwnsLocal) applyController(local, localController, false, now);
+        if (!appWas && app.playing) onExternalSourceBecameActive(Source.APP);
+        if (!btWas && bt.playing) onExternalSourceBecameActive(Source.BT);
         notifyListeners();
     }
 
@@ -451,6 +456,7 @@ final class NowPlaying {
                 if (state != JancarMedia.STATE_PLAYING) return;
                 internalOwnsLocal = false; // otra app local empezo a sonar
             }
+            boolean wasPlaying = t.playing;
             // Algunas versiones envian segundos en lugar de milisegundos.
             long mult = duration > 0 && duration < 20000 ? 1000L : 1L;
             setPlayingReal(t, state == JancarMedia.STATE_PLAYING, now);
@@ -459,7 +465,10 @@ final class NowPlaying {
                 t.posAt = now;
             }
             if (duration > 0) t.durationMs = duration * mult;
-            if (t.playing) t.updated = now;
+            if (t.playing) {
+                t.updated = now;
+                if (!wasPlaying && type == JancarMedia.TYPE_A2DP) onExternalSourceBecameActive(Source.BT);
+            }
             notifyListeners();
         }
     };
@@ -517,6 +526,127 @@ final class NowPlaying {
     private Boolean uiPlaying;
     private long uiPlayingUntil;
     private Source uiSource;
+    private long suppressExternalPauseUntil;
+    private Source startingSource;
+
+    /** Evita que suenen dos fuentes a la vez cuando Bluetooth o una app externa arrancan por su cuenta. */
+    private void onExternalSourceBecameActive(Source ext) {
+        long now = SystemClock.elapsedRealtime();
+        if (now < suppressExternalPauseUntil && ext != startingSource) return;
+        if (ext == Source.BT || ext == Source.APP) {
+            LocalPlayer.pauseIfActive();
+            if (ext == Source.BT && controller != null && isPlaying(controller)) {
+                sendSession(Source.APP, ACT_PAUSE);
+            }
+        }
+    }
+
+    /** Llamado antes de iniciar una fuente concreta para silenciar las demas fuentes competidoras. */
+    void onStartingSource(Source keep) {
+        long now = SystemClock.elapsedRealtime();
+        startingSource = keep;
+        suppressExternalPauseUntil = now + 2500L;
+        stopOtherSources(keep);
+        if (keep != null) track(keep).updated = Math.max(track(keep).updated, now + 1);
+    }
+
+    /** Pausa explicitamente todas las fuentes de audio distintas de {@code keep} para que no se mezclen. */
+    void stopOtherSources(Source keep) {
+        long now = SystemClock.elapsedRealtime();
+        if (keep != Source.LOCAL) {
+            LocalPlayer.pauseIfActive();
+            if (localController != null && isPlaying(localController)) sendSession(Source.LOCAL, ACT_PAUSE);
+            if (local.playing) {
+                sendKeyBroadcast(Source.LOCAL, ACT_PAUSE);
+                local.changePlaying(false, now);
+            }
+        }
+        if (keep != Source.BT) {
+            if (BtBridge.get(ctx).available() && (bt.playing || btController != null || keep == Source.LOCAL)) {
+                BtBridge.get(ctx).command(BtBridge.PAUSE);
+            }
+            if (btController != null && isPlaying(btController)) sendSession(Source.BT, ACT_PAUSE);
+            if (bt.playing) {
+                sendKeyBroadcast(Source.BT, ACT_PAUSE);
+                setPlayingReal(bt, false, now);
+            }
+        }
+        if (keep != Source.APP) {
+            if (controller != null && isPlaying(controller)) {
+                sendSession(Source.APP, ACT_PAUSE);
+                sendKeyBroadcast(Source.APP, ACT_PAUSE);
+            }
+            app.changePlaying(false, now);
+        }
+        if (keep != Source.OTHER) {
+            if (otherIsRadio() && (other.playing || RadioBridge.get(ctx).ready())) {
+                RadioBridge.get(ctx).mute(true);
+                other.changePlaying(false, now);
+            }
+        }
+    }
+
+    /** Cambia entre las fuentes rapidas del reproductor flotante sin mezclar audio. */
+    void switchToFloatingSource(String fsrc) {
+        autoToken++;
+        LauncherPrefs lp = new LauncherPrefs(ctx);
+        if (LauncherPrefs.FSRC_RADIO.equals(fsrc)) {
+            onStartingSource(Source.OTHER);
+            otherType = 1;
+            other.changePlaying(true, SystemClock.elapsedRealtime());
+            other.updated = SystemClock.elapsedRealtime();
+            RadioBridge r = RadioBridge.get(ctx);
+            if (r.ready()) {
+                r.mute(false);
+            } else if (r.available()) {
+                r.connect(() -> r.mute(false));
+            } else {
+                launchTarget(ctx, lp.shortcutTarget(LauncherPrefs.SHORTCUT_RADIO), "com.jancar.radio");
+            }
+            notifyListeners();
+            return;
+        }
+        if (LauncherPrefs.FSRC_APP.equals(fsrc)) {
+            onStartingSource(Source.APP);
+            if (controller != null) {
+                dispatch(Source.APP, ACT_PLAY);
+            } else {
+                open(ctx);
+            }
+            notifyListeners();
+            return;
+        }
+        if (LauncherPrefs.FSRC_LOCAL.equals(fsrc)) {
+            lp.setLastSource(LauncherPrefs.SRC_LOCAL);
+            onStartingSource(Source.LOCAL);
+            if (usesInternal()) {
+                LocalPlayer.get(ctx).resume();
+            } else {
+                wakeBackground(Source.LOCAL);
+                dispatch(Source.LOCAL, ACT_PLAY);
+            }
+            notifyListeners();
+            return;
+        }
+        // Bluetooth por defecto
+        lp.setLastSource(LauncherPrefs.SRC_BT);
+        onStartingSource(Source.BT);
+        wakeBackground(Source.BT);
+        dispatch(Source.BT, ACT_PLAY);
+        notifyListeners();
+    }
+
+    /** Devuelve la fuente rapida activa aproximada para el boton de cambio rapido del flotante. */
+    String activeFloatingSource() {
+        Source s = current();
+        if (s == Source.OTHER && otherIsRadio() && isPlaying(s)) return LauncherPrefs.FSRC_RADIO;
+        if (s == Source.BT) return LauncherPrefs.FSRC_BT;
+        if (s == Source.LOCAL) return LauncherPrefs.FSRC_LOCAL;
+        if (s == Source.APP) return LauncherPrefs.FSRC_APP;
+        if (s == Source.OTHER && otherIsRadio()) return LauncherPrefs.FSRC_RADIO;
+        return LauncherPrefs.SRC_BT.equals(new LauncherPrefs(ctx).lastSource())
+                ? LauncherPrefs.FSRC_BT : LauncherPrefs.FSRC_LOCAL;
+    }
 
     /** Fuente a la que van los botones: la que suena o, si no hay, la ultima usada (BT / LOCAL). */
     private Source controlSource() {
@@ -535,6 +665,7 @@ final class NowPlaying {
         if (s == Source.OTHER && otherIsRadio()) {
             RadioBridge r = RadioBridge.get(ctx);
             boolean on = isPlaying(s);
+            if (!on) onStartingSource(Source.OTHER);
             r.connect(() -> r.mute(on));
             uiSource = s;
             uiPlaying = !on;
@@ -547,6 +678,7 @@ final class NowPlaying {
             return;
         }
         boolean playingNow = isPlaying(s);
+        if (!playingNow) onStartingSource(s);
         uiSource = s;
         uiPlaying = !playingNow;
         uiPlayingUntil = SystemClock.elapsedRealtime() + 1800;
@@ -630,7 +762,8 @@ final class NowPlaying {
             case ST_JANCAR_BT:
                 return BtBridge.get(ctx).command(action == ACT_NEXT ? BtBridge.NEXT
                         : action == ACT_PREV ? BtBridge.PREV
-                        : action == ACT_PLAY ? BtBridge.PLAY : BtBridge.PLAY_PAUSE);
+                        : action == ACT_PLAY ? BtBridge.PLAY
+                        : action == ACT_PAUSE ? BtBridge.PAUSE : BtBridge.PLAY_PAUSE);
             case ST_SESSION:
                 return sendSession(src, action);
             case ST_KEY_AUDIO:
@@ -654,6 +787,9 @@ final class NowPlaying {
             case ACT_PLAY:
                 t.play();
                 break;
+            case ACT_PAUSE:
+                t.pause();
+                break;
             default:
                 if (isPlaying(c)) t.pause();
                 else t.play();
@@ -670,6 +806,8 @@ final class NowPlaying {
                 return KeyEvent.KEYCODE_MEDIA_PREVIOUS;
             case ACT_PLAY:
                 return KeyEvent.KEYCODE_MEDIA_PLAY;
+            case ACT_PAUSE:
+                return KeyEvent.KEYCODE_MEDIA_PAUSE;
             default:
                 return KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE;
         }
@@ -731,6 +869,7 @@ final class NowPlaying {
     void autoplay(final boolean bluetooth) {
         final int token = ++autoToken;
         final Source src = bluetooth ? Source.BT : Source.LOCAL;
+        onStartingSource(src);
         if (src == Source.LOCAL && usesInternal()) {
             LocalPlayer.get(ctx).resume();
             return;
@@ -849,6 +988,7 @@ final class NowPlaying {
     void playPause(Source s) {
         autoToken++;
         boolean playingNow = isPlaying(s);
+        if (!playingNow) onStartingSource(s);
         uiSource = s;
         uiPlaying = !playingNow;
         uiPlayingUntil = SystemClock.elapsedRealtime() + 1800;

@@ -48,8 +48,9 @@ final class FloatingPlayer implements NowPlaying.Listener {
     private WindowManager.LayoutParams params;
     private LinearLayout view, panel;
     private Disc disc;
-    private TextView title, artist, sourceTag;
+    private TextView title, artist, sourceTag, switchSourceBtn;
     private ImageButton play;
+    private String pendingSwitchTarget = LauncherPrefs.FSRC_LOCAL;
 
     // ---------- Activacion ----------
 
@@ -163,17 +164,51 @@ final class FloatingPlayer implements NowPlaying.Listener {
         info.addView(title);
         info.addView(artist);
         info.setOnClickListener(v -> openApp());
-        panel.addView(info, new LinearLayout.LayoutParams(px(190), -2));
+        panel.addView(info, new LinearLayout.LayoutParams(px(164), -2));
 
-        panel.addView(button(R.drawable.ic_prev, 0x66FFFFFF, 14, v -> music.skip(false)), cell(52));
+        panel.addView(button(R.drawable.ic_prev, 0x66FFFFFF, 14, v -> music.skip(false)), cell(50));
         play = button(R.drawable.ic_play, 0xFFEC4899, 15, v -> music.playPause());
-        panel.addView(play, cell(60));
-        panel.addView(button(R.drawable.ic_next, 0x66FFFFFF, 14, v -> music.skip(true)), cell(52));
+        panel.addView(play, cell(58));
+        panel.addView(button(R.drawable.ic_next, 0x66FFFFFF, 14, v -> music.skip(true)), cell(50));
+
+        switchSourceBtn = label(12, true, Color.WHITE);
+        switchSourceBtn.setGravity(Gravity.CENTER);
+        switchSourceBtn.setPadding(px(9), px(4), px(9), px(4));
+        GradientDrawable swBg = new GradientDrawable();
+        swBg.setCornerRadius(px(18));
+        swBg.setColor(0x5522D3EE);
+        swBg.setStroke(px(1), 0xCC67E8F9);
+        switchSourceBtn.setBackground(swBg);
+        switchSourceBtn.setOnClickListener(v -> {
+            keepOpen();
+            music.switchToFloatingSource(pendingSwitchTarget);
+        });
+        switchSourceBtn.setOnLongClickListener(v -> {
+            LauncherPrefs lp = new LauncherPrefs(ctx);
+            String curB = lp.floatingSourceB();
+            String aSrc = lp.floatingSourceA();
+            String[] all = LauncherPrefs.FLOATING_SOURCES;
+            int idx = 0;
+            for (int i = 0; i < all.length; i++) {
+                if (all[i].equals(curB)) { idx = i; break; }
+            }
+            String nextB = all[(idx + 1) % all.length];
+            if (nextB.equals(aSrc)) nextB = all[(idx + 2) % all.length];
+            lp.setFloatingSourceB(nextB);
+            Toast.makeText(ctx, "Fuente alternativa: " + LauncherPrefs.floatingSourceLabel(nextB),
+                    Toast.LENGTH_SHORT).show();
+            onNowPlayingChanged();
+            return true;
+        });
+        LinearLayout.LayoutParams swLp = new LinearLayout.LayoutParams(-2, px(40));
+        swLp.setMargins(px(5), 0, px(2), 0);
+        panel.addView(switchSourceBtn, swLp);
+
         TextView close = label(20, true, Color.WHITE);
         close.setText("✕");
         close.setGravity(Gravity.CENTER);
         close.setOnClickListener(v -> expand(false));
-        panel.addView(close, new LinearLayout.LayoutParams(px(44), px(52)));
+        panel.addView(close, new LinearLayout.LayoutParams(px(40), px(50)));
     }
 
     private TextView label(float sp, boolean bold, int color) {
@@ -291,6 +326,15 @@ final class FloatingPlayer implements NowPlaying.Listener {
         }
         play.setImageResource(s != null && music.isPlaying(s) ? R.drawable.ic_pause : R.drawable.ic_play);
         disc.setArt(has ? t.art : null);
+
+        if (switchSourceBtn != null) {
+            LauncherPrefs lp = new LauncherPrefs(ctx);
+            String optA = lp.floatingSourceA();
+            String optB = lp.floatingSourceB();
+            String curActive = music.activeFloatingSource();
+            pendingSwitchTarget = optA.equals(curActive) ? optB : optA;
+            switchSourceBtn.setText("⇄ " + LauncherPrefs.floatingSourceShort(pendingSwitchTarget));
+        }
     }
 
     /** Burbuja redonda: la caratula (o una nota) con borde de color. */

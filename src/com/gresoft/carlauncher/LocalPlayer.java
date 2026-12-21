@@ -78,6 +78,16 @@ final class LocalPlayer {
         return instance;
     }
 
+    static boolean isActivePlaying() {
+        return instance != null && instance.isPlaying();
+    }
+
+    static void pauseIfActive() {
+        if (instance != null && instance.isPlaying()) {
+            instance.pause();
+        }
+    }
+
     private final Context ctx;
     private final SharedPreferences p;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -379,6 +389,7 @@ final class LocalPlayer {
         prepared = false;
         wantPlay = autoStart;
         pendingSeek = seek;
+        if (autoStart) NowPlaying.get(ctx).onStartingSource(NowPlaying.Source.LOCAL);
         readTags(s);
         p.edit().putString("last", s.path).putInt("pos", seek).apply();
         try {
@@ -460,6 +471,7 @@ final class LocalPlayer {
     };
 
     private void startNow() {
+        NowPlaying.get(ctx).onStartingSource(NowPlaying.Source.LOCAL);
         if (audio.requestAudioFocus(focus, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
                 != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return;
         mp.start();
