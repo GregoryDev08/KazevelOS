@@ -176,9 +176,11 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
         if (!Odometer.isConfigured(this)) Odometer.setCurrentKm(this, LauncherPrefs.DEFAULT_ODOMETER);
         if (prefs.seenGps() < 0) prefs.setSeenGps(Odometer.prefs(this).getFloat("gps_km", 0f));
 
-        // Servicio de odometro GPS y SCV en segundo plano + servidor SPP remoto
+        // Servicio de odometro GPS y SCV en segundo plano + servidor SPP remoto + HUD volumen / Barra superior
         startService(new Intent(this, Odometer.class));
         SppRemoteService.sync(this);
+        VolumeHud.start(this);
+        TopStatusBar.update(this);
         LoudnessInit.apply(this); // "Volumen" (loudness) de com.jancar.audiosettings activado al encender
 
         lights = new LightsMonitor(this, on -> applyTheme());
@@ -1496,6 +1498,7 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
             startLocation();
         }
         handler.post(tick);
+        TopStatusBar.update(this);
         if (overlay != null) overlay.setActive(true);
     }
 

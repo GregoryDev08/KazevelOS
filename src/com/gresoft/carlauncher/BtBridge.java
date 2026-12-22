@@ -32,6 +32,7 @@ final class BtBridge {
     private final Context ctx;
     private IBinder service;
     private boolean binding;
+    private volatile int pendingCommand = -1;
 
     private BtBridge(Context c) {
         ctx = c;
@@ -70,6 +71,9 @@ final class BtBridge {
                 public void onServiceConnected(ComponentName n, IBinder b) {
                     service = b;
                     binding = false;
+                    int pending = pendingCommand;
+                    pendingCommand = -1;
+                    if (pending >= 0) command(pending);
                 }
 
                 @Override
@@ -81,6 +85,14 @@ final class BtBridge {
             ok = false;
         }
         if (!ok) binding = false;
+    }
+
+    /** Envia la orden en cuanto el servicio BT este conectado (ideal al volver de Musica Local a BT). */
+    boolean connectAndCommand(int code) {
+        if (command(code)) return true;
+        pendingCommand = code;
+        warmUp();
+        return false;
     }
 
     /** Envia la orden; devuelve falso si el servicio todavia no esta enlazado (queda enlazandose). */

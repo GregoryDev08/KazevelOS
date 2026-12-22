@@ -562,8 +562,8 @@ final class NowPlaying {
             }
         }
         if (keep != Source.BT) {
-            if (BtBridge.get(ctx).available() && (bt.playing || btController != null || keep == Source.LOCAL)) {
-                BtBridge.get(ctx).command(BtBridge.PAUSE);
+            if (BtBridge.get(ctx).available()) {
+                BtBridge.get(ctx).connectAndCommand(BtBridge.PAUSE);
             }
             if (btController != null && isPlaying(btController)) sendSession(Source.BT, ACT_PAUSE);
             if (bt.playing) {
@@ -628,11 +628,22 @@ final class NowPlaying {
             notifyListeners();
             return;
         }
-        // Bluetooth por defecto
+        // Bluetooth por defecto: asegurar pausa completa de local y reintento directo via BtBridge
         lp.setLastSource(LauncherPrefs.SRC_BT);
+        LocalPlayer.pauseIfActive();
         onStartingSource(Source.BT);
         wakeBackground(Source.BT);
+        if (BtBridge.get(ctx).available()) {
+            BtBridge.get(ctx).connectAndCommand(BtBridge.PLAY);
+        }
         dispatch(Source.BT, ACT_PLAY);
+        main.postDelayed(() -> {
+            if (startingSource == Source.BT && !bt.playing) {
+                if (BtBridge.get(ctx).available()) BtBridge.get(ctx).connectAndCommand(BtBridge.PLAY);
+                if (btController != null) sendSession(Source.BT, ACT_PLAY);
+                if (jancar != null) jancar.requestInfo();
+            }
+        }, 700);
         notifyListeners();
     }
 
@@ -760,7 +771,7 @@ final class NowPlaying {
     private boolean send(int stage, Source src, int action) {
         switch (stage) {
             case ST_JANCAR_BT:
-                return BtBridge.get(ctx).command(action == ACT_NEXT ? BtBridge.NEXT
+                return BtBridge.get(ctx).connectAndCommand(action == ACT_NEXT ? BtBridge.NEXT
                         : action == ACT_PREV ? BtBridge.PREV
                         : action == ACT_PLAY ? BtBridge.PLAY
                         : action == ACT_PAUSE ? BtBridge.PAUSE : BtBridge.PLAY_PAUSE);

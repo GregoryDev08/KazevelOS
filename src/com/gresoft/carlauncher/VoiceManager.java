@@ -68,7 +68,7 @@ final class VoiceManager {
 
     static final VoiceInfo[] CATALOG = {
             new VoiceInfo(LauncherPrefs.DEFAULT_VOICE_ID, "Claude (Femenina · LatAm)",
-                    "Recomendada · femenina, español de México", false, 21),
+                    "Integrada offline · femenina, español de México", true, 21),
             new VoiceInfo(LauncherPrefs.ALT_VOICE_ID, "Aldo (Masculina · LatAm)",
                     "Masculina, español de México", false, 21),
             new VoiceInfo("vits-piper-es_AR-daniela-high-int8", "Daniela (Femenina · Argentina)",
@@ -281,7 +281,7 @@ final class VoiceManager {
                 if (!stageDir.mkdirs()) throw new IOException("No se pudo crear carpeta temporal");
 
                 String urlStr = TTS_MODELS_BASE + info.id + ".tar.bz2";
-                HttpURLConnection conn = openFollowingRedirects(urlStr, 25000);
+                HttpURLConnection conn = openFollowingRedirects(urlStr, 25000, 120000);
                 int total = conn.getContentLength();
                 long downloaded = 0;
                 byte[] buf = new byte[16384];
@@ -382,14 +382,14 @@ final class VoiceManager {
         }
     }
 
-    private static HttpURLConnection openFollowingRedirects(String urlStr, int timeoutMs) throws IOException {
+    private static HttpURLConnection openFollowingRedirects(String urlStr, int connectMs, int readMs) throws IOException {
         String current = urlStr;
         for (int hops = 0; hops < 6; hops++) {
             HttpURLConnection conn = (HttpURLConnection) new URL(current).openConnection();
             conn.setInstanceFollowRedirects(false);
-            conn.setConnectTimeout(timeoutMs);
-            conn.setReadTimeout(timeoutMs);
-            conn.setRequestProperty("User-Agent", "GreSoftLauncher/9.3");
+            conn.setConnectTimeout(connectMs);
+            conn.setReadTimeout(readMs);
+            conn.setRequestProperty("User-Agent", "GreSoftLauncher/9.4");
             int code = conn.getResponseCode();
             if (code == HttpURLConnection.HTTP_MOVED_TEMP
                     || code == HttpURLConnection.HTTP_MOVED_PERM

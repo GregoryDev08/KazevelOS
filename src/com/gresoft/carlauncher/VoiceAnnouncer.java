@@ -72,6 +72,7 @@ final class VoiceAnnouncer {
 
     void speakTest(String voiceId, float speed, Runnable onComplete) {
         LauncherPrefs prefs = new LauncherPrefs(ctx);
+        TtsClient.get(ctx).resetGuard();
         speak(buildTestPhrase(prefs), voiceId, speed, onComplete);
     }
 
@@ -82,12 +83,15 @@ final class VoiceAnnouncer {
             finish();
             return;
         }
-        // Orden: voz GreSoft descargada (recomendada) -> voz del sistema -> solo texto.
-        boolean gresoft = !TtsClient.get(ctx).disabled() && VoiceManager.isInstalled(ctx, voiceId);
+        // Asegurar extraccion de la voz integrada y usar fallback a la voz femenina si la elegida no esta instalada.
+        VoiceManager.ensureBundledVoices(ctx);
+        String resolvedId = VoiceManager.isInstalled(ctx, voiceId) ? voiceId : LauncherPrefs.DEFAULT_VOICE_ID;
+        boolean gresoft = !TtsClient.get(ctx).disabled() && VoiceManager.isInstalled(ctx, resolvedId);
         if (!gresoft) {
             SystemTts.get(ctx).speak(text, speed, () -> main.post(this::finish));
             return;
         }
+        final String useVoiceId = resolvedId;
         active = true;
         final int gen = ++generation;
         requestFocus();
@@ -95,7 +99,7 @@ final class VoiceAnnouncer {
         new Thread(() -> {
             try {
                 final long t0 = System.currentTimeMillis();
-                TtsClient.Result r = TtsClient.get(ctx).synth(text, voiceId, speed);
+                TtsClient.Result r = TtsClient.get(ctx).synth(text, useVoiceId, speed);
                 if (r == null || gen != generation) {
                     main.post(() -> finishIfGen(gen));
                     return;
@@ -108,7 +112,7 @@ final class VoiceAnnouncer {
                     return;
                 }
                 Log.i(TAG, String.format(Locale.US, "TTS ok voz=%s dur=%.1fs rate=%d gen=%dms texto=\"%s\"",
-                        voiceId, pcm.length / (double) r.rate, r.rate, System.currentTimeMillis() - t0, text));
+                        useVoiceId, pcm.length / (double) r.rate, r.rate, System.currentTimeMillis() - t0, text));
                 playPcm(pcm, r.rate, gen);
             } catch (Throwable t) {
                 Log.e(TAG, "Error con la voz offline", t);

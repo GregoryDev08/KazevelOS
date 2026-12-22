@@ -892,6 +892,36 @@ final class LauncherPrefs {
         p.edit().putBoolean("spp_remote_on", on).apply();
     }
 
+    // ---------- Barra superior universal y HUD rotativo de volumen ----------
+
+    static final int TOPBAR_OFF = 0;
+    static final int TOPBAR_ALWAYS = 1;
+    static final int TOPBAR_OUTSIDE = 2;
+
+    int topBarMode() {
+        return p.getInt("topbar_mode", TOPBAR_ALWAYS);
+    }
+
+    void setTopBarMode(int mode) {
+        p.edit().putInt("topbar_mode", Math.max(TOPBAR_OFF, Math.min(TOPBAR_OUTSIDE, mode))).apply();
+    }
+
+    boolean volumeHudEnabled() {
+        return p.getBoolean("volume_hud_on", true);
+    }
+
+    void setVolumeHudEnabled(boolean on) {
+        p.edit().putBoolean("volume_hud_on", on).apply();
+    }
+
+    boolean externalAmpCached() {
+        return p.getBoolean("external_amp_cached", true);
+    }
+
+    void setExternalAmpCached(boolean on) {
+        p.edit().putBoolean("external_amp_cached", on).apply();
+    }
+
     String stockRadio() {
         return p.getString("radio_stock", "");
     }

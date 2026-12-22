@@ -16,7 +16,10 @@ public class GreSoftApp extends Application implements Application.ActivityLifec
     }
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Runnable update = () -> FloatingPlayer.update(this);
+    private final Runnable update = () -> {
+        FloatingPlayer.update(this);
+        TopStatusBar.update(this);
+    };
 
     @Override
     public void onCreate() {
@@ -24,7 +27,8 @@ public class GreSoftApp extends Application implements Application.ActivityLifec
         if (!isMainProcess()) return; // el proceso de voz (:tts) no dibuja nada
         installCrashLog();
         registerActivityLifecycleCallbacks(this);
-        handler.postDelayed(update, 4000);
+        VolumeHud.start(this);
+        handler.postDelayed(update, 1800);
     }
 
     /**

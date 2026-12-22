@@ -491,10 +491,18 @@ final class LocalPlayer {
     void pause() {
         wantPlay = false;
         resumeAfterLoss = false;
+        main.removeCallbacks(ticker);
         if (isPlaying()) {
             mp.pause();
             savePosition();
         }
+        // Liberar foco y desactivar MediaSession para que Android no devuelva PLAY a musica local al volver a BT
+        try {
+            audio.abandonAudioFocus(focus);
+        } catch (RuntimeException ignored) { }
+        try {
+            session.setActive(false);
+        } catch (RuntimeException ignored) { }
         changed();
     }
 

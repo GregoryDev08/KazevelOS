@@ -312,6 +312,20 @@ public class SppRemoteService extends Service implements NowPlaying.Listener {
                     mcu.setMute(false);
                     break;
                 }
+                case "amp_on": {
+                    mcu.setExternalAmp(true);
+                    break;
+                }
+                case "amp_off": {
+                    mcu.setExternalAmp(false);
+                    break;
+                }
+                case "amp_toggle":
+                case "amp": {
+                    if (args.has("val")) mcu.setExternalAmp(args.optBoolean("val", true));
+                    else mcu.toggleExternalAmp();
+                    break;
+                }
                 case "play_pause":
                 case "play":
                 case "pause": {
@@ -446,11 +460,13 @@ public class SppRemoteService extends Service implements NowPlaying.Listener {
                 Collections.sort(list, (x, y) ->
                         String.valueOf(x.loadLabel(pm)).compareToIgnoreCase(String.valueOf(y.loadLabel(pm))));
                 JSONArray arr = new JSONArray();
+                java.util.Set<String> seenPkgs = new java.util.HashSet<>();
                 String self = getPackageName();
                 for (ResolveInfo ri : list) {
-                    if (self.equals(ri.activityInfo.packageName)) continue;
+                    String pkg = ri.activityInfo.packageName;
+                    if (self.equals(pkg) || !seenPkgs.add(pkg.toLowerCase(Locale.ROOT))) continue;
                     JSONObject item = new JSONObject();
-                    item.put("pkg", ri.activityInfo.packageName);
+                    item.put("pkg", pkg);
                     item.put("label", String.valueOf(ri.loadLabel(pm)));
                     arr.put(item);
                 }
@@ -476,6 +492,7 @@ public class SppRemoteService extends Service implements NowPlaying.Listener {
             o.put("maxVol", mcu.getMaxVolume());
             o.put("muted", mcu.isMuted());
             o.put("mcu", mcu.isMcuAvailable());
+            o.put("amp", mcu.isExternalAmpOn());
             o.put("source", np.activeFloatingSource());
             o.put("sourceLabel", src == null ? "Sin fuente" : np.label(src));
             o.put("playing", src != null && np.isPlaying(src));

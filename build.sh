@@ -195,9 +195,9 @@ ASSET_ARGS=""
 if [ -d assets ]; then
     rm -rf build/assets-pkg
     cp -r assets build/assets-pkg
-    # Las voces Piper (~50 MB) ya no viajan dentro del APK: se descargan desde Ajustes o el aviso del inicio.
-    # FULL_VOICES=1 sh build.sh genera el APK grande con las dos voces incluidas (uso sin internet).
-    if [ "$FULL_VOICES" != "1" ]; then rm -rf build/assets-pkg/voices; fi
+    # APK optimizado: solo incluye la voz femenina por defecto (claude-high) para uso inmediato sin internet.
+    # Las demas voces (~21 MB c/u) se descargan bajo demanda desde Ajustes. FULL_VOICES=1 incluye ambas.
+    if [ "$FULL_VOICES" != "1" ]; then rm -rf build/assets-pkg/voices/vits-piper-es_MX-ald-medium-int8; fi
     for t in build/assets-pkg/mapsforge/*.xml; do
         if [ -f "$t" ]; then
             sed 's#"jar:#"assets:#g' "$t" > "$t.tmp" && mv "$t.tmp" "$t"

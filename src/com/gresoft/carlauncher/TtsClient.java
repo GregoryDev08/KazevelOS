@@ -123,6 +123,10 @@ final class TtsClient {
         return prefs().getInt("crashes", 0) >= MAX_CRASHES;
     }
 
+    void resetGuard() {
+        prefs().edit().putInt("crashes", 0).commit();
+    }
+
     private boolean connect() {
         if (service != null) return true;
         synchronized (this) {
@@ -139,7 +143,7 @@ final class TtsClient {
                     return false;
                 }
             }
-            long end = System.currentTimeMillis() + 8000;
+            long end = System.currentTimeMillis() + 15000;
             while (service == null && System.currentTimeMillis() < end) {
                 try {
                     wait(300);

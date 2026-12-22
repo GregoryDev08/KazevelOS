@@ -381,6 +381,35 @@ final class SettingsDialog {
             });
         }
         paintStyle.run();
+
+        // Tarjeta de Barra Superior Universal (reemplaza la barra ocultable de fabrica)
+        LinearLayout cBar = card("Barra Superior Universal",
+                "Muestra hora, Wi-Fi, Bluetooth, GPS, USB, volumen y navegación sobre todas las apps en pantalla completa.");
+        LinearLayout rBar = row(cBar);
+        final Button bOff = pillBtn("Desactivada", BLUE, null);
+        final Button bAll = pillBtn("Siempre visible", GREEN, null);
+        final Button bOut = pillBtn("Solo otras apps", AMBER, null);
+        addWeighted(rBar, bOff);
+        addWeighted(rBar, bAll);
+        addWeighted(rBar, bOut);
+        final Runnable paintBar = () -> {
+            int m = a.prefs.topBarMode();
+            setBtnSelected(bOff, m == LauncherPrefs.TOPBAR_OFF, BLUE);
+            setBtnSelected(bAll, m == LauncherPrefs.TOPBAR_ALWAYS, GREEN);
+            setBtnSelected(bOut, m == LauncherPrefs.TOPBAR_OUTSIDE, AMBER);
+        };
+        bOff.setOnClickListener(v -> { a.prefs.setTopBarMode(LauncherPrefs.TOPBAR_OFF); paintBar.run(); TopStatusBar.update(a); });
+        bAll.setOnClickListener(v -> { a.prefs.setTopBarMode(LauncherPrefs.TOPBAR_ALWAYS); paintBar.run(); TopStatusBar.update(a); });
+        bOut.setOnClickListener(v -> { a.prefs.setTopBarMode(LauncherPrefs.TOPBAR_OUTSIDE); paintBar.run(); TopStatusBar.update(a); });
+        paintBar.run();
+
+        boolean accOk = NavAccessibilityService.isEnabledInSettings(a) || NavAccessibilityService.isRunning();
+        fullBtn(cBar, accOk ? "Accesibilidad activa (Atrás / Recientes listos)"
+                : "Activar botones Atrás y Recientes (Accesibilidad)", accOk ? GREEN : AMBER, v -> {
+            try {
+                a.startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            } catch (RuntimeException ignored) { }
+        });
     }
 
     private LinearLayout themeTile(int iconRes, String title, String sub, int color) {
@@ -718,6 +747,41 @@ final class SettingsDialog {
         bOn.setOnClickListener(v -> { bootPrefs.edit().putBoolean(BootReceiver.PREF, true).apply(); paintBoot.run(); });
         bOff.setOnClickListener(v -> { bootPrefs.edit().putBoolean(BootReceiver.PREF, false).apply(); paintBoot.run(); });
         paintBoot.run();
+
+        // Dial rotativo de volumen (HUD) + Amplificador externo (AMP)
+        LinearLayout cHud = card("Dial rotativo de volumen y amplificador externo",
+                "Reemplaza la barra lineal por un dial flotante multifunción con acceso directo a mute, fuentes y amplificador.");
+        LinearLayout rHud = row(cHud);
+        final Button hOn = pillBtn("Dial Activado", GREEN, null);
+        final Button hOff = pillBtn("Desactivado", GREEN, null);
+        addWeighted(rHud, hOn);
+        addWeighted(rHud, hOff);
+        final Runnable paintHud = () -> {
+            boolean on = a.prefs.volumeHudEnabled();
+            setBtnSelected(hOn, on, GREEN);
+            setBtnSelected(hOff, !on, GREEN);
+        };
+        hOn.setOnClickListener(v -> { a.prefs.setVolumeHudEnabled(true); paintHud.run(); });
+        hOff.setOnClickListener(v -> { a.prefs.setVolumeHudEnabled(false); paintHud.run(); });
+        paintHud.run();
+
+        LinearLayout rAmp = row(cHud);
+        final Button ampToggleBtn = pillBtn("", AMBER, null);
+        final Runnable paintAmp = () -> {
+            boolean on = McuAudio.get(a).isExternalAmpOn();
+            ampToggleBtn.setText(on ? "⚡ AMP externo: ENCENDIDO" : "⏻ AMP externo: APAGADO");
+            setBtnSelected(ampToggleBtn, on, GREEN);
+        };
+        ampToggleBtn.setOnClickListener(v -> {
+            McuAudio.get(a).toggleExternalAmp();
+            paintAmp.run();
+        });
+        paintAmp.run();
+        addWeighted(rAmp, ampToggleBtn);
+        addWeighted(rAmp, pillBtn("Ver dial ahora", UiPalette.accent, v -> {
+            dialog.dismiss();
+            VolumeHud.showNow(a);
+        }));
 
         // 5. Voz del Asistente (Sherpa-ONNX 100% Offline)
         addVoiceSection();
@@ -1352,6 +1416,11 @@ final class SettingsDialog {
         }));
         addWeighted(rVolTest, pillBtn("Probar Vol +", GREEN, v -> {
             McuAudio.get(a).stepVolume(1);
+            paintSpp.run();
+        }));
+        addWeighted(rVolTest, pillBtn("AMP", UiPalette.accent, v -> {
+            boolean on = McuAudio.get(a).toggleExternalAmp();
+            Toast.makeText(a, on ? "Amplificador externo ON" : "Amplificador externo OFF", Toast.LENGTH_SHORT).show();
             paintSpp.run();
         }));
 
