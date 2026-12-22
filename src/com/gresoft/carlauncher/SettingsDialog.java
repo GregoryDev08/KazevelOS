@@ -382,13 +382,13 @@ final class SettingsDialog {
         }
         paintStyle.run();
 
-        // Tarjeta de Barra Superior Universal (reemplaza la barra ocultable de fabrica)
-        LinearLayout cBar = card("Barra Superior Universal",
-                "Muestra hora, Wi-Fi, Bluetooth, GPS, USB, volumen y navegación sobre todas las apps en pantalla completa.");
+        // Tarjeta de Barra Liquid Glass (en los 8 temas) + Reloj flotante (en otras apps)
+        LinearLayout cBar = card("Barra Liquid Glass y Reloj Flotante",
+                "En los 8 temas muestra la cápsula minimalista superior; en otras apps flota únicamente el reloj grande.");
         LinearLayout rBar = row(cBar);
         final Button bOff = pillBtn("Desactivada", BLUE, null);
-        final Button bAll = pillBtn("Siempre visible", GREEN, null);
-        final Button bOut = pillBtn("Solo otras apps", AMBER, null);
+        final Button bAll = pillBtn("Barra + Reloj", GREEN, null);
+        final Button bOut = pillBtn("Solo en inicio", AMBER, null);
         addWeighted(rBar, bOff);
         addWeighted(rBar, bAll);
         addWeighted(rBar, bOut);

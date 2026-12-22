@@ -188,6 +188,7 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
 
         syncStyle();
         applyTheme();
+        TopStatusBar.update(this);
         updateNavBadge();
         updateClock();
         updateOdo();
@@ -483,6 +484,7 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_AUDIO);
         }
         applyTheme();
+        TopStatusBar.update(this);
         updateNavBadge();
         updateClock();
         updateOdo();

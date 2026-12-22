@@ -20,14 +20,14 @@ import java.util.List;
 /**
  * Controlador compartido del hardware de audio Jancar:
  * - Volumen maestro real del amplificador MCU (IAudio / mcu_system_volume) con respaldo STREAM_MUSIC.
- * - Eventos en tiempo real de cambio de volumen (IAudioCallback: onVolumeBar / onVolumeChanged / onMuteChanged).
- * - Ocultar la barra lineal de volumen de fabrica cuando el dial rotativo GreSoft esta activo.
+ * - Mute/Unmute real por hardware (AudioParam$Id.MUTE = 1) para evitar que el dial vuelva a silencio.
+ * - Eventos en tiempo real (IAudioCallback: onVolumeBar / onVolumeChanged / onMuteChanged).
  * - Interruptor real del amplificador de potencia externo (ISystem.setExternalPowerAmplifier + external_amp_switch).
  */
 final class McuAudio {
 
     interface VolumeListener {
-        void onVolumeEvent(int vol, int max, boolean muted, boolean fromSystemBar);
+        void onVolumeEvent(int vol, int max, boolean muted, boolean fromExternal);
     }
 
     private static final String TAG = "McuAudio";
@@ -45,7 +45,12 @@ final class McuAudio {
     private static final int TX_HIDE_VOLUME_BAR = 40;
     private static final int TX_GET_ACTIVE_VOLUME_ID = 0x2b;
     private static final int TX_GET_MASTER_MAX = 0x2d;
+
+    // AudioParam$Id confirmados desde ivi-settings.apk
+    private static final int PARAM_MUTE = 1;
+    private static final int PARAM_MUTE_SECONDARY = 2;
     private static final int PARAM_VOLUME_MASTER = 10;
+    private static final int PARAM_CAR_AMP_MUTE = 108;
 
     private static final int CB_VOLUME_CHANGED = 1;
     private static final int CB_MUTE_CHANGED = 2;
@@ -71,8 +76,10 @@ final class McuAudio {
     private boolean audioBound;
     private IBinder systemBinder;
     private boolean systemBound;
-    private int lastNonZeroVol = -1;
+    private int lastNonZeroVol = 10;
     private volatile boolean hardwareMuted;
+    private volatile long lastLocalWriteMs;
+    private volatile int lastLocalVol = -1;
 
     private McuAudio(Context c) {
         ctx = c;
@@ -94,13 +101,13 @@ final class McuAudio {
         }
     }
 
-    private void notifyVolume(final int vol, final int max, final boolean muted, final boolean fromBar) {
+    private void notifyVolume(final int vol, final int max, final boolean muted, final boolean fromExternal) {
         main.post(() -> {
             List<VolumeListener> snap;
             synchronized (listeners) {
                 snap = new ArrayList<>(listeners);
             }
-            for (VolumeListener l : snap) l.onVolumeEvent(vol, max, muted, fromBar);
+            for (VolumeListener l : snap) l.onVolumeEvent(vol, max, muted, fromExternal);
         });
     }
 
@@ -140,7 +147,11 @@ final class McuAudio {
         public void onServiceConnected(ComponentName name, IBinder service) {
             audioBinder = service;
             registerAudioCallback();
-            Log.i(TAG, "IAudio conectado: vol=" + getIAudioVolume() + " max=" + readMaxVolume());
+            int cur = getIAudioVolume();
+            int muteState = getIAudioParam(PARAM_MUTE);
+            if (cur > 0) lastNonZeroVol = cur;
+            hardwareMuted = muteState == 1;
+            Log.i(TAG, "IAudio conectado: vol=" + cur + " max=" + readMaxVolume() + " mute=" + muteState);
         }
 
         @Override
@@ -187,25 +198,44 @@ final class McuAudio {
             if (code >= 1 && code <= 5) {
                 try {
                     data.enforceInterface(DESC_IAUDIO_CB);
+                    long now = System.currentTimeMillis();
+                    boolean isSelfEcho = (now - lastLocalWriteMs) < 450L;
+
                     if (code == CB_VOLUME_CHANGED) {
-                        data.readInt(); // paramId
+                        int paramId = data.readInt();
                         int val = data.readInt();
-                        int max = Math.max(1, readMaxVolume());
-                        if (val > 0) lastNonZeroVol = val;
-                        notifyVolume(val, max, val <= 0 || hardwareMuted, false);
+                        int activeId = getActiveVolumeId();
+                        if (paramId == PARAM_VOLUME_MASTER || paramId == activeId) {
+                            if (val > 0) lastNonZeroVol = val;
+                            if (!isSelfEcho) {
+                                int max = Math.max(1, readMaxVolume());
+                                notifyVolume(val, max, hardwareMuted || val <= 0, true);
+                            }
+                        }
                     } else if (code == CB_MUTE_CHANGED) {
                         boolean muted = data.readInt() != 0;
-                        hardwareMuted = muted;
-                        notifyVolume(getVolume(), getMaxVolume(), muted, true);
+                        int paramId = data.readInt();
+                        if (paramId != PARAM_MUTE_SECONDARY) {
+                            if (isSelfEcho && muted && lastLocalVol > 0) {
+                                // Ignorar eco de silencio transitorio justo despues de subir volumen desde el dial
+                            } else {
+                                hardwareMuted = muted;
+                                if (!isSelfEcho) {
+                                    notifyVolume(getVolume(), getMaxVolume(), muted, true);
+                                }
+                            }
+                        }
                     } else if (code == CB_VOLUME_BAR) {
                         data.readInt(); // paramId
                         int val = data.readInt();
                         int max = Math.max(1, data.readInt());
                         if (val > 0) lastNonZeroVol = val;
                         if (new LauncherPrefs(ctx).volumeHudEnabled()) {
-                            hideSystemVolumeBar();
+                            main.post(McuAudio.this::hideSystemVolumeBar);
                         }
-                        notifyVolume(val, max, val <= 0 || hardwareMuted, true);
+                        if (!isSelfEcho) {
+                            notifyVolume(val, max, hardwareMuted || val <= 0, true);
+                        }
                     }
                 } catch (RuntimeException e) {
                     Log.w(TAG, "callback audio " + code + " ilegible", e);
@@ -305,12 +335,18 @@ final class McuAudio {
 
     synchronized int writeMcuVolume(int target) {
         int clamped = Math.max(0, Math.min(readMaxVolume(), target));
+        lastLocalWriteMs = System.currentTimeMillis();
+        lastLocalVol = clamped;
+        if (clamped > 0) {
+            hardwareMuted = false;
+            setIAudioParam(PARAM_MUTE, 0);
+            setIAudioParam(PARAM_CAR_AMP_MUTE, 0);
+        }
         setIAudioVolume(clamped);
         try {
             Settings.System.putInt(ctx.getContentResolver(), KEY_MCU_VOL, clamped);
         } catch (Exception ignored) { }
-        int after = readMcuVolume();
-        return after >= 0 ? after : clamped;
+        return clamped;
     }
 
     synchronized int getMaxVolume() {
@@ -339,6 +375,8 @@ final class McuAudio {
         if (am != null) {
             int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
             int clamped = Math.max(0, Math.min(max, target));
+            lastLocalWriteMs = System.currentTimeMillis();
+            lastLocalVol = clamped;
             if (clamped > 0) {
                 lastNonZeroVol = clamped;
                 hardwareMuted = false;
@@ -354,9 +392,11 @@ final class McuAudio {
     }
 
     synchronized int stepVolume(int delta) {
-        int cur = getVolume();
-        if (cur <= 0 && delta > 0 && lastNonZeroVol > 0) {
-            return setVolume(Math.min(getMaxVolume(), cur + delta));
+        int cur = hardwareMuted ? 0 : getVolume();
+        if (hardwareMuted && delta > 0) {
+            int target = Math.max(1, lastNonZeroVol > 0 ? lastNonZeroVol : delta);
+            setMute(false);
+            return setVolume(Math.min(getMaxVolume(), target));
         }
         return setVolume(cur + delta);
     }
@@ -371,14 +411,31 @@ final class McuAudio {
 
     synchronized int setMute(boolean mute) {
         int cur = getVolume();
+        lastLocalWriteMs = System.currentTimeMillis();
         if (mute) {
             if (cur > 0) lastNonZeroVol = cur;
             hardwareMuted = true;
-            return setVolume(0);
+            lastLocalVol = 0;
+            if (isMcuAvailable()) {
+                setIAudioParam(PARAM_MUTE, 1);
+            } else if (am != null) {
+                try { am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0); } catch (Exception ignored) { }
+            }
+            notifyVolume(0, getMaxVolume(), true, false);
+            return 0;
         }
         hardwareMuted = false;
         int restore = lastNonZeroVol > 0 ? lastNonZeroVol : Math.max(1, getMaxVolume() / 3);
-        return cur == 0 ? setVolume(restore) : cur;
+        lastLocalVol = restore;
+        if (isMcuAvailable()) {
+            setIAudioParam(PARAM_MUTE, 0);
+            setIAudioParam(PARAM_CAR_AMP_MUTE, 0);
+            setIAudioVolume(restore);
+        } else if (am != null) {
+            try { am.setStreamVolume(AudioManager.STREAM_MUSIC, restore, 0); } catch (Exception ignored) { }
+        }
+        notifyVolume(restore, getMaxVolume(), false, false);
+        return restore;
     }
 
     synchronized AudioManager audioManager() {
@@ -420,14 +477,13 @@ final class McuAudio {
         }
     }
 
-    private int getIAudioVolume() {
+    private int getIAudioParam(int paramId) {
         IBinder s = audioBinder;
         if (s == null || !s.isBinderAlive()) return -1;
-        int volId = getActiveVolumeId();
         Parcel data = Parcel.obtain(), reply = Parcel.obtain();
         try {
             data.writeInterfaceToken(DESC_IAUDIO);
-            data.writeInt(volId);
+            data.writeInt(paramId);
             s.transact(TX_GET_PARAM, data, reply, 0);
             reply.readException();
             return reply.readInt();
@@ -439,26 +495,32 @@ final class McuAudio {
         }
     }
 
-    private void setIAudioVolume(int value) {
+    private int getIAudioVolume() {
+        return getIAudioParam(getActiveVolumeId());
+    }
+
+    private void setIAudioParam(int paramId, int value) {
         IBinder s = audioBinder;
         if (s == null || !s.isBinderAlive()) return;
-        int activeId = getActiveVolumeId();
-        int[] ids = activeId == PARAM_VOLUME_MASTER
-                ? new int[]{PARAM_VOLUME_MASTER}
-                : new int[]{activeId, PARAM_VOLUME_MASTER};
-        for (int id : ids) {
-            Parcel data = Parcel.obtain(), reply = Parcel.obtain();
-            try {
-                data.writeInterfaceToken(DESC_IAUDIO);
-                data.writeInt(id);
-                data.writeInt(value);
-                s.transact(TX_SET_PARAM, data, reply, 0);
-                reply.readException();
-            } catch (RemoteException ignored) {
-            } finally {
-                data.recycle();
-                reply.recycle();
-            }
+        Parcel data = Parcel.obtain(), reply = Parcel.obtain();
+        try {
+            data.writeInterfaceToken(DESC_IAUDIO);
+            data.writeInt(paramId);
+            data.writeInt(value);
+            s.transact(TX_SET_PARAM, data, reply, 0);
+            reply.readException();
+        } catch (RemoteException ignored) {
+        } finally {
+            data.recycle();
+            reply.recycle();
         }
+    }
+
+    private void setIAudioVolume(int value) {
+        int activeId = getActiveVolumeId();
+        if (activeId != PARAM_VOLUME_MASTER) {
+            setIAudioParam(activeId, value);
+        }
+        setIAudioParam(PARAM_VOLUME_MASTER, value);
     }
 }

@@ -5,10 +5,13 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.location.LocationManager;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
@@ -18,8 +21,11 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.WindowManager;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -30,9 +36,8 @@ import java.util.Date;
 import java.util.Locale;
 
 /**
- * Barra superior universal de estado y navegacion (reemplaza la barra ocultable de fabrica).
- * Funciona en pantalla completa sobre TODAS las apps y puede plegarse a una pildora discreta
- * con la hora siempre visible.
+ * Barra superior minimalista estilo Liquid Glass (solo visible dentro de los 8 temas del launcher)
+ * + Reloj flotante Liquid Glass arrastrable (solo hora grande cuando el usuario abre otras apps).
  */
 final class TopStatusBar implements McuAudio.VolumeListener {
 
@@ -49,18 +54,24 @@ final class TopStatusBar implements McuAudio.VolumeListener {
 
     private final Context ctx;
     private final WindowManager wm;
+    private final SharedPreferences store;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final SimpleDateFormat clockFmt = new SimpleDateFormat("HH:mm", Locale.getDefault());
 
-    private LinearLayout barView;
-    private LinearLayout pillView;
-    private TextView clockBar, clockPill;
-    private TextView usbIcon, gpsIcon, btIcon, wifiIcon, volChip;
+    private LinearLayout barHost;
+    private LinearLayout barCapsule;
+    private LinearLayout clockPill;
+    private WindowManager.LayoutParams pillParams;
+
+    private TextView clockBar, clockPillText, volText;
+    private ImageView ivHome, ivBack, ivRecents, ivWifi, ivBt, ivGps, ivUsb, ivAmp, ivVol;
+    private View sppDotBar, sppDotPill;
 
     private boolean barAttached;
     private boolean pillAttached;
-    private boolean collapsed;
     private boolean receiversOn;
+    private int lastAccent;
+    private boolean lastLightTheme;
 
     private final Runnable tick = new Runnable() {
         @Override
@@ -80,7 +91,7 @@ final class TopStatusBar implements McuAudio.VolumeListener {
     private TopStatusBar(Context c) {
         ctx = c;
         wm = (WindowManager) c.getSystemService(Context.WINDOW_SERVICE);
-        collapsed = c.getSharedPreferences("topbar", Context.MODE_PRIVATE).getBoolean("collapsed", false);
+        store = c.getSharedPreferences("topbar_glass", Context.MODE_PRIVATE);
     }
 
     private int px(float dp) {
@@ -90,30 +101,24 @@ final class TopStatusBar implements McuAudio.VolumeListener {
     void syncState() {
         LauncherPrefs prefs = new LauncherPrefs(ctx);
         int mode = prefs.topBarMode();
-        boolean shouldShow = Settings.canDrawOverlays(ctx)
-                && (mode == LauncherPrefs.TOPBAR_ALWAYS
-                || (mode == LauncherPrefs.TOPBAR_OUTSIDE && !GreSoftApp.launcherVisible()));
-
-        if (!shouldShow) {
+        if (!Settings.canDrawOverlays(ctx) || mode == LauncherPrefs.TOPBAR_OFF) {
             detachAll();
             stopWatching();
             return;
         }
         startWatching();
-        if (collapsed) {
+        boolean inLauncher = GreSoftApp.launcherVisible();
+        if (inLauncher) {
+            detachPill();
+            attachBar();
+        } else if (mode == LauncherPrefs.TOPBAR_ALWAYS) {
             detachBar();
             attachPill();
         } else {
-            detachPill();
-            attachBar();
+            detachAll();
         }
+        refreshThemeStyle();
         refreshIndicators();
-    }
-
-    private void setCollapsed(boolean value) {
-        collapsed = value;
-        ctx.getSharedPreferences("topbar", Context.MODE_PRIVATE).edit().putBoolean("collapsed", value).apply();
-        syncState();
     }
 
     private void startWatching() {
@@ -147,8 +152,8 @@ final class TopStatusBar implements McuAudio.VolumeListener {
     }
 
     @Override
-    public void onVolumeEvent(int vol, int max, boolean muted, boolean fromSystemBar) {
-        updateVolText(vol, muted);
+    public void onVolumeEvent(int vol, int max, boolean muted, boolean fromExternal) {
+        updateVolUi(vol, muted);
     }
 
     private int overlayType() {
@@ -159,52 +164,61 @@ final class TopStatusBar implements McuAudio.VolumeListener {
 
     private void attachBar() {
         if (barAttached) return;
-        if (barView == null) buildBar();
+        if (barHost == null) buildBar();
+        int screenW = ctx.getResources().getDisplayMetrics().widthPixels;
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT,
-                px(38),
+                Math.round(screenW * 0.96f),
+                px(54),
                 overlayType(),
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        lp.y = px(5);
         try {
-            wm.addView(barView, lp);
+            wm.addView(barHost, lp);
             barAttached = true;
         } catch (RuntimeException ignored) { }
     }
 
     private void detachBar() {
-        if (!barAttached || barView == null) return;
+        if (!barAttached || barHost == null) return;
         barAttached = false;
         try {
-            wm.removeView(barView);
-        } catch (RuntimeException ignored) { }
+            wm.removeViewImmediate(barHost);
+        } catch (RuntimeException e) {
+            try { wm.removeView(barHost); } catch (RuntimeException ignored) { }
+        }
     }
 
     private void attachPill() {
         if (pillAttached) return;
-        if (pillView == null) buildPill();
-        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+        if (clockPill == null) buildClockPill();
+        pillParams = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
-                px(30),
+                px(46),
                 overlayType(),
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT);
-        lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        pillParams.gravity = Gravity.TOP | Gravity.START;
+        int defX = Math.max(px(16), (ctx.getResources().getDisplayMetrics().widthPixels - px(124)) / 2);
+        pillParams.x = store.getInt("pill_x", defX);
+        pillParams.y = store.getInt("pill_y", px(8));
         try {
-            wm.addView(pillView, lp);
+            wm.addView(clockPill, pillParams);
             pillAttached = true;
         } catch (RuntimeException ignored) { }
     }
 
     private void detachPill() {
-        if (!pillAttached || pillView == null) return;
+        if (!pillAttached || clockPill == null) return;
         pillAttached = false;
         try {
-            wm.removeView(pillView);
-        } catch (RuntimeException ignored) { }
+            wm.removeViewImmediate(clockPill);
+        } catch (RuntimeException e) {
+            try { wm.removeView(clockPill); } catch (RuntimeException ignored) { }
+        }
     }
 
     private void detachAll() {
@@ -212,128 +226,283 @@ final class TopStatusBar implements McuAudio.VolumeListener {
         detachPill();
     }
 
-    private void buildBar() {
-        barView = new LinearLayout(ctx);
-        barView.setOrientation(LinearLayout.HORIZONTAL);
-        barView.setGravity(Gravity.CENTER_VERTICAL);
-        barView.setPadding(px(10), 0, px(10), 0);
+    /** Fondo Liquid Glass: relleno translucido, brillo superior especular y borde sutil en el acento del tema. */
+    private Drawable liquidGlass(float radiusDp, int accent, boolean lightTheme) {
+        int r = px(radiusDp);
+        int fillTop = lightTheme ? 0xD2FFFFFF : 0xB80F172A;
+        int fillBot = lightTheme ? 0xB8E2E8F0 : 0xCE070B14;
+        int borderCol = lightTheme ? ((accent & 0x00FFFFFF) | 0x88000000) : ((accent & 0x00FFFFFF) | 0x99000000);
 
-        GradientDrawable bg = new GradientDrawable(
+        GradientDrawable base = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM, new int[]{fillTop, fillBot});
+        base.setCornerRadius(r);
+        base.setStroke(px(1.2f), borderCol);
+
+        // Reflejo especular superior tipo vidrio liquido
+        GradientDrawable specular = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0xE8070B16, 0xCC0D1326});
-        bg.setStroke(px(1), 0x3322D3EE);
-        barView.setBackground(bg);
+                new int[]{lightTheme ? 0x90FFFFFF : 0x38FFFFFF, 0x08FFFFFF, 0x00000000});
+        specular.setCornerRadii(new float[]{r, r, r, r, r * 0.4f, r * 0.4f, r * 0.4f, r * 0.4f});
 
-        // Izquierda: Inicio, Recientes, Plegar, USB
-        barView.addView(navBtn("⌂", 18, v -> openHome()));
-        barView.addView(navBtn("▢", 14.5f, v -> doRecents()));
-        barView.addView(navBtn("⌃", 17, v -> setCollapsed(true)));
+        LayerDrawable ld = new LayerDrawable(new Drawable[]{base, specular});
+        ld.setLayerInset(1, px(2), px(1), px(2), px(16));
+        return ld;
+    }
 
-        usbIcon = statusChip("USB", 10.5f, v -> {
-            Intent i = new Intent(ctx, PlayerActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            ctx.startActivity(i);
-        });
-        barView.addView(usbIcon);
+    private void refreshThemeStyle() {
+        String style = new LauncherPrefs(ctx).themeStyle();
+        boolean light = ThemeConfig.STYLE_LUXURY.equals(style);
+        int accent = UiPalette.accent;
+        if (accent == lastAccent && light == lastLightTheme) return;
+        lastAccent = accent;
+        lastLightTheme = light;
 
-        // Centro: Hora siempre visible
-        View leftFlex = new View(ctx);
-        barView.addView(leftFlex, new LinearLayout.LayoutParams(0, 1, 1f));
+        int fg = light ? 0xFF0F172A : 0xFFF8FAFC;
+        if (barCapsule != null) barCapsule.setBackground(liquidGlass(26, accent, light));
+        if (clockBar != null) clockBar.setTextColor(fg);
+        if (ivHome != null) ivHome.setColorFilter(fg);
+        if (ivBack != null) ivBack.setColorFilter(fg);
+        if (ivRecents != null) ivRecents.setColorFilter(fg);
+        if (volText != null) volText.setTextColor(fg);
+        if (clockPill != null) clockPill.setBackground(liquidGlass(23, accent, false));
+    }
 
-        clockBar = label("00:00", 16.5f, true, Color.WHITE);
-        clockBar.setPadding(px(10), 0, px(10), 0);
+    private void buildBar() {
+        barHost = new LinearLayout(ctx);
+        barHost.setOrientation(LinearLayout.HORIZONTAL);
+        barHost.setGravity(Gravity.CENTER);
+
+        barCapsule = new LinearLayout(ctx);
+        barCapsule.setOrientation(LinearLayout.HORIZONTAL);
+        barCapsule.setGravity(Gravity.CENTER_VERTICAL);
+        barCapsule.setPadding(px(14), 0, px(16), 0);
+        barHost.addView(barCapsule, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT));
+
+        // Izquierda: botones de navegacion grandes y minimalistas
+        ivHome = iconBtn(R.drawable.tb_home, 46, 11, v -> openHome());
+        ivBack = iconBtn(R.drawable.tb_back, 46, 11, v -> doBack());
+        ivRecents = iconBtn(R.drawable.tb_recents, 46, 12, v -> doRecents());
+        barCapsule.addView(ivHome);
+        barCapsule.addView(ivBack);
+        barCapsule.addView(ivRecents);
+
+        // Separador flexible izquierdo
+        barCapsule.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 1f));
+
+        // Centro: Reloj grande minimalista (toque abre Home / Calendario)
+        clockBar = new TextView(ctx);
+        clockBar.setTextSize(26f);
+        clockBar.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        clockBar.setTextColor(Color.WHITE);
+        clockBar.setIncludeFontPadding(false);
+        clockBar.setLetterSpacing(0.04f);
+        clockBar.setPadding(px(16), 0, px(16), 0);
         clockBar.setOnClickListener(v -> openHome());
-        barView.addView(clockBar);
+        barCapsule.addView(clockBar);
 
-        View rightFlex = new View(ctx);
-        barView.addView(rightFlex, new LinearLayout.LayoutParams(0, 1, 1f));
+        // Separador flexible derecho
+        barCapsule.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 1f));
 
-        // Derecha: GPS, BT (verde si SPP conectado), Wi-Fi, Volumen (abre dial rotativo), Mic, Atras
-        gpsIcon = statusChip("GPS", 10.5f, v -> openSafe(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)));
-        barView.addView(gpsIcon);
+        // Derecha: indicadores vectoriales limpios + AMP discreto + Volumen rotativo
+        ivUsb = statusIcon(R.drawable.tb_usb, v ->
+                ctx.startActivity(new Intent(ctx, PlayerActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+        barCapsule.addView(ivUsb);
 
-        btIcon = statusChip("BT", 11f, v ->
+        ivGps = statusIcon(R.drawable.tb_gps, v -> openSafe(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)));
+        barCapsule.addView(ivGps);
+
+        LinearLayout btWrap = new LinearLayout(ctx);
+        btWrap.setOrientation(LinearLayout.HORIZONTAL);
+        btWrap.setGravity(Gravity.CENTER_VERTICAL);
+        btWrap.setPadding(px(6), 0, px(6), 0);
+        ivBt = new ImageView(ctx);
+        ivBt.setImageResource(R.drawable.tb_bt);
+        ivBt.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        btWrap.addView(ivBt, new LinearLayout.LayoutParams(px(22), px(22)));
+        sppDotBar = makeDot(0xFF10B981, 6);
+        LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(px(6), px(6));
+        dotLp.leftMargin = px(2);
+        btWrap.addView(sppDotBar, dotLp);
+        btWrap.setOnClickListener(v ->
                 ctx.startActivity(new Intent(ctx, BtMusicActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
-        btIcon.setOnLongClickListener(v -> {
+        btWrap.setOnLongClickListener(v -> {
             openSafe(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
             return true;
         });
-        barView.addView(btIcon);
+        barCapsule.addView(btWrap, new LinearLayout.LayoutParams(-2, px(44)));
 
-        wifiIcon = statusChip("Wi-Fi", 10.5f, v -> openSafe(new Intent(Settings.ACTION_WIFI_SETTINGS)));
-        barView.addView(wifiIcon);
+        ivWifi = statusIcon(R.drawable.tb_wifi, v -> openSafe(new Intent(Settings.ACTION_WIFI_SETTINGS)));
+        barCapsule.addView(ivWifi);
 
-        volChip = statusChip("♪ --", 11f, v -> VolumeHud.showNow(ctx));
-        barView.addView(volChip);
+        // Atajo discreto AMP externo
+        ivAmp = statusIcon(R.drawable.tb_amp, v -> {
+            boolean on = McuAudio.get(ctx).toggleExternalAmp();
+            refreshIndicators();
+            Toast.makeText(ctx, on ? "Amplificador externo ON" : "Amplificador externo OFF",
+                    Toast.LENGTH_SHORT).show();
+        });
+        barCapsule.addView(ivAmp);
 
-        barView.addView(navBtn("🎙", 14.5f, v -> openVoice()));
-        barView.addView(navBtn("↩", 17, v -> doBack()));
+        // Boton Volumen que abre el dial rotativo
+        LinearLayout volWrap = new LinearLayout(ctx);
+        volWrap.setOrientation(LinearLayout.HORIZONTAL);
+        volWrap.setGravity(Gravity.CENTER_VERTICAL);
+        volWrap.setPadding(px(8), 0, px(6), 0);
+        ivVol = new ImageView(ctx);
+        ivVol.setImageResource(R.drawable.tb_vol);
+        ivVol.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        volWrap.addView(ivVol, new LinearLayout.LayoutParams(px(22), px(22)));
+        volText = new TextView(ctx);
+        volText.setTextSize(14f);
+        volText.setTypeface(Typeface.DEFAULT_BOLD);
+        volText.setTextColor(Color.WHITE);
+        volText.setPadding(px(4), 0, 0, 0);
+        volWrap.addView(volText);
+        volWrap.setOnClickListener(v -> VolumeHud.showNow(ctx));
+        barCapsule.addView(volWrap, new LinearLayout.LayoutParams(-2, px(44)));
+
+        lastAccent = -1;
+        refreshThemeStyle();
     }
 
-    private void buildPill() {
-        pillView = new LinearLayout(ctx);
-        pillView.setOrientation(LinearLayout.HORIZONTAL);
-        pillView.setGravity(Gravity.CENTER);
-        pillView.setPadding(px(14), 0, px(14), 0);
+    /** Solo la hora grande flotante en estilo Liquid Glass sobre Waze / YouTube / Spotify / otras apps. */
+    private void buildClockPill() {
+        clockPill = new LinearLayout(ctx);
+        clockPill.setOrientation(LinearLayout.HORIZONTAL);
+        clockPill.setGravity(Gravity.CENTER);
+        clockPill.setPadding(px(18), 0, px(18), 0);
+        clockPill.setBackground(liquidGlass(23, UiPalette.accent, false));
 
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(0xD9070B16);
-        g.setCornerRadii(new float[]{0, 0, 0, 0, px(16), px(16), px(16), px(16)});
-        g.setStroke(px(1), 0x6622D3EE);
-        pillView.setBackground(g);
+        clockPillText = new TextView(ctx);
+        clockPillText.setTextSize(26f);
+        clockPillText.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        clockPillText.setTextColor(Color.WHITE);
+        clockPillText.setIncludeFontPadding(false);
+        clockPillText.setLetterSpacing(0.04f);
+        clockPill.addView(clockPillText);
 
-        clockPill = label("00:00  ⌄", 13, true, Color.WHITE);
-        pillView.addView(clockPill);
-        pillView.setOnClickListener(v -> setCollapsed(false));
+        sppDotPill = makeDot(0xFF10B981, 7);
+        LinearLayout.LayoutParams lpDot = new LinearLayout.LayoutParams(px(7), px(7));
+        lpDot.leftMargin = px(7);
+        clockPill.addView(sppDotPill, lpDot);
+
+        clockPill.setOnTouchListener(new View.OnTouchListener() {
+            private float downX, downY;
+            private int startX, startY;
+            private boolean moved;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent e) {
+                switch (e.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        downX = e.getRawX();
+                        downY = e.getRawY();
+                        startX = pillParams.x;
+                        startY = pillParams.y;
+                        moved = false;
+                        return true;
+                    case MotionEvent.ACTION_MOVE:
+                        float dx = e.getRawX() - downX;
+                        float dy = e.getRawY() - downY;
+                        int slop = ViewConfiguration.get(ctx).getScaledTouchSlop();
+                        if (!moved && Math.hypot(dx, dy) < slop) return true;
+                        moved = true;
+                        pillParams.x = Math.max(0, startX + (int) dx);
+                        pillParams.y = Math.max(0, startY + (int) dy);
+                        try {
+                            wm.updateViewLayout(clockPill, pillParams);
+                        } catch (RuntimeException ignored) { }
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                        if (moved) {
+                            store.edit().putInt("pill_x", pillParams.x).putInt("pill_y", pillParams.y).apply();
+                        } else {
+                            openHome();
+                        }
+                        return true;
+                    default:
+                        return true;
+                }
+            }
+        });
     }
 
     private void refreshIndicators() {
         String now = clockFmt.format(new Date());
         if (clockBar != null) clockBar.setText(now);
-        if (clockPill != null) clockPill.setText(now + "  ⌄");
+        if (clockPillText != null) clockPillText.setText(now);
 
-        if (usbIcon != null) {
+        boolean light = lastLightTheme;
+        int dim = light ? 0x550F172A : 0x55FFFFFF;
+        int active = light ? 0xFF0F172A : Color.WHITE;
+        boolean sppConn = !SppRemoteService.connectedDeviceName().isEmpty();
+
+        if (ivUsb != null) {
             boolean usb = hasUsbMounted();
-            paintChip(usbIcon, usb, 0xFF38BDF8);
-            usbIcon.setText(usb ? "USB ●" : "USB");
+            ivUsb.setVisibility(usb ? View.VISIBLE : View.GONE);
+            ivUsb.setColorFilter(0xFF38BDF8);
         }
-        if (gpsIcon != null) {
-            boolean gpsOn = isGpsEnabled();
-            paintChip(gpsIcon, gpsOn, 0xFF22D3EE);
+        if (ivGps != null) {
+            ivGps.setColorFilter(isGpsEnabled() ? 0xFF22D3EE : dim);
         }
-        if (btIcon != null) {
-            boolean btOn = isBtEnabled();
-            boolean sppConn = !SppRemoteService.connectedDeviceName().isEmpty();
-            paintChip(btIcon, btOn, sppConn ? 0xFF10B981 : 0xFF60A5FA);
-            btIcon.setText(sppConn ? "BT ●" : "BT");
+        if (ivBt != null) {
+            ivBt.setColorFilter(sppConn ? 0xFF10B981 : (isBtEnabled() ? active : dim));
         }
-        if (wifiIcon != null) {
-            boolean wifi = isWifiConnected();
-            paintChip(wifiIcon, wifi, 0xFF10B981);
+        if (sppDotBar != null) sppDotBar.setVisibility(sppConn ? View.VISIBLE : View.GONE);
+        if (sppDotPill != null) sppDotPill.setVisibility(sppConn ? View.VISIBLE : View.GONE);
+
+        if (ivWifi != null) {
+            ivWifi.setColorFilter(isWifiConnected() ? 0xFF10B981 : dim);
         }
-        if (volChip != null) {
-            McuAudio mcu = McuAudio.get(ctx);
-            updateVolText(mcu.getVolume(), mcu.isMuted());
+        if (ivAmp != null) {
+            boolean ampOn = McuAudio.get(ctx).isExternalAmpOn();
+            ivAmp.setColorFilter(ampOn ? 0xFFFACC15 : dim);
         }
+        McuAudio mcu = McuAudio.get(ctx);
+        updateVolUi(mcu.getVolume(), mcu.isMuted());
     }
 
-    private void updateVolText(int vol, boolean muted) {
-        if (volChip == null) return;
-        volChip.setText(muted || vol <= 0 ? "MUTE" : ("VOL " + vol));
-        paintChip(volChip, !(muted || vol <= 0), muted ? 0xFFEF4444 : 0xFFEC4899);
+    private void updateVolUi(int vol, boolean muted) {
+        if (ivVol == null || volText == null) return;
+        boolean off = muted || vol <= 0;
+        ivVol.setImageResource(off ? R.drawable.tb_mute : R.drawable.tb_vol);
+        ivVol.setColorFilter(off ? 0xFFEF4444 : UiPalette.accent);
+        volText.setText(off ? "MUTE" : String.valueOf(vol));
     }
 
-    private void paintChip(TextView tv, boolean active, int accent) {
+    private ImageView iconBtn(int res, int sizeDp, int padDp, View.OnClickListener l) {
+        ImageView iv = new ImageView(ctx);
+        iv.setImageResource(res);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        iv.setPadding(px(padDp), px(padDp), px(padDp), px(padDp));
+        iv.setLayoutParams(new LinearLayout.LayoutParams(px(sizeDp), px(sizeDp)));
+        iv.setOnClickListener(l);
+        return iv;
+    }
+
+    private ImageView statusIcon(int res, View.OnClickListener l) {
+        ImageView iv = new ImageView(ctx);
+        iv.setImageResource(res);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        iv.setPadding(px(10), px(10), px(10), px(10));
+        iv.setLayoutParams(new LinearLayout.LayoutParams(px(42), px(42)));
+        iv.setOnClickListener(l);
+        return iv;
+    }
+
+    private View makeDot(int color, int dp) {
+        View d = new View(ctx);
         GradientDrawable g = new GradientDrawable();
-        g.setCornerRadius(px(10));
-        g.setColor(active ? ((accent & 0x00FFFFFF) | 0x33000000) : 0x18FFFFFF);
-        g.setStroke(px(1), active ? accent : 0x33FFFFFF);
-        tv.setBackground(g);
-        tv.setTextColor(active ? Color.WHITE : 0x88CBD5E1);
+        g.setShape(GradientDrawable.OVAL);
+        g.setColor(color);
+        d.setBackground(g);
+        d.setVisibility(View.GONE);
+        return d;
     }
 
     private boolean hasUsbMounted() {
-        File storage = new File("/storage");
-        File[] list = storage.listFiles();
+        File[] list = new File("/storage").listFiles();
         if (list != null) {
             for (File f : list) {
                 String n = f.getName();
@@ -393,13 +562,6 @@ final class TopStatusBar implements McuAudio.VolumeListener {
         }
     }
 
-    private void openVoice() {
-        Intent i = new Intent(Intent.ACTION_VOICE_COMMAND).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        if (!openSafe(i)) {
-            openSafe(new Intent("android.speech.action.WEB_SEARCH").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        }
-    }
-
     private boolean openSafe(Intent i) {
         try {
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -408,34 +570,5 @@ final class TopStatusBar implements McuAudio.VolumeListener {
         } catch (RuntimeException e) {
             return false;
         }
-    }
-
-    private TextView navBtn(String glyph, float sp, View.OnClickListener l) {
-        TextView t = label(glyph, sp, true, Color.WHITE);
-        t.setGravity(Gravity.CENTER);
-        t.setPadding(px(8), 0, px(8), 0);
-        t.setOnClickListener(l);
-        t.setLayoutParams(new LinearLayout.LayoutParams(-2, px(34)));
-        return t;
-    }
-
-    private TextView statusChip(String text, float sp, View.OnClickListener l) {
-        TextView t = label(text, sp, true, Color.WHITE);
-        t.setGravity(Gravity.CENTER);
-        t.setPadding(px(7), px(2), px(7), px(2));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, px(24));
-        lp.setMargins(px(3), 0, px(3), 0);
-        t.setLayoutParams(lp);
-        t.setOnClickListener(l);
-        return t;
-    }
-
-    private TextView label(String text, float sp, boolean bold, int color) {
-        TextView t = new TextView(ctx);
-        t.setText(text);
-        t.setTextSize(sp);
-        t.setTextColor(color);
-        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
-        return t;
     }
 }

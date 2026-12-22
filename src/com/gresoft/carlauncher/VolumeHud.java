@@ -12,6 +12,7 @@ import android.graphics.RectF;
 import android.graphics.SweepGradient;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -25,16 +26,14 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 /**
- * Dial rotativo flotante multifuncion de volumen (reemplaza la barra lineal de fabrica):
- * - Aro neon arrastrable 270 grados (0..maxVol MCU real).
- * - Toque en el centro: Silenciar / Quitar silencio.
- * - Botones tactiles - / + de ajuste fino.
- * - Selector rapido de fuente (BT / Local / Radio / App).
- * - Atajo discreto AMP para encender/apagar el amplificador de potencia externo (external_amp_switch / ISystem).
+ * Dial rotativo flotante multifuncion de volumen estilo Liquid Glass:
+ * - Cierre inmediato y seguro (toque fuera, boton X o auto-cierre 3.2 s garantizado).
+ * - Nunca reinicia su temporizador por sus propias escrituras al MCU.
+ * - Mute/Unmute real por hardware (PARAM_MUTE = 1), selector de fuente y atajo AMP externo.
  */
 final class VolumeHud implements McuAudio.VolumeListener {
 
-    private static final long AUTO_HIDE_MS = 3800L;
+    private static final long AUTO_HIDE_MS = 3200L;
     private static VolumeHud instance;
 
     static synchronized VolumeHud get(Context c) {
@@ -53,6 +52,10 @@ final class VolumeHud implements McuAudio.VolumeListener {
         h.present(mcu.getVolume(), mcu.getMaxVolume(), mcu.isMuted(), true);
     }
 
+    static void dismissIfOpen() {
+        if (instance != null) instance.dismissNow();
+    }
+
     private final Context ctx;
     private final WindowManager wm;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -61,7 +64,6 @@ final class VolumeHud implements McuAudio.VolumeListener {
     private boolean registered;
     private boolean attached;
     private boolean dragging;
-    private boolean suppressSelf;
 
     private LinearLayout root;
     private RotaryDial dial;
@@ -76,18 +78,19 @@ final class VolumeHud implements McuAudio.VolumeListener {
     private int shownVol = 0;
     private int shownMax = 40;
     private boolean shownMuted;
+    private long lastSelfActionMs;
 
-    private final Runnable hideTask = this::dismiss;
+    private final Runnable hideTask = this::dismissNow;
 
     private final BroadcastReceiver sysVolReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
             if (!new LauncherPrefs(ctx).volumeHudEnabled()) return;
-            if (dragging || suppressSelf) return;
+            if (dragging || (System.currentTimeMillis() - lastSelfActionMs) < 500L) return;
             int v = mcu.getVolume();
             int mx = mcu.getMaxVolume();
             boolean muted = mcu.isMuted();
-            if (attached || v != shownVol || muted != shownMuted) {
+            if (v != shownVol || muted != shownMuted) {
                 present(v, mx, muted, true);
             }
         }
@@ -112,12 +115,19 @@ final class VolumeHud implements McuAudio.VolumeListener {
     }
 
     @Override
-    public void onVolumeEvent(int vol, int max, boolean muted, boolean fromSystemBar) {
+    public void onVolumeEvent(int vol, int max, boolean muted, boolean fromExternal) {
         if (!new LauncherPrefs(ctx).volumeHudEnabled()) return;
         if (dragging) return;
-        if (fromSystemBar || attached || vol != shownVol || muted != shownMuted) {
-            present(vol, max, muted, true);
+        // Ignorar completamente ecos de nuestras propias acciones para que el HUD se cierre solo siempre
+        if (!fromExternal) {
+            shownVol = Math.max(0, vol);
+            shownMax = Math.max(1, max);
+            shownMuted = muted;
+            if (attached && dial != null) dial.invalidate();
+            return;
         }
+        if ((System.currentTimeMillis() - lastSelfActionMs) < 450L) return;
+        present(vol, max, muted, true);
     }
 
     private int px(float dp) {
@@ -131,6 +141,7 @@ final class VolumeHud implements McuAudio.VolumeListener {
 
         if (!Settings.canDrawOverlays(ctx)) return;
         if (root == null) buildView();
+        styleGlassCard();
 
         if (!attached) {
             int type = Build.VERSION.SDK_INT >= 26
@@ -141,18 +152,22 @@ final class VolumeHud implements McuAudio.VolumeListener {
                     WindowManager.LayoutParams.WRAP_CONTENT,
                     type,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
                             | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                     PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.CENTER;
             try {
                 wm.addView(root, lp);
                 attached = true;
-                root.setAlpha(0f);
-                root.setScaleX(0.9f);
-                root.setScaleY(0.9f);
-                root.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(160).start();
             } catch (RuntimeException e) {
-                return;
+                // Si por alguna razon quedo una instancia colgada, intentamos limpiarla
+                try {
+                    wm.removeViewImmediate(root);
+                    wm.addView(root, lp);
+                    attached = true;
+                } catch (RuntimeException ignored) {
+                    return;
+                }
             }
         }
         refreshUi();
@@ -164,133 +179,160 @@ final class VolumeHud implements McuAudio.VolumeListener {
         if (!dragging) main.postDelayed(hideTask, AUTO_HIDE_MS);
     }
 
-    void dismiss() {
+    void dismissNow() {
         main.removeCallbacks(hideTask);
-        if (!attached || root == null) return;
+        dragging = false;
+        if (root == null) {
+            attached = false;
+            return;
+        }
+        if (!attached) return;
         attached = false;
-        final LinearLayout v = root;
-        v.animate().alpha(0f).scaleX(0.92f).scaleY(0.92f).setDuration(140)
-                .withEndAction(() -> {
-                    try {
-                        wm.removeView(v);
-                    } catch (RuntimeException ignored) { }
-                }).start();
+        try {
+            wm.removeViewImmediate(root);
+        } catch (RuntimeException e) {
+            try {
+                wm.removeView(root);
+            } catch (RuntimeException ignored) { }
+        }
+    }
+
+    private void styleGlassCard() {
+        if (root == null) return;
+        int accent = UiPalette.accent;
+        GradientDrawable base = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{0xE80A1020, 0xEC111827});
+        base.setCornerRadius(px(28));
+        base.setStroke(px(1.5f), (accent & 0x00FFFFFF) | 0xAA000000);
+
+        GradientDrawable sheen = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x30FFFFFF, 0x06FFFFFF, 0x00000000});
+        sheen.setCornerRadius(px(28));
+
+        LayerDrawable ld = new LayerDrawable(new android.graphics.drawable.Drawable[]{base, sheen});
+        ld.setLayerInset(1, px(1), px(1), px(1), px(18));
+        root.setBackground(ld);
     }
 
     private void buildView() {
-        root = new LinearLayout(ctx);
+        root = new LinearLayout(ctx) {
+            @Override
+            public boolean dispatchTouchEvent(MotionEvent ev) {
+                if (ev.getActionMasked() == MotionEvent.ACTION_OUTSIDE) {
+                    dismissNow();
+                    return true;
+                }
+                return super.dispatchTouchEvent(ev);
+            }
+        };
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.setPadding(px(20), px(14), px(20), px(14));
+        root.setPadding(px(20), px(14), px(20), px(16));
 
-        GradientDrawable card = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{0xF00B1124, 0xF0150A2B});
-        card.setCornerRadius(px(28));
-        card.setStroke(px(2), 0xBB22D3EE);
-        root.setBackground(card);
-
-        // Cabecera compacta: titulo + fuente activa + cerrar
+        // Cabecera: fuente activa + boton cerrar X grande y fiable
         LinearLayout header = new LinearLayout(ctx);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
 
-        sourceBadge = makeText("AUDIO", 11.5f, true, 0xFF67E8F9);
-        sourceBadge.setPadding(px(10), px(4), px(10), px(4));
+        sourceBadge = makeText("AUDIO", 12, true, 0xFFE2E8F0);
+        sourceBadge.setPadding(px(11), px(5), px(11), px(5));
         GradientDrawable sbBg = new GradientDrawable();
-        sbBg.setCornerRadius(px(12));
-        sbBg.setColor(0x3322D3EE);
-        sbBg.setStroke(px(1), 0x6622D3EE);
+        sbBg.setCornerRadius(px(14));
+        sbBg.setColor(0x28FFFFFF);
+        sbBg.setStroke(px(1), 0x44FFFFFF);
         sourceBadge.setBackground(sbBg);
         header.addView(sourceBadge);
 
-        View sp = new View(ctx);
-        header.addView(sp, new LinearLayout.LayoutParams(px(80), 1, 1f));
+        header.addView(new View(ctx), new LinearLayout.LayoutParams(px(64), 1, 1f));
 
-        TextView close = makeText("✕", 16, true, 0xCCFFFFFF);
+        TextView close = makeText("✕", 18, true, Color.WHITE);
         close.setGravity(Gravity.CENTER);
-        close.setOnClickListener(v -> dismiss());
-        header.addView(close, new LinearLayout.LayoutParams(px(34), px(30)));
+        GradientDrawable cbBg = new GradientDrawable();
+        cbBg.setShape(GradientDrawable.OVAL);
+        cbBg.setColor(0x26FFFFFF);
+        close.setBackground(cbBg);
+        close.setOnClickListener(v -> dismissNow());
+        header.addView(close, new LinearLayout.LayoutParams(px(38), px(38)));
         root.addView(header, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, -2));
 
-        // Zona central: boton [-]  |  Dial rotativo 270°  |  boton [+]
+        // Zona central: [-]  |  Dial rotativo 270°  |  [+]
         LinearLayout dialRow = new LinearLayout(ctx);
         dialRow.setOrientation(LinearLayout.HORIZONTAL);
         dialRow.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams drLp = new LinearLayout.LayoutParams(-2, -2);
-        drLp.setMargins(0, px(6), 0, px(6));
+        drLp.setMargins(0, px(8), 0, px(8));
 
-        TextView btnMinus = stepCircle("−", 0xFF38BDF8, v -> {
+        dialRow.addView(stepCircle("−", 0xFF38BDF8, v -> {
             step(-1);
             scheduleHide();
-        });
-        dialRow.addView(btnMinus, new LinearLayout.LayoutParams(px(48), px(48)));
+        }), new LinearLayout.LayoutParams(px(52), px(52)));
 
         dial = new RotaryDial(ctx);
-        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(px(176), px(176));
-        dLp.setMargins(px(10), 0, px(10), 0);
+        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(px(184), px(184));
+        dLp.setMargins(px(12), 0, px(12), 0);
         dialRow.addView(dial, dLp);
 
-        TextView btnPlus = stepCircle("+", 0xFFEC4899, v -> {
+        dialRow.addView(stepCircle("+", 0xFFEC4899, v -> {
             step(1);
             scheduleHide();
-        });
-        dialRow.addView(btnPlus, new LinearLayout.LayoutParams(px(48), px(48)));
+        }), new LinearLayout.LayoutParams(px(52), px(52)));
         root.addView(dialRow, drLp);
 
-        // Fila de fuentes rapidas (BT / Local / Radio / App)
+        // Fuentes rapidas
         LinearLayout srcRow = new LinearLayout(ctx);
         srcRow.setOrientation(LinearLayout.HORIZONTAL);
         srcRow.setGravity(Gravity.CENTER);
         String[] labels = {"BT", "Local", "Radio", "App"};
         for (int i = 0; i < 4; i++) {
             final String key = srcKeys[i];
-            TextView chip = makeText(labels[i], 12, true, Color.WHITE);
+            TextView chip = makeText(labels[i], 12.5f, true, Color.WHITE);
             chip.setGravity(Gravity.CENTER);
-            chip.setPadding(px(12), px(6), px(12), px(6));
+            chip.setPadding(px(14), px(7), px(14), px(7));
             chip.setOnClickListener(v -> {
+                lastSelfActionMs = System.currentTimeMillis();
                 NowPlaying.get(ctx).switchToFloatingSource(key);
                 refreshUi();
                 scheduleHide();
             });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, px(34));
-            lp.setMargins(px(3), 0, px(3), 0);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, px(36));
+            lp.setMargins(px(4), 0, px(4), 0);
             srcChips[i] = chip;
             srcRow.addView(chip, lp);
         }
         root.addView(srcRow);
 
-        // Atajo discreto para amplificador de potencia externo (AMP ON / OFF)
-        ampBtn = makeText("", 12, true, Color.WHITE);
+        // Atajo discreto AMP externo
+        ampBtn = makeText("", 12.5f, true, Color.WHITE);
         ampBtn.setGravity(Gravity.CENTER);
-        ampBtn.setPadding(px(14), px(6), px(14), px(6));
+        ampBtn.setPadding(px(16), px(7), px(16), px(7));
         ampBtn.setOnClickListener(v -> {
+            lastSelfActionMs = System.currentTimeMillis();
             boolean nowOn = mcu.toggleExternalAmp();
             refreshUi();
             Toast.makeText(ctx, nowOn ? "Amplificador externo ACTIVADO" : "Amplificador externo APAGADO",
                     Toast.LENGTH_SHORT).show();
             scheduleHide();
         });
-        LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(-2, px(34));
-        aLp.topMargin = px(8);
+        LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(-2, px(36));
+        aLp.topMargin = px(10);
         root.addView(ampBtn, aLp);
     }
 
     private void step(int delta) {
-        suppressSelf = true;
+        lastSelfActionMs = System.currentTimeMillis();
         shownVol = mcu.stepVolume(delta);
         shownMax = mcu.getMaxVolume();
         shownMuted = mcu.isMuted();
-        suppressSelf = false;
         refreshUi();
     }
 
     private void setExact(int val) {
-        suppressSelf = true;
+        lastSelfActionMs = System.currentTimeMillis();
         shownVol = mcu.setVolume(val);
         shownMax = mcu.getMaxVolume();
-        shownMuted = mcu.isMuted();
-        suppressSelf = false;
+        shownMuted = val <= 0;
         refreshUi();
     }
 
@@ -303,22 +345,23 @@ final class VolumeHud implements McuAudio.VolumeListener {
         String hwTag = mcu.isMcuAvailable() ? "MCU" : "AUDIO";
         sourceBadge.setText(hwTag + " · " + LauncherPrefs.floatingSourceLabel(activeSrc).toUpperCase());
 
+        int accent = UiPalette.accent;
         for (int i = 0; i < srcChips.length; i++) {
             boolean sel = srcKeys[i].equals(activeSrc);
             GradientDrawable g = new GradientDrawable();
-            g.setCornerRadius(px(16));
-            g.setColor(sel ? 0xCCEC4899 : 0x22FFFFFF);
-            g.setStroke(px(1), sel ? 0xFFFFFFFF : 0x44FFFFFF);
+            g.setCornerRadius(px(18));
+            g.setColor(sel ? ((accent & 0x00FFFFFF) | 0xCC000000) : 0x1EFFFFFF);
+            g.setStroke(px(1), sel ? 0xDDFFFFFF : 0x33FFFFFF);
             srcChips[i].setBackground(g);
             srcChips[i].setTextColor(sel ? Color.WHITE : 0xCCFFFFFF);
         }
 
         boolean ampOn = mcu.isExternalAmpOn();
-        ampBtn.setText(ampOn ? "⚡ AMP EXT: ON" : "⏻ AMP EXT: OFF");
+        ampBtn.setText(ampOn ? "AMP EXTERNO · ON" : "AMP EXTERNO · OFF");
         GradientDrawable ag = new GradientDrawable();
-        ag.setCornerRadius(px(16));
-        ag.setColor(ampOn ? 0x4410B981 : 0x2A64748B);
-        ag.setStroke(px(1), ampOn ? 0xFF10B981 : 0x6694A3B8);
+        ag.setCornerRadius(px(18));
+        ag.setColor(ampOn ? 0x4010B981 : 0x2264748B);
+        ag.setStroke(px(1.2f), ampOn ? 0xFF10B981 : 0x6694A3B8);
         ampBtn.setBackground(ag);
         ampBtn.setTextColor(ampOn ? 0xFF6EE7B7 : 0xFFCBD5E1);
     }
@@ -333,18 +376,17 @@ final class VolumeHud implements McuAudio.VolumeListener {
     }
 
     private TextView stepCircle(String sym, int accent, View.OnClickListener l) {
-        TextView t = makeText(sym, 22, true, Color.WHITE);
+        TextView t = makeText(sym, 24, true, Color.WHITE);
         t.setGravity(Gravity.CENTER);
         GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.OVAL);
-        g.setColor((accent & 0x00FFFFFF) | 0x33000000);
+        g.setColor((accent & 0x00FFFFFF) | 0x2E000000);
         g.setStroke(px(1.5f), accent);
         t.setBackground(g);
         t.setOnClickListener(l);
         return t;
     }
 
-    /** Dial rotativo llamativo de 270° con degradado neon, ticks radiales y toque central para mute. */
     private final class RotaryDial extends View {
 
         private static final float START = 135f;
@@ -365,7 +407,7 @@ final class VolumeHud implements McuAudio.VolumeListener {
             super(c);
             track.setStyle(Paint.Style.STROKE);
             track.setStrokeCap(Paint.Cap.ROUND);
-            track.setColor(0x33FFFFFF);
+            track.setColor(0x2EFFFFFF);
 
             arc.setStyle(Paint.Style.STROKE);
             arc.setStrokeCap(Paint.Cap.ROUND);
@@ -373,13 +415,10 @@ final class VolumeHud implements McuAudio.VolumeListener {
             tick.setStyle(Paint.Style.STROKE);
             tick.setStrokeCap(Paint.Cap.ROUND);
 
-            halo.setColor(0x5522D3EE);
             knob.setColor(Color.WHITE);
 
             num.setTextAlign(Paint.Align.CENTER);
             num.setTypeface(Typeface.DEFAULT_BOLD);
-            num.setColor(Color.WHITE);
-
             sub.setTextAlign(Paint.Align.CENTER);
             sub.setTypeface(Typeface.DEFAULT_BOLD);
         }
@@ -388,7 +427,7 @@ final class VolumeHud implements McuAudio.VolumeListener {
         protected void onDraw(Canvas c) {
             float w = getWidth(), h = getHeight();
             float cx = w / 2f, cy = h / 2f;
-            float r = Math.min(w, h) * 0.41f;
+            float r = Math.min(w, h) * 0.40f;
             float stroke = r * 0.17f;
 
             if (w != lastW) {
@@ -398,16 +437,15 @@ final class VolumeHud implements McuAudio.VolumeListener {
                         null));
             }
 
-            // Marcas radiales de precision
-            int ticks = 24;
             float f = shownMuted ? 0f : Math.max(0f, Math.min(1f, shownVol / (float) Math.max(1, shownMax)));
+            int ticks = 24;
             for (int i = 0; i <= ticks; i++) {
                 float tf = i / (float) ticks;
                 double ang = Math.toRadians(START + SWEEP * tf);
                 float rIn = r + stroke * 0.72f;
-                float rOut = rIn + (i % 6 == 0 ? stroke * 0.48f : stroke * 0.28f);
+                float rOut = rIn + (i % 6 == 0 ? stroke * 0.45f : stroke * 0.25f);
                 tick.setStrokeWidth(i % 6 == 0 ? 3f : 2f);
-                tick.setColor(tf <= f && !shownMuted ? 0xFF67E8F9 : 0x33FFFFFF);
+                tick.setColor(tf <= f && !shownMuted ? 0xFF67E8F9 : 0x2EFFFFFF);
                 c.drawLine(cx + (float) Math.cos(ang) * rIn, cy + (float) Math.sin(ang) * rIn,
                         cx + (float) Math.cos(ang) * rOut, cy + (float) Math.sin(ang) * rOut, tick);
             }
@@ -421,22 +459,20 @@ final class VolumeHud implements McuAudio.VolumeListener {
                 c.drawArc(oval, START, SWEEP * f, false, arc);
             }
 
-            // Perilla luminosa en la punta del arco
             double ka = Math.toRadians(START + SWEEP * f);
             float kx = cx + (float) Math.cos(ka) * r;
             float ky = cy + (float) Math.sin(ka) * r;
-            halo.setColor(shownMuted ? 0x44EF4444 : 0x66EC4899);
-            c.drawCircle(kx, ky, stroke * 0.95f, halo);
-            c.drawCircle(kx, ky, stroke * 0.55f, knob);
+            halo.setColor(shownMuted ? 0x44EF4444 : 0x6622D3EE);
+            c.drawCircle(kx, ky, stroke * 0.9f, halo);
+            c.drawCircle(kx, ky, stroke * 0.52f, knob);
 
-            // Centro tactil (Mute / Unmute)
             num.setTextSize(r * 0.68f);
             num.setColor(shownMuted ? 0xFFFCA5A5 : Color.WHITE);
-            c.drawText(shownMuted ? "🔇" : String.valueOf(shownVol), cx, cy + r * 0.20f, num);
+            c.drawText(shownMuted ? "OFF" : String.valueOf(shownVol), cx, cy + r * 0.20f, num);
 
-            sub.setTextSize(r * 0.21f);
+            sub.setTextSize(r * 0.20f);
             sub.setColor(shownMuted ? 0xFFEF4444 : 0xFF67E8F9);
-            c.drawText(shownMuted ? "SILENCIO" : ("DE " + shownMax + " · MUTE"), cx, cy + r * 0.52f, sub);
+            c.drawText(shownMuted ? "SILENCIO · TOCA" : ("DE " + shownMax + " · MUTE"), cx, cy + r * 0.52f, sub);
         }
 
         @Override
@@ -449,11 +485,10 @@ final class VolumeHud implements McuAudio.VolumeListener {
                 case MotionEvent.ACTION_DOWN:
                     main.removeCallbacks(hideTask);
                     if (dist < Math.min(getWidth(), getHeight()) * 0.24f) {
-                        suppressSelf = true;
+                        lastSelfActionMs = System.currentTimeMillis();
                         mcu.toggleMute();
                         shownVol = mcu.getVolume();
                         shownMuted = mcu.isMuted();
-                        suppressSelf = false;
                         refreshUi();
                         scheduleHide();
                         return true;
