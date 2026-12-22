@@ -79,6 +79,7 @@ final class McuAudio {
     private int lastNonZeroVol = 10;
     private volatile boolean hardwareMuted;
     private volatile long lastLocalWriteMs;
+    private volatile long lastHideBarMs;
     private volatile int lastLocalVol = -1;
 
     private McuAudio(Context c) {
@@ -226,15 +227,19 @@ final class McuAudio {
                             }
                         }
                     } else if (code == CB_VOLUME_BAR) {
-                        data.readInt(); // paramId
+                        int paramId = data.readInt();
                         int val = data.readInt();
-                        int max = Math.max(1, data.readInt());
-                        if (val > 0) lastNonZeroVol = val;
-                        if (new LauncherPrefs(ctx).volumeHudEnabled()) {
-                            main.post(McuAudio.this::hideSystemVolumeBar);
-                        }
-                        if (!isSelfEcho) {
-                            notifyVolume(val, max, hardwareMuted || val <= 0, true);
+                        int max = data.readInt();
+                        // Jancar envia onVolumeBar(NONE=0, 0, 0) en bucle cuando la barra esta oculta: ignorar siempre
+                        if (paramId > 0 && max > 0) {
+                            if (val > 0) lastNonZeroVol = val;
+                            if (new LauncherPrefs(ctx).volumeHudEnabled() && (now - lastHideBarMs) > 300L) {
+                                lastHideBarMs = now;
+                                main.post(McuAudio.this::hideSystemVolumeBar);
+                            }
+                            if (!isSelfEcho) {
+                                notifyVolume(val, max, hardwareMuted || val <= 0, true);
+                            }
                         }
                     }
                 } catch (RuntimeException e) {
