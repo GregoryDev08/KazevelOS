@@ -3,6 +3,7 @@ package com.gresoft.carlauncher;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -12,9 +13,12 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 /**
- * Aviso destacado en la parte alta del inicio. Muestra, por prioridad: version nueva del launcher, mensaje que
- * llega de la nube (Google Sheets) y la sugerencia de descargar el mapa sin internet. Se puede cerrar con la X:
- * el aviso de version vuelve a las 24 h, el mensaje no reaparece (hasta que cambie el texto) y el mapa a los 7 dias.
+ * Aviso flotante estilo Liquid Glass en la parte superior del inicio.
+ * Prioridad:
+ *   1. Nueva versión OTA disponible (con botón directo "Actualizar" y vista previa de notas).
+ *   2. Mensaje remoto desde la nube (Google Sheets).
+ *   3. Estado de descarga automática de voz offline.
+ *   4. Sugerencia opcional de mapa offline (130 MB).
  */
 final class Banner {
 
@@ -23,8 +27,9 @@ final class Banner {
     private final WebHomeActivity a;
     private LinearLayout view;
     private TextView text;
+    private TextView subText;
+    private TextView actionBtn;
     private Runnable onTap, onClose;
-    private static boolean voiceBusy;
 
     Banner(WebHomeActivity activity) {
         a = activity;
@@ -36,35 +41,68 @@ final class Banner {
 
     private void build() {
         view = new LinearLayout(a);
+        view.setOrientation(LinearLayout.HORIZONTAL);
         view.setGravity(Gravity.CENTER_VERTICAL);
-        view.setPadding(px(16), px(8), px(8), px(8));
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xF2008F5D, 0xF2007A8A});
-        g.setCornerRadius(px(26));
-        g.setStroke(px(2), 0xFF00FFA3);
+        view.setPadding(px(14), px(8), px(10), px(8));
+
+        GradientDrawable g = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0xF20D1B2E, 0xF20F3443});
+        g.setCornerRadius(px(24));
+        g.setStroke(px(1.6f), 0xFF10B981);
         view.setBackground(g);
-        view.setElevation(px(8));
+        view.setElevation(px(12));
+
+        LinearLayout textCol = new LinearLayout(a);
+        textCol.setOrientation(LinearLayout.VERTICAL);
+
         text = new TextView(a);
         text.setTextColor(Color.WHITE);
-        text.setTextSize(15);
+        text.setTextSize(13.5f);
         text.setTypeface(Typeface.DEFAULT_BOLD);
         text.setSingleLine(true);
-        text.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        view.addView(text, new LinearLayout.LayoutParams(0, -2, 1f));
+        text.setEllipsize(TextUtils.TruncateAt.END);
+        textCol.addView(text);
+
+        subText = new TextView(a);
+        subText.setTextColor(0xCCFFFFFF);
+        subText.setTextSize(11f);
+        subText.setSingleLine(true);
+        subText.setEllipsize(TextUtils.TruncateAt.END);
+        subText.setVisibility(View.GONE);
+        textCol.addView(subText);
+
+        view.addView(textCol, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        actionBtn = new TextView(a);
+        actionBtn.setText("Ver");
+        actionBtn.setTextColor(0xFF031912);
+        actionBtn.setTextSize(11.5f);
+        actionBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        actionBtn.setPadding(px(10), px(5), px(10), px(5));
+        actionBtn.setBackground(SakuraDialog.pill(0xFF10B981, 0xFF10B981, px(12), 0));
+        LinearLayout.LayoutParams abLp = new LinearLayout.LayoutParams(-2, -2);
+        abLp.leftMargin = px(8);
+        actionBtn.setLayoutParams(abLp);
+        actionBtn.setOnClickListener(v -> { if (onTap != null) onTap.run(); });
+        view.addView(actionBtn);
+
         TextView x = new TextView(a);
         x.setText("✕");
-        x.setTextColor(Color.WHITE);
-        x.setTextSize(18);
+        x.setTextColor(0xCCFFFFFF);
+        x.setTextSize(16);
         x.setGravity(Gravity.CENTER);
         x.setOnClickListener(v -> {
             if (onClose != null) onClose.run();
             hide();
         });
-        view.addView(x, new LinearLayout.LayoutParams(px(40), px(36)));
-        view.setOnClickListener(v -> {
-            if (onTap != null) onTap.run();
-        });
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(px(560), -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        lp.topMargin = px(34);
+        view.addView(x, new LinearLayout.LayoutParams(px(34), px(32)));
+        view.setOnClickListener(v -> { if (onTap != null) onTap.run(); });
+
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                Math.min(px(620), a.getResources().getDisplayMetrics().widthPixels - px(32)),
+                -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        lp.topMargin = Math.max(px(52), TopStatusBar.reservedHeightPx(a) + px(6));
         ((ViewGroup) a.getWindow().getDecorView()).addView(view, lp);
     }
 
@@ -72,15 +110,27 @@ final class Banner {
         if (view != null) view.setVisibility(View.GONE);
     }
 
-    private void show(String msg, Runnable tap, Runnable close) {
+    private void show(String msg, String sub, String cta, Runnable tap, Runnable close) {
         if (view == null) build();
         text.setText(msg);
+        if (sub != null && !sub.isEmpty()) {
+            subText.setText(sub);
+            subText.setVisibility(View.VISIBLE);
+        } else {
+            subText.setVisibility(View.GONE);
+        }
+        if (cta != null && !cta.isEmpty()) {
+            actionBtn.setText(cta);
+            actionBtn.setVisibility(View.VISIBLE);
+        } else {
+            actionBtn.setVisibility(View.GONE);
+        }
         onTap = tap;
         onClose = close;
         view.setVisibility(View.VISIBLE);
     }
 
-    /** Decide que aviso mostrar (si hay alguno). */
+    /** Decide que aviso flotante mostrar (si hay alguno). */
     void refresh() {
         if (a.isFinishing()) return;
         final LauncherPrefs p = a.prefs;
@@ -89,50 +139,46 @@ final class Banner {
 
         int cur = RemoteManager.currentVersionCode(a);
         if (p.otaAvailableCode() > cur && !p.otaApkUrl().isEmpty() && now > s.getLong("ota_snooze", 0)) {
-            final int code = p.otaAvailableCode();
-            show("⬆ Nueva versión " + p.otaAvailableName() + " disponible · toca para actualizar",
-                    () -> SettingsDialog.showRemoteTab(a),
+            String notes = p.otaNotes() == null ? "" : p.otaNotes().replace('\n', ' ').trim();
+            show("⬆ Nueva versión " + p.otaAvailableName() + " disponible",
+                    notes.isEmpty() ? "Toca para descargar e instalar directamente." : notes,
+                    "Actualizar",
+                    () -> {
+                        hide();
+                        Toast.makeText(a, "Descargando v" + p.otaAvailableName() + "…", Toast.LENGTH_LONG).show();
+                        RemoteManager.downloadAndInstallOta(a, p, (ok, summary) ->
+                                Toast.makeText(a, summary, Toast.LENGTH_LONG).show());
+                    },
                     () -> s.edit().putLong("ota_snooze", System.currentTimeMillis() + DAY).apply());
             return;
         }
+
         final String msg = p.remoteMessage();
         if (!msg.isEmpty() && !String.valueOf(msg.hashCode()).equals(s.getString("msg_closed", ""))) {
-            show("📢 " + msg, null, () -> s.edit().putString("msg_closed", String.valueOf(msg.hashCode())).apply());
+            show("📢 " + msg, null, null, null,
+                    () -> s.edit().putString("msg_closed", String.valueOf(msg.hashCode())).apply());
             return;
         }
-        final String voiceId = p.selectedVoiceId();
-        if (!VoiceManager.isInstalled(a, voiceId) && now > s.getLong("voice_snooze", 0)
-                && p.tutorialDone() && p.setupDone() && !voiceBusy) {
-            final VoiceManager.VoiceInfo vi = VoiceManager.findCatalogInfo(voiceId);
-            show("🔊 Activa la voz GreSoft (recomendada, " + (vi == null ? 21 : vi.sizeMb) + " MB) · toca para descargar",
-                    () -> {
-                        if (vi == null) return;
-                        voiceBusy = true;
-                        Toast.makeText(a, "Descargando la voz…", Toast.LENGTH_LONG).show();
-                        hide();
-                        VoiceManager.downloadVoice(a, vi, new VoiceManager.DownloadListener() {
-                            @Override public void onProgress(int percent, String status) { }
-                            @Override public void onFinished(boolean ok, String message) {
-                                voiceBusy = false;
-                                a.runOnUiThread(() -> {
-                                    VoiceAnnouncer.resetCache(a);
-                                    Toast.makeText(a, ok ? "Voz lista" : "No se pudo descargar la voz: " + message,
-                                            Toast.LENGTH_LONG).show();
-                                    refresh();
-                                });
-                            }
-                        });
-                    },
-                    () -> s.edit().putLong("voice_snooze", System.currentTimeMillis() + 7 * DAY).apply());
+
+        // Disparar descarga automática de voz en segundo plano si falta y hay internet
+        if (p.tutorialDone() && p.setupDone()) {
+            VoiceAutoDownloader.ensureIfNeeded(a, false);
+        }
+        if (VoiceAutoDownloader.isDownloading()) {
+            show("🔊 Descargando voz offline… " + VoiceAutoDownloader.progress() + "%",
+                    VoiceAutoDownloader.status(), null, null, this::hide);
             return;
         }
+
         final MapDownloader md = MapDownloader.get(a);
         if (!md.installed() && !md.running() && p.onlineMap() && now > s.getLong("map_snooze", 0)
                 && p.tutorialDone() && p.setupDone()) {
-            show("🗺 Descarga el mapa sin internet (130 MB) · toca para empezar",
+            show("🗺 Mapa offline de Ecuador opcional (130 MB)",
+                    "Funciona sin internet y con calles nítidas.",
+                    "Descargar",
                     () -> {
                         md.start();
-                        Toast.makeText(a, "Descargando el mapa… puedes seguir usando el launcher", Toast.LENGTH_LONG).show();
+                        Toast.makeText(a, "Descargando mapa en segundo plano…", Toast.LENGTH_SHORT).show();
                         hide();
                     },
                     () -> s.edit().putLong("map_snooze", System.currentTimeMillis() + 7 * DAY).apply());

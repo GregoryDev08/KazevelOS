@@ -43,6 +43,8 @@ final class RemoteManager {
     static final String TAG = "RemoteOTA";
     static final String DEFAULT_ENDPOINT =
             "https://script.google.com/macros/s/AKfycbzKMo5S6xx3bFqt4SheAmo7yauGh_pzmT225jFoCsK-B7qBA56TCKNIXdKaZ_GLjiHgxw/exec";
+    static final String GITHUB_LATEST_API =
+            "https://api.github.com/repos/GregoryDev08/GreSoftLauncher/releases/latest";
     private static final long AUTO_SYNC_INTERVAL_MS = 6L * 60L * 60L * 1000L; // 6 horas
 
     private static volatile boolean syncing;
@@ -257,15 +259,71 @@ final class RemoteManager {
                     if (cb != null) cb.onComplete(true, summary);
                 });
             } catch (Exception e) {
-                Log.w(TAG, "Error sincronizando con la nube", e);
-                final String err = "Error de red: " + e.getMessage();
+                Log.w(TAG, "Error sincronizando con la nube, intentando GitHub Releases", e);
+                int curVer = currentVersionCode(app);
+                boolean ghOk = checkGithubReleaseFallback(prefs, curVer);
+                final boolean foundUpdate = ghOk && prefs.otaAvailableCode() > curVer;
+                final String msg = foundUpdate
+                        ? "Nueva versión v" + prefs.otaAvailableName() + " disponible (GitHub)"
+                        : "Error de red: " + e.getMessage();
                 main.post(() -> {
-                    if (cb != null) cb.onComplete(false, err);
+                    activity.refreshBanner();
+                    if (cb != null) cb.onComplete(foundUpdate, msg);
                 });
             } finally {
                 syncing = false;
             }
         }).start();
+    }
+
+    /** Consulta GitHub Releases directamente si Google Sheets no responde o no tiene la última versión. */
+    static boolean checkGithubReleaseFallback(LauncherPrefs prefs, int curCode) {
+        try {
+            String raw = httpGetString(GITHUB_LATEST_API, 12000);
+            JSONObject rel = new JSONObject(raw);
+            String tag = rel.optString("tag_name", "").replaceFirst("^[vV]", "");
+            if (tag.isEmpty()) return false;
+            String body = rel.optString("body", "").trim();
+            org.json.JSONArray assets = rel.optJSONArray("assets");
+            String apkUrl = "";
+            if (assets != null) {
+                for (int i = 0; i < assets.length(); i++) {
+                    JSONObject a = assets.getJSONObject(i);
+                    String name = a.optString("name", "").toLowerCase(Locale.ROOT);
+                    if (name.endsWith(".apk") && name.contains("launcher")) {
+                        apkUrl = a.optString("browser_download_url", "");
+                        break;
+                    }
+                    if (apkUrl.isEmpty() && name.endsWith(".apk") && !name.contains("remote")) {
+                        apkUrl = a.optString("browser_download_url", "");
+                    }
+                }
+            }
+            if (apkUrl.isEmpty()) return false;
+            // Si la hoja no reportó versión o el tag es distinto, lo usamos con code = curCode + 1 cuando cambia el nombre
+            int guessedCode = parseVersionCodeFromTag(tag, curCode);
+            if (guessedCode > prefs.otaAvailableCode()) {
+                prefs.setOtaInfo(guessedCode, tag, apkUrl, body);
+                return true;
+            }
+            return false;
+        } catch (Exception ex) {
+            Log.w(TAG, "GitHub fallback fallo: " + ex.getMessage());
+            return false;
+        }
+    }
+
+    private static int parseVersionCodeFromTag(String tag, int curCode) {
+        try {
+            String[] parts = tag.split("[^0-9]+");
+            if (parts.length >= 1 && !parts[0].isEmpty()) {
+                int major = Integer.parseInt(parts[0]);
+                int minor = (parts.length >= 2 && !parts[1].isEmpty()) ? Integer.parseInt(parts[1]) : 0;
+                int score = major * 10 + minor;
+                return Math.max(score, curCode);
+            }
+        } catch (Exception ignored) { }
+        return curCode;
     }
 
     /** Descarga el APK de la nube y abre el instalador nativo de Android. */
