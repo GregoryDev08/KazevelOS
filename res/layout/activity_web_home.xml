@@ -5,7 +5,7 @@
     Los fondos (assets/fondo_corsa_dia.jpg / fondo_corsa_noche.jpg) y el auto (assets/corsa_off.png /
     corsa_on.png) son lienzos 16:9 completos: se cargan desde Java y se estiran con fitXY.
 -->
-<com.gresoft.carlauncher.PctLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.kazevel.os.PctLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -351,7 +351,7 @@
         android:tag="4.7,93.4,4.4,2.9,2.2"
         android:textColor="#FFFFFF" />
 
-    <com.gresoft.carlauncher.WaveformProgressView
+    <com.kazevel.os.WaveformProgressView
         android:id="@+id/wave"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -450,7 +450,7 @@
         android:clickable="true"
         android:tag="90.2,59.6,9.6,26.4" />
 
-    <com.gresoft.carlauncher.FuelBarView
+    <com.kazevel.os.FuelBarView
         android:id="@+id/fuel_bar"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -523,4 +523,4 @@
         android:textColor="#FF4D4D"
         android:visibility="gone" />
 
-</com.gresoft.carlauncher.PctLayout>
+</com.kazevel.os.PctLayout>
