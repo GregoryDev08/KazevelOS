@@ -74,6 +74,7 @@ final class BentoAmoledHome extends PctLayout implements ThemeOverlay {
 
         // ----- Barra superior -----
         topLeft = text("--:--", "2.6,2.2,24,6,3.2", TEXT, true, Gravity.CENTER_VERTICAL | Gravity.START);
+        topLeft.setOnClickListener(v -> ClockToolsDialog.show(a));
         topCenter = text("", "28,2.4,44,5.6,2.6", MUTED, false, Gravity.CENTER);
         topRight = text("", "70,2.4,27.4,5.6,2.8", TEXT, true, Gravity.CENTER_VERTICAL | Gravity.END);
         View divider = new View(a);

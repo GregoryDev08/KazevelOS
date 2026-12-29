@@ -96,6 +96,7 @@ final class CyberHudHome extends PctLayout implements ThemeOverlay {
         heading = text("--", "27.6,18.4,13.4,5.4,4.2", TEXT, true, Gravity.CENTER_VERTICAL | Gravity.START);
         driver = text("", "27.6,24.2,13.4,3.6,2.1", MUTED, false, Gravity.CENTER_VERTICAL | Gravity.START);
         timeTv = text("--:--", "27.6,28,13.4,3.8,2.9", TEXT, true, Gravity.CENTER_VERTICAL | Gravity.START);
+        timeTv.setOnClickListener(v -> ClockToolsDialog.show(a));
         speed = text("0", "41.4,18.2,17.6,13,10.6", TEXT, true, Gravity.CENTER);
         text("km/h", "59,25.4,7.6,4.4,2.8", MUTED, false, Gravity.CENTER_VERTICAL | Gravity.START);
 

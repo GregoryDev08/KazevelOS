@@ -69,6 +69,7 @@ final class LuxuryHome extends PctLayout implements ThemeOverlay {
 
         // ----- Barra superior: reloj, fecha y conductor -----
         clock = text("--:--", "9,2.0,14,8,6.2", ThemeConfig.LUX_TEXT, true, Gravity.CENTER_VERTICAL | Gravity.START);
+        clock.setOnClickListener(v -> ClockToolsDialog.show(a));
         date = text("", "23,3.2,30,5.2,2.5", ThemeConfig.LUX_MUTED, false, Gravity.CENTER_VERTICAL | Gravity.START);
         driver = text("", "66,3.2,32.5,5.2,2.5", ThemeConfig.LUX_MUTED, false, Gravity.CENTER_VERTICAL | Gravity.END);
 

@@ -164,6 +164,7 @@ final class RetroSynthHome extends PctLayout implements ThemeOverlay {
         clockSeg = new SevenSeg(a, AMBER, 4);
         clockSeg.setTag("69,54,28,16");
         clockSeg.setText("00:00");
+        clockSeg.setOnClickListener(v -> ClockToolsDialog.show(a));
         addView(clockSeg);
         dateTv = text("", "69,72.4,18,4.4,2.8", AMBER, true, Gravity.CENTER_VERTICAL | Gravity.START);
         tempTv = text("", "86,72.4,11.6,4.4,2.8", AMBER, true, Gravity.CENTER_VERTICAL | Gravity.END);

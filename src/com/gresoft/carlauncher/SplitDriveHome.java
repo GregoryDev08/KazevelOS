@@ -119,6 +119,7 @@ final class SplitDriveHome extends PctLayout implements ThemeOverlay {
         speed = text("0", "67.8,3.6,14.6,14,11.5", ThemeConfig.SPL_TEXT, true, Gravity.CENTER_VERTICAL | Gravity.START);
         text("km/h", "82,11,6,4.2,2.7", ThemeConfig.SPL_MUTED, false, Gravity.CENTER_VERTICAL | Gravity.START);
         clock = text("--:--", "86.4,4.4,11.2,5.2,3.8", ThemeConfig.SPL_TEXT, true, Gravity.CENTER_VERTICAL | Gravity.END);
+        clock.setOnClickListener(v -> ClockToolsDialog.show(a));
         temp = text("", "84.4,10.2,13.2,3.8,2.6", ThemeConfig.SPL_MUTED, false, Gravity.CENTER_VERTICAL | Gravity.END);
         driver = text("", "80.4,14.2,17.2,3.6,2.3", ThemeConfig.SPL_MUTED, false, Gravity.CENTER_VERTICAL | Gravity.END);
         fuelBar = new LuxuryHome.Bar(a, ThemeConfig.SPL_ACCENT);

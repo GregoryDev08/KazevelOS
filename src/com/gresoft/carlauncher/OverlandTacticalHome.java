@@ -92,6 +92,7 @@ final class OverlandTacticalHome extends PctLayout implements ThemeOverlay {
         panel("68,3,30,11.6", 12);
         coords = text("GPS: sin señal", "69.4,4,27.8,5.4,2.5", ORANGE, true, Gravity.CENTER_VERTICAL | Gravity.END);
         clockDriver = text("", "69.4,9.2,27.8,4,2.4", MUTED, false, Gravity.CENTER_VERTICAL | Gravity.END);
+        clockDriver.setOnClickListener(v -> ClockToolsDialog.show(a));
 
         // ----- Panel izquierdo: vehiculo y odometria -----
         panel("2,16.4,47,61.6", 14);

@@ -98,6 +98,7 @@ final class JdmMidnightHome extends PctLayout implements ThemeOverlay {
             addView(t);
         }
         clock = text("--:--", "66,2.6,27.4,6.2,5.2", TEXT, true, Gravity.CENTER_VERTICAL | Gravity.END);
+        clock.setOnClickListener(v -> ClockToolsDialog.show(a));
         clock.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
         wxLine = text("", "57,9.2,36.4,3.8,2.3", MUTED, false, Gravity.CENTER_VERTICAL | Gravity.END);
 
