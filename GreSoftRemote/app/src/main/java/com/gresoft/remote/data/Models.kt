@@ -1,0 +1,123 @@
+package com.gresoft.remote.data
+
+sealed interface ConnectionState {
+    data object Disconnected : ConnectionState
+    data class Connecting(val deviceName: String) : ConnectionState
+    data class Connected(val deviceName: String, val address: String) : ConnectionState
+    data class Reconnecting(
+        val deviceName: String,
+        val attempt: Int,
+        val nextRetrySec: Int
+    ) : ConnectionState
+    data class Error(val message: String) : ConnectionState
+}
+
+data class RadioStatus(
+    val vol: Int = 0,
+    val maxVol: Int = 40,
+    val muted: Boolean = false,
+    val mcu: Boolean = false,
+    val source: String = "bt",
+    val sourceLabel: String = "Sin fuente",
+    val playing: Boolean = false,
+    val title: String = "",
+    val artist: String = "",
+    val radio: String = "",
+    val vehicle: String = "",
+    val odoKm: Long = 0L,
+    val fuelLiters: Float = 0f,
+    val rangeKm: Int = 0,
+    val version: String = "",
+    val hasReceivedStatus: Boolean = false
+)
+
+data class RadioApp(
+    val pkg: String,
+    val label: String
+)
+
+data class PairedDeviceInfo(
+    val name: String,
+    val address: String,
+    val isFavorite: Boolean = false
+)
+
+enum class LogDirection { TX, RX, SYS }
+
+data class SppLogEntry(
+    val id: Long,
+    val timestamp: String,
+    val direction: LogDirection,
+    val text: String
+)
+
+data class UserPreferences(
+    val favoriteAddress: String = "",
+    val favoriteName: String = "",
+    val autoReconnect: Boolean = true,
+    val interceptHardwareVolume: Boolean = true,
+    val volumeStep: Int = 1,
+    val btAlarmEnabled: Boolean = false,
+    val alarmAuthCodeHex: String = "",
+    val alarmBurstMs: Int = 350,
+    val alarmFromRadio: Boolean = true,
+    val alarmCommands: Map<String, Int> = AlarmAction.defaults,
+    // Puente Celular <-> Radio
+    val bridgeNotifications: Boolean = true,
+    val bridgePrivacyMode: Boolean = false,
+    val bridgeAllowFindPhone: Boolean = true,
+    val bridgeAllowedApps: Set<String> = PhoneNotificationListener.DEFAULT_ALLOWED_PKGS,
+    val bridgeAutoPark: Boolean = true,
+    val parkedLat: Double = Double.NaN,
+    val parkedLon: Double = Double.NaN,
+    val parkedTimeMs: Long = 0L,
+    val favoriteContactsJson: String = "[]",
+    val backupJson: String = "",
+    val backupTimeMs: Long = 0L
+) {
+    val hasParkedLocation: Boolean
+        get() = !parkedLat.isNaN() && !parkedLon.isNaN() && parkedTimeMs > 0L
+    val hasBackup: Boolean
+        get() = backupJson.isNotBlank() && backupTimeMs > 0L
+}
+
+data class FavoriteContact(
+    val name: String,
+    val number: String
+)
+
+/**
+ * Confirmación LOCAL de que la ráfaga BLE se transmitió (o no) desde este teléfono.
+ * El módulo de la alarma no envía ningún ACK real (protocolo connectionless, ver AlarmBleAdvertiser);
+ * [ok] = true solo significa "Android reportó éxito al emitir la ráfaga + reset", nunca que la puerta
+ * realmente se bloqueó/desbloqueó. Se serializa y se envía por SPP a GreSoftLauncher como
+ * {"type":"alarm_ack", "action":..., "ok":..., "reason":..., "alarmReady":...}.
+ */
+data class AlarmAck(
+    val action: String,
+    val ok: Boolean,
+    val reason: String,
+    val alarmReady: Boolean
+) {
+    fun toJson(): org.json.JSONObject = org.json.JSONObject()
+        .put("type", "alarm_ack")
+        .put("action", action)
+        .put("ok", ok)
+        .put("reason", reason)
+        .put("alarmReady", alarmReady)
+}
+
+/**
+ * Estado de disponibilidad de la alarma BLE (permisos + Bluetooth + código configurado + toggle remoto),
+ * publicado proactivamente a GreSoftLauncher como {"type":"alarm_ready", "alarmReady":..., "reason":...}.
+ */
+data class AlarmReadyEvent(
+    val alarmReady: Boolean,
+    val reason: String = ""
+) {
+    fun toJson(): org.json.JSONObject = org.json.JSONObject()
+        .put("type", "alarm_ready")
+        .put("alarmReady", alarmReady)
+        .put("reason", reason)
+}
+

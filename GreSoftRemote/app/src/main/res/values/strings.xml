@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GreSoft Remote</string>
+    <string name="tab_control">Control</string>
+    <string name="tab_apps">Apps</string>
+    <string name="tab_connection">Conexión</string>
+
+    <string name="status_disconnected">Desconectado</string>
+    <string name="status_connecting">Conectando…</string>
+    <string name="status_connected">Conectado</string>
+    <string name="status_reconnecting">Reconectando…</string>
+    <string name="btn_connect">Conectar</string>
+    <string name="btn_disconnect">Desconectar</string>
+    <string name="btn_cancel">Cancelar</string>
+
+    <string name="perm_bt_title">Permisos de Bluetooth requeridos</string>
+    <string name="perm_bt_desc">Concede acceso a dispositivos cercanos para conectarte por SPP a GreSoft Launcher en tu radio.</string>
+    <string name="perm_bt_action">Conceder permisos</string>
+    <string name="bt_off_title">Bluetooth desactivado</string>
+    <string name="bt_off_desc">Activa el Bluetooth del teléfono para conectarte automáticamente a tu auto.</string>
+    <string name="bt_off_action">Activar Bluetooth</string>
+    <string name="no_fav_title">Selecciona tu auto</string>
+    <string name="no_fav_desc">Elige el Bluetooth de tu radio en la pestaña Conexión para habilitar la auto-reconexión.</string>
+
+    <string name="mcu_hardware">MCU Hardware</string>
+    <string name="android_stream">Android Stream</string>
+    <string name="vol_title">VOLUMEN DEL RADIO</string>
+    <string name="muted_label">SILENCIADO</string>
+    <string name="mute">MUTE</string>
+    <string name="unmute">SONIDO</string>
+
+    <string name="media_title">REPRODUCTOR Y FUENTES</string>
+    <string name="media_no_track">Sin reproducción activa</string>
+    <string name="media_no_artist">Esperando datos del radio</string>
+    <string name="switch_ab">Alternar A/B</string>
+    <string name="source_bt">BT</string>
+    <string name="source_local">Local</string>
+    <string name="source_radio">Radio</string>
+    <string name="source_app">App</string>
+    <string name="radio_tune_title">Sintonizar frecuencia</string>
+    <string name="radio_tune_hint">Ej: 98.3 (MHz) o 720 (kHz)</string>
+    <string name="radio_tune_apply">Sintonizar</string>
+
+    <string name="telemetry_title">TELEMETRÍA DEL VEHÍCULO</string>
+    <string name="telemetry_odo">Odómetro</string>
+    <string name="telemetry_fuel">Combustible</string>
+    <string name="telemetry_range">Autonomía</string>
+
+    <string name="apps_title">Apps del Radio</string>
+    <string name="apps_shortcuts_title">ACCESOS RÁPIDOS</string>
+    <string name="apps_search_placeholder">Buscar app en la radio…</string>
+    <string name="apps_empty">Sin lista de apps aún. Conéctate al radio y pulsa actualizar.</string>
+    <string name="apps_refresh">Actualizar</string>
+    <string name="apps_launched">Abriendo %1$s en la radio…</string>
+    <string name="apps_slot_home">Inicio</string>
+    <string name="apps_slot_nav">Mapa</string>
+    <string name="apps_slot_radio">Radio</string>
+    <string name="apps_slot_local">Local</string>
+    <string name="apps_slot_bt">BT</string>
+    <string name="apps_slot_phone">Teléfono</string>
+    <string name="apps_slot_eq">EQ</string>
+
+    <string name="conn_title">Conexión y Diagnóstico</string>
+    <string name="conn_paired_title">DISPOSITIVOS EMPAREJADOS</string>
+    <string name="conn_my_car">Mi Auto</string>
+    <string name="conn_set_favorite">Marcar favorito</string>
+    <string name="conn_no_paired">No hay dispositivos Bluetooth emparejados. Empareja tu radio desde Ajustes de Android.</string>
+    <string name="conn_options_title">OPCIONES DE CONTROL</string>
+    <string name="opt_hw_vol_title">Usar botones físicos de volumen</string>
+    <string name="opt_hw_vol_desc">Mientras la app esté abierta, Vol+/Vol− controlan el volumen MCU del radio.</string>
+    <string name="opt_autoreconnect_title">Auto-reconexión inteligente</string>
+    <string name="opt_autoreconnect_desc">Conectar al abrir la app y al detectar conexión Bluetooth A2DP con Mi Auto.</string>
+    <string name="opt_step_title">Paso de volumen por toque</string>
+    <string name="diag_title">CONSOLA SPP EN VIVO</string>
+    <string name="diag_hint">Comando manual (ej: status, vol+, apps o JSON)</string>
+    <string name="diag_send">Enviar</string>
+    <string name="diag_clear">Limpiar</string>
+    <string name="diag_empty">Sin tráfico SPP aún.</string>
+    <string name="msg_not_connected">No conectado al radio</string>
+</resources>

@@ -22,3 +22,15 @@ keys/
 
 # Modelos de voz antiguos usados solo para generar los paquetes (pesan ~50 MB)
 models_src/
+
+# Referencias temporales de alarma
+/tmp_alarm_analysis/
+/car_alarm.apk
+/Car-Alarm - v1.1.4.apk
+
+# Entorno local de GreSoftRemote
+GreSoftRemote/local.properties
+GreSoftRemote/build/
+GreSoftRemote/.gradle/
+GreSoftRemote/.kotlin/
+GreSoftRemote/app/build/
