@@ -42,6 +42,13 @@ public class NavAccessibilityService extends AccessibilityService {
         return s != null && s.performGlobalAction(GLOBAL_ACTION_HOME);
     }
 
+    /** Activa/alterna pantalla dividida nativa de Android (disponible desde Android 7 / API 24). */
+    static boolean splitScreen() {
+        if (android.os.Build.VERSION.SDK_INT < 24) return false;
+        NavAccessibilityService s = instance;
+        return s != null && s.performGlobalAction(GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN);
+    }
+
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();

@@ -97,6 +97,14 @@
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard" />
 
+        <activity
+            android:name=".TaskMarkActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:finishOnTaskLaunch="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <service android:name=".Odometer" />
         <service
             android:name=".SppRemoteService"

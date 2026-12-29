@@ -14,6 +14,7 @@ final class ThemeConfig {
     static final String STYLE_BENTO = "bento_amoled_pure_black";
     static final String STYLE_OVERLAND = "overland_tactical_4x4";
     static final String STYLE_JDM = "jdm_midnight_street";
+    static final String STYLE_MODULAR = "modular_adaptive_glass";
 
     // Paleta "Split-Drive Pro 70/30": grafito oscuro, bordes #1E293B y acento cian #38BDF8.
     static final int SPL_BG = 0xFF0B111A;
@@ -64,7 +65,9 @@ final class ThemeConfig {
             new StyleInfo(STYLE_OVERLAND, "Overland Tactical 4x4",
                     "Estilo todoterreno negro mate y naranja: altitud, brújula y coordenadas GPS, odometría y combustible."),
             new StyleInfo(STYLE_JDM, "JDM Midnight Street",
-                    "Autopista nocturna japonesa con 3 relojes analógicos estilo Defi: velocidad, combustible y rendimiento.")
+                    "Autopista nocturna japonesa con 3 relojes analógicos estilo Defi: velocidad, combustible y rendimiento."),
+            new StyleInfo(STYLE_MODULAR, "Modular Adaptive Glass (Beta)",
+                    "9.º tema adaptable a cualquier pantalla con módulos movibles/redimensionables y base multiventana para Waze/Maps.")
     };
 
     final String styleId;
@@ -142,6 +145,10 @@ final class ThemeConfig {
     /** Estilos que toman prestado el mapa de la pantalla clasica. */
     boolean isJdm() {
         return STYLE_JDM.equals(styleId);
+    }
+
+    boolean isModular() {
+        return STYLE_MODULAR.equals(styleId);
     }
 
     boolean isOverland() {
