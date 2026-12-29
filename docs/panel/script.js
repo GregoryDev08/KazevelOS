@@ -1,7 +1,9 @@
 /**
- * GreSoft Automotive · Lógica del Centro de Control OTA y Flota
+ * Kazevel OS & Kazevel Air · Lógica del Centro de Control OTA (por GreSoft Automotive)
  * Se comunica vía HTTPS POST con Google Apps Script usando token de sesión.
  */
+
+const GITHUB_REPO = "GregoryDev08/KazevelOS";
 
 const STORAGE_URL_KEY = "gresoft_ota_api_url";
 const SESSION_TOKEN_KEY = "gresoft_ota_admin_token";
@@ -72,6 +74,8 @@ function bindEvents() {
   document.getElementById("btn-refresh-all").addEventListener("click", () => loadDashboardData(false));
   document.getElementById("btn-quick-release").addEventListener("click", () => openReleaseModal(null));
   document.getElementById("btn-new-release-view").addEventListener("click", () => openReleaseModal(null));
+  const ghBtn = document.getElementById("btn-sync-github");
+  if (ghBtn) ghBtn.addEventListener("click", handleSyncGithubReleases);
   document.getElementById("btn-new-device").addEventListener("click", () => openDeviceModal(null));
 
   // Filtros Dispositivos
@@ -267,7 +271,7 @@ function applyServerState(data) {
 }
 
 function getUniqueEditions() {
-  const set = new Set(["CORSA_SAKURA", "TABLET_DEV", "TODAS"]);
+  const set = new Set(["TODAS", "KAZEVEL_AIR", "CORSA_SAKURA", "TABLET_DEV"]);
   state.releases.forEach(r => { if (r.edicion) set.add(r.edicion); });
   state.dispositivos.forEach(d => { if (d.edicion && d.edicion !== "SIN_ASIGNAR") set.add(d.edicion); });
   return Array.from(set).sort();
@@ -834,8 +838,75 @@ function exportLogsCsv() {
   const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `GreSoft_Logs_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `KazevelOS_Logs_${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
+}
+
+// ============================================================================
+// SINCRONIZACIÓN DIRECTA DESDE GITHUB RELEASES -> GOOGLE SHEETS
+// ============================================================================
+async function handleSyncGithubReleases() {
+  const btn = document.getElementById("btn-sync-github");
+  if (btn) btn.disabled = true;
+  try {
+    const resp = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=15`);
+    if (!resp.ok) throw new Error("No se pudo consultar GitHub Releases (HTTP " + resp.status + ")");
+    const ghReleases = await resp.json();
+    if (!Array.isArray(ghReleases) || ghReleases.length === 0) {
+      showToast("No hay releases publicadas en GitHub aún");
+      return;
+    }
+
+    let imported = 0;
+    for (const rel of ghReleases) {
+      if (rel.draft) continue;
+      const tag = String(rel.tag_name || "").trim();
+      const assets = Array.isArray(rel.assets) ? rel.assets : [];
+      const apkAsset = assets.find(a => String(a.name || "").toLowerCase().endsWith(".apk"));
+      if (!apkAsset || !apkAsset.browser_download_url) continue;
+
+      const isAir = /^air-v/i.test(tag);
+      const edicion = isAir ? "KAZEVEL_AIR" : "TODAS";
+      const cleanName = tag.replace(/^(air-v|remote-v|v)/i, "").trim() || tag;
+      const canal = rel.prerelease ? "BETA" : "STABLE";
+      const apkUrl = apkAsset.browser_download_url;
+
+      const exists = state.releases.some(r =>
+        r.apk_url === apkUrl || (r.edicion === edicion && r.version_name === cleanName && r.canal === canal)
+      );
+      if (exists) continue;
+
+      // Calcula version_code secuencial seguro por edición
+      const maxCode = state.releases
+        .filter(r => r.edicion === edicion)
+        .reduce((acc, r) => Math.max(acc, parseInt(r.version_code, 10) || 0), isAir ? 0 : 13);
+
+      const data = await apiRequest({
+        action: "save_release",
+        row_index: 0,
+        release: {
+          version_code: maxCode + 1,
+          version_name: cleanName,
+          edicion: edicion,
+          canal: canal,
+          estado: "ACTIVA",
+          apk_url: apkUrl,
+          notas_version: String(rel.body || rel.name || ("Importado desde GitHub " + tag)).replace(/\r?\n/g, " ").trim().slice(0, 300),
+          fecha_publicacion: String(rel.published_at || new Date().toISOString()).slice(0, 10)
+        }
+      });
+      applyServerState(data);
+      imported++;
+    }
+
+    showToast(imported > 0
+      ? `Se importaron ${imported} release(s) de GitHub a Google Sheets`
+      : "Google Sheets ya está al día con GitHub Releases");
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 async function handleClearLogs() {

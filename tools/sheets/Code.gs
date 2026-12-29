@@ -1,9 +1,9 @@
 /**
- * GreSoft Automotive · Backend API & Panel de Control en Producción
+ * Kazevel OS & Kazevel Air · Backend API & Panel de Control OTA (por GreSoft Automotive)
  * Compatible con:
- *   1) Android CarLauncher (GET/POST ?id=...&v=...&vn=...)
+ *   1) Kazevel OS en radios Android (GET/POST ?id=...&v=...&vn=...)
  *   2) Panel Web Administrativo en GitHub Pages (POST JSON con action + token)
- *   3) GitHub Actions: al publicar un release en GitHub llega action="release" y se crea/actualiza la fila en Releases.
+ *   3) GitHub Actions: al publicar un release (v* o air-v*) llega action="release" y se crea/actualiza la fila en Releases.
  *
  * PROPIEDADES DEL SCRIPT (Configuración del proyecto -> Propiedades del script). No van escritas en el código:
  *   ADMIN_PASSWORD   contraseña del panel web (obligatoria: sin ella nadie puede entrar al panel)

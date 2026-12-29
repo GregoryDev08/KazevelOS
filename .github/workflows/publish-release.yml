@@ -1,7 +1,8 @@
-# Al publicar un release en GitHub avisa a la hoja de Google Sheets (Apps Script) para que todos los launchers
-# vean la version nueva. Necesita dos "secrets" en el repo (Settings -> Secrets and variables -> Actions):
-#   SHEETS_WEBHOOK_URL    URL de la aplicacion web de Apps Script (termina en /exec)
-#   SHEETS_WEBHOOK_TOKEN  clave compartida con el script (para que nadie mas pueda publicar versiones)
+# Al publicar un release en GitHub (Kazevel OS o Kazevel Air) avisa automaticamente a Google Sheets
+# (Apps Script) para que los dispositivos reciban la actualizacion OTA sin pasos manuales.
+# Requiere los secrets del repo (ya configurados):
+#   SHEETS_WEBHOOK_URL    URL del Web App de Apps Script (termina en /exec)
+#   SHEETS_WEBHOOK_TOKEN  clave compartida con Code.gs
 name: Avisar release a Google Sheets
 
 on:
@@ -26,14 +27,40 @@ jobs:
           PRE: ${{ github.event.release.prerelease }}
         run: |
           set -euo pipefail
-          CODE=$(grep -o 'android:versionCode="[0-9]*"' AndroidManifest.xml | grep -o '[0-9]*')
-          NAME=$(grep -o 'android:versionName="[^"]*"' AndroidManifest.xml | sed 's/.*="\(.*\)"/\1/')
-          APK=$(echo "$ASSETS" | jq -r '[.[] | select(.name | endswith(".apk"))][0].browser_download_url')
-          SIZE=$(echo "$ASSETS" | jq -r '[.[] | select(.name | endswith(".apk"))][0].size')
-          if [ -z "$APK" ] || [ "$APK" = "null" ]; then echo "El release no trae un .apk"; exit 1; fi
-          jq -n --arg token "$TOKEN" --arg code "$CODE" --arg name "$NAME" --arg apk "$APK" \
-                --arg size "$SIZE" --arg notas "$BODY" --arg tag "$TAG" --arg pre "$PRE" \
-             '{action:"release", token:$token, version_code:($code|tonumber), version_name:$name,
-               apk_url:$apk, apk_size:($size|tonumber), notas:$notas, tag:$tag, prerelease:($pre=="true")}' > payload.json
-          curl -fsSL -X POST -H 'Content-Type: application/json' --data @payload.json "$URL"
-          echo "Hoja actualizada: v$NAME ($CODE)"
+          if echo "$TAG" | grep -qiE '^air-v'; then
+            APP="Kazevel Air"
+            EDICION="KAZEVEL_AIR"
+            CODE=$(grep -E 'versionCode\s*=' KazevelAir/app/build.gradle.kts | head -n1 | grep -oE '[0-9]+')
+            NAME=$(grep -E 'versionName\s*=' KazevelAir/app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+            APK=$(echo "$ASSETS" | jq -r '[.[] | select((.name | ascii_downcase | endswith(".apk")) and ((.name | ascii_downcase | contains("air")) or (.name | ascii_downcase | contains("remote"))))][0].browser_download_url')
+            SIZE=$(echo "$ASSETS" | jq -r '[.[] | select((.name | ascii_downcase | endswith(".apk")) and ((.name | ascii_downcase | contains("air")) or (.name | ascii_downcase | contains("remote"))))][0].size')
+          else
+            APP="Kazevel OS"
+            EDICION="TODAS"
+            CODE=$(grep -oE 'android:versionCode="[0-9]+"' AndroidManifest.xml | grep -oE '[0-9]+')
+            NAME=$(grep -oE 'android:versionName="[^"]+"' AndroidManifest.xml | sed -E 's/.*"([^"]+)".*/\1/')
+            APK=$(echo "$ASSETS" | jq -r '[.[] | select((.name | ascii_downcase | endswith(".apk")) and ((.name | ascii_downcase | contains("air")) | not))][0].browser_download_url')
+            SIZE=$(echo "$ASSETS" | jq -r '[.[] | select((.name | ascii_downcase | endswith(".apk")) and ((.name | ascii_downcase | contains("air")) | not))][0].size')
+          fi
+
+          if [ -z "$APK" ] || [ "$APK" = "null" ]; then
+            echo "Error: el release $TAG no trae un archivo .apk compatible para $APP"
+            exit 1
+          fi
+
+          jq -n \
+            --arg token "$TOKEN" \
+            --arg code "$CODE" \
+            --arg name "$NAME" \
+            --arg edicion "$EDICION" \
+            --arg apk "$APK" \
+            --arg size "${SIZE:-0}" \
+            --arg notas "$BODY" \
+            --arg tag "$TAG" \
+            --arg pre "$PRE" \
+            '{action:"release", token:$token, version_code:($code|tonumber), version_name:$name,
+              edicion:$edicion, apk_url:$apk, apk_size:($size|tonumber), notas:$notas, tag:$tag,
+              prerelease:($pre=="true")}' > payload.json
+
+          RESP=$(curl -fsSL -H 'Content-Type: text/plain;charset=utf-8' --data @payload.json "$URL")
+          echo "Respuesta Sheets ($APP v$NAME / $CODE / $EDICION): $RESP"
