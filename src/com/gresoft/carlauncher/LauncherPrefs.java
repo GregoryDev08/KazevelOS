@@ -88,6 +88,99 @@ final class LauncherPrefs {
         p = c.getSharedPreferences("launcher", Context.MODE_PRIVATE);
     }
 
+    boolean showAlarmButtons() {
+        return p.getBoolean("show_alarm_buttons", false);
+    }
+
+    void setShowAlarmButtons(boolean enabled) {
+        p.edit().putBoolean("show_alarm_buttons", enabled).apply();
+    }
+
+    /** Interruptor maestro opcional: por defecto APAGADO (no todos los autos tienen alarma BT). */
+    boolean btAlarmEnabled() {
+        return p.getBoolean("bt_alarm_enabled", false);
+    }
+
+    void setBtAlarmEnabled(boolean enabled) {
+        p.edit().putBoolean("bt_alarm_enabled", enabled).apply();
+        if (!enabled) setShowAlarmButtons(false);
+    }
+
+    int modularAccentColor() {
+        return p.getInt("modular_accent_color", 0xFF38BDF8);
+    }
+
+    void setModularAccentColor(int color) {
+        p.edit().putInt("modular_accent_color", color).apply();
+    }
+
+    /** Contactos favoritos guardados como JSON array [{name, number}]. */
+    String favoriteContactsJson() {
+        return p.getString("fav_contacts_json", "[]");
+    }
+
+    void setFavoriteContactsJson(String json) {
+        p.edit().putString("fav_contacts_json", json == null ? "[]" : json).apply();
+    }
+
+    boolean bridgeAutoReadVoice() {
+        return p.getBoolean("bridge_auto_read_voice", false);
+    }
+
+    void setBridgeAutoReadVoice(boolean enabled) {
+        p.edit().putBoolean("bridge_auto_read_voice", enabled).apply();
+    }
+
+    boolean bridgeRadioPrivacy() {
+        return p.getBoolean("bridge_radio_privacy", false);
+    }
+
+    void setBridgeRadioPrivacy(boolean enabled) {
+        p.edit().putBoolean("bridge_radio_privacy", enabled).apply();
+    }
+
+    // ---------- Multiventana y tema Modular Adaptive Glass ----------
+
+    int freeformMode() {
+        return p.getInt("freeform_mode", FreeformHost.MODE_AUTO);
+    }
+
+    void setFreeformMode(int mode) {
+        p.edit().putInt("freeform_mode", Math.max(0, Math.min(2, mode))).apply();
+    }
+
+    String freeformSlotPkg(int slot) {
+        String def = (slot == 0) ? PKG_WAZE : "";
+        return p.getString("freeform_slot_pkg_" + slot, def);
+    }
+
+    void setFreeformSlotPkg(int slot, String pkg) {
+        p.edit().putString("freeform_slot_pkg_" + slot, pkg == null ? "" : pkg.trim()).apply();
+    }
+
+    String modularLayoutJson() {
+        return p.getString("modular_layout_json", "");
+    }
+
+    void setModularLayoutJson(String json) {
+        p.edit().putString("modular_layout_json", json == null ? "" : json).apply();
+    }
+
+    float alarmPosX(String styleKey, float defX) {
+        return p.getFloat("alarm_pos_x_" + styleKey, defX);
+    }
+
+    float alarmPosY(String styleKey, float defY) {
+        return p.getFloat("alarm_pos_y_" + styleKey, defY);
+    }
+
+    void setAlarmPos(String styleKey, float x, float y) {
+        p.edit()
+                .putFloat("alarm_pos_x_" + styleKey, x)
+                .putFloat("alarm_pos_y_" + styleKey, y)
+                .apply();
+    }
+
     String themeMode() {
         return p.getString("theme_mode", THEME_AUTO);
     }

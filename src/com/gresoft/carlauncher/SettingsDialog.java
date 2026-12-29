@@ -253,6 +253,61 @@ final class SettingsDialog {
     // ---------- Pestaña 1: Apariencia y Vehiculo ----------
 
     private void buildAppearanceTab() {
+        LinearLayout alarmCard = card("Alarma Bluetooth y Celular (Opcional)",
+                "Desactivada por defecto: actívala solo si tu vehículo cuenta con alarma Bluetooth compatible.");
+        LinearLayout btEnableRow = row(alarmCard);
+        Button btAlarmOn = pillBtn("Alarma BT: ON", GREEN, null);
+        Button btAlarmOff = pillBtn("Alarma BT: OFF", RED, null);
+        addWeighted(btEnableRow, btAlarmOn);
+        addWeighted(btEnableRow, btAlarmOff);
+        LinearLayout alarmRow = row(alarmCard);
+        Button alarmOn = pillBtn("Mostrar botones", GREEN, null);
+        Button alarmOff = pillBtn("Ocultar botones", BLUE, null);
+        addWeighted(alarmRow, alarmOn);
+        addWeighted(alarmRow, alarmOff);
+        Runnable paintAlarm = () -> {
+            boolean master = a.prefs.btAlarmEnabled();
+            boolean show = a.prefs.showAlarmButtons();
+            setBtnSelected(btAlarmOn, master, GREEN);
+            setBtnSelected(btAlarmOff, !master, RED);
+            alarmRow.setVisibility(master ? View.VISIBLE : View.GONE);
+            setBtnSelected(alarmOn, show, GREEN);
+            setBtnSelected(alarmOff, !show, BLUE);
+        };
+        btAlarmOn.setOnClickListener(v -> {
+            a.prefs.setBtAlarmEnabled(true);
+            a.prefs.setShowAlarmButtons(true);
+            paintAlarm.run();
+            a.syncAlarmWidget();
+            a.refreshHome();
+        });
+        btAlarmOff.setOnClickListener(v -> {
+            a.prefs.setBtAlarmEnabled(false);
+            paintAlarm.run();
+            a.syncAlarmWidget();
+            a.refreshHome();
+        });
+        alarmOn.setOnClickListener(v -> {
+            a.prefs.setShowAlarmButtons(true);
+            paintAlarm.run();
+            a.syncAlarmWidget();
+        });
+        alarmOff.setOnClickListener(v -> {
+            a.prefs.setShowAlarmButtons(false);
+            paintAlarm.run();
+            a.syncAlarmWidget();
+        });
+        paintAlarm.run();
+        LinearLayout quickTools = row(alarmCard);
+        addWeighted(quickTools, pillBtn("Mi Celular (Notif./Bat.)", BLUE, v -> {
+            dialog.dismiss();
+            PhoneHubDialog.show(a, 0);
+        }));
+        addWeighted(quickTools, pillBtn("Viajes y Valet", AMBER, v -> {
+            dialog.dismiss();
+            TripValetDialog.show(a);
+        }));
+
         LinearLayout c1 = card("Iluminación de pantalla", null);
         LinearLayout row = row(c1);
 
@@ -384,7 +439,7 @@ final class SettingsDialog {
 
         // Tarjeta de Barra Liquid Glass (en los 8 temas) + Reloj flotante (en otras apps)
         LinearLayout cBar = card("Barra Liquid Glass y Reloj Flotante",
-                "En los 8 temas muestra la cápsula minimalista superior; en otras apps flota únicamente el reloj grande.");
+                "Cápsula centrada integrada en los 8 temas (sin tapar elementos) con iconos dinámicos; en otras apps flota el reloj.");
         LinearLayout rBar = row(cBar);
         final Button bOff = pillBtn("Desactivada", BLUE, null);
         final Button bAll = pillBtn("Barra + Reloj", GREEN, null);
@@ -404,11 +459,37 @@ final class SettingsDialog {
         paintBar.run();
 
         boolean accOk = NavAccessibilityService.isEnabledInSettings(a) || NavAccessibilityService.isRunning();
-        fullBtn(cBar, accOk ? "Accesibilidad activa (Atrás / Recientes listos)"
+        fullBtn(cBar, accOk ? "Accesibilidad activa (Atrás / Recientes / Split listos)"
                 : "Activar botones Atrás y Recientes (Accesibilidad)", accOk ? GREEN : AMBER, v -> {
             try {
                 a.startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
             } catch (RuntimeException ignored) { }
+        });
+
+        // Tarjeta de diagnóstico y modo Multiventana (base estilo StradaOS)
+        LinearLayout cMulti = card("Multiventana y Diagnóstico (Beta)",
+                FreeformHost.capabilitySummary(a, a.prefs.freeformMode()));
+        LinearLayout rMulti = row(cMulti);
+        final Button mAuto = pillBtn("Automático", GREEN, null);
+        final Button mOff = pillBtn("Desactivado", BLUE, null);
+        final Button mForce = pillBtn("Forzar Freeform", AMBER, null);
+        addWeighted(rMulti, mAuto);
+        addWeighted(rMulti, mOff);
+        addWeighted(rMulti, mForce);
+        final Runnable paintMulti = () -> {
+            int fm = a.prefs.freeformMode();
+            setBtnSelected(mAuto, fm == FreeformHost.MODE_AUTO, GREEN);
+            setBtnSelected(mOff, fm == FreeformHost.MODE_OFF, BLUE);
+            setBtnSelected(mForce, fm == FreeformHost.MODE_FORCE_FREEFORM, AMBER);
+        };
+        mAuto.setOnClickListener(v -> { a.prefs.setFreeformMode(FreeformHost.MODE_AUTO); paintMulti.run(); });
+        mOff.setOnClickListener(v -> { a.prefs.setFreeformMode(FreeformHost.MODE_OFF); paintMulti.run(); });
+        mForce.setOnClickListener(v -> { a.prefs.setFreeformMode(FreeformHost.MODE_FORCE_FREEFORM); paintMulti.run(); });
+        paintMulti.run();
+        fullBtn(cMulti, "Probar 9.º tema: Modular Adaptive Glass", UiPalette.accent, v -> {
+            a.prefs.setThemeStyle(ThemeConfig.STYLE_MODULAR);
+            a.reloadPackAndTheme();
+            dialog.dismiss();
         });
     }
 

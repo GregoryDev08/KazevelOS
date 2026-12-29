@@ -109,6 +109,10 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
     private Banner banner;
     private ThemeOverlay overlay; // estilo alterno (Luxury / Split-Drive): capa que cubre la pantalla clasica
     private String overlayStyle;
+    private AlarmHomeWidget alarmWidget;
+    private NotificationBanner notifBanner;
+    private IncomingCallBanner callBanner;
+    private View topBarView;
     private int mapIdx, mapArrowIdx;
 
     // Vistas
@@ -404,6 +408,8 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
         });
         carTouch.setOnClickListener(v -> HomeDialogs.showCarPicker(this));
         dateTouch.setOnClickListener(v -> CalendarDialog.show(this)); // fecha = calendario con notas y reporte
+        clock.setClickable(true);
+        clock.setOnClickListener(v -> ClockToolsDialog.show(this));
 
         playerTouch.setOnClickListener(v -> openPlayerSource());
         btnPrev.setOnClickListener(v -> nowPlaying.skip(false));
@@ -507,7 +513,8 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
                 : themeCfg.isCyber() ? ThemeConfig.STYLE_CYBER
                 : themeCfg.isBento() ? ThemeConfig.STYLE_BENTO
                 : themeCfg.isOverland() ? ThemeConfig.STYLE_OVERLAND
-                : themeCfg.isJdm() ? ThemeConfig.STYLE_JDM : null;
+                : themeCfg.isJdm() ? ThemeConfig.STYLE_JDM
+                : themeCfg.isModular() ? ThemeConfig.STYLE_MODULAR : null;
         if (want == null ? overlay == null : want.equals(overlayStyle)) return;
         ViewGroup rootGroup = (ViewGroup) root;
         if (overlay != null) {
@@ -530,6 +537,8 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
         }
         if (want == null) {
             carKey = null; // el auto del tema clasico se vuelve a mostrar
+            syncAlarmWidget(ThemeConfig.STYLE_CLASSIC);
+            applyTopStatusBarState(prefs.topBarMode() != LauncherPrefs.TOPBAR_OFF, TopStatusBar.reservedHeightPx(this));
             return;
         }
         if (ThemeConfig.STYLE_SPLIT.equals(want)) {
@@ -556,6 +565,10 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
             detachFromParent(mapContainer);
             detachFromParent(mapArrow);
             overlay = new JdmMidnightHome(this, miniMap, mapContainer, mapArrow);
+        } else if (ThemeConfig.STYLE_MODULAR.equals(want)) {
+            detachFromParent(mapContainer);
+            detachFromParent(mapArrow);
+            overlay = new ModularHome(this, miniMap, mapContainer, mapArrow);
         } else {
             overlay = new LuxuryHome(this);
         }
@@ -567,6 +580,61 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
             return true;
         });
         overlay.setActive(resumed);
+        syncAlarmWidget(want);
+        applyTopStatusBarState(prefs.topBarMode() != LauncherPrefs.TOPBAR_OFF, TopStatusBar.reservedHeightPx(this));
+    }
+
+    void applyTopStatusBarState(boolean visible, int insetPx) {
+        if (!(root instanceof PctLayout)) return;
+        PctLayout rootPct = (PctLayout) root;
+        // En el tema Clásico las tarjetas están horneadas en la imagen de fondo (0..100%),
+        // y la barra Liquid Glass cabe limpia en la franja superior de cielo (0..10%).
+        // En los otros 7 temas (dinámicos), SÍ reservamos topInset para no tapar nada.
+        boolean isOverlayPct = overlay != null && overlay.asView() instanceof PctLayout;
+        rootPct.setContentTopInset(0);
+        if (isOverlayPct) {
+            ((PctLayout) overlay.asView()).setContentTopInset(visible ? insetPx : 0);
+        } else if (overlay instanceof ModularHome) {
+            ((ModularHome) overlay).setContentTopInset(visible ? insetPx : 0);
+        }
+        if (visible) {
+            if (topBarView == null) {
+                topBarView = TopStatusBar.get(this).obtainInWindowBar(this);
+            }
+            if (topBarView.getParent() != rootPct) {
+                detachFromParent(topBarView);
+                rootPct.addView(topBarView);
+            }
+            topBarView.setVisibility(View.VISIBLE);
+            topBarView.bringToFront();
+        } else if (topBarView != null) {
+            topBarView.setVisibility(View.GONE);
+        }
+    }
+
+    void syncAlarmWidget() {
+        String activeStyle = overlayStyle != null ? overlayStyle : ThemeConfig.STYLE_CLASSIC;
+        syncAlarmWidget(activeStyle);
+    }
+
+    private void syncAlarmWidget(String styleKey) {
+        if (!(root instanceof ViewGroup)) return;
+        ViewGroup rootGroup = (ViewGroup) root;
+        if (alarmWidget == null) {
+            alarmWidget = new AlarmHomeWidget(this);
+            rootGroup.addView(alarmWidget);
+        } else if (alarmWidget.getParent() != rootGroup) {
+            detachFromParent(alarmWidget);
+            rootGroup.addView(alarmWidget);
+        }
+        alarmWidget.applyTheme(styleKey);
+        boolean hideExternalAlarm = ThemeConfig.STYLE_MODULAR.equals(styleKey) || !prefs.btAlarmEnabled();
+        if (hideExternalAlarm) alarmWidget.setVisibility(View.GONE);
+        else alarmWidget.syncVisibility();
+        alarmWidget.bringToFront();
+        if (topBarView != null && topBarView.getVisibility() == View.VISIBLE) {
+            topBarView.bringToFront();
+        }
     }
 
     /** El espectro del tema Retro usa android.media.audiofx.Visualizer, que exige RECORD_AUDIO (se pide una sola vez). */
@@ -764,22 +832,25 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
     }
 
     private Bitmap loadAsset(String name, Bitmap.Config cfg) {
-        try {
-            BitmapFactory.Options o = new BitmapFactory.Options();
-            o.inJustDecodeBounds = true;
-            try (InputStream in = getAssets().open(name)) {
-                BitmapFactory.decodeStream(in, null, o);
-            }
-            o.inJustDecodeBounds = false;
-            o.inSampleSize = sampleFor(o.outWidth);
-            o.inPreferredConfig = cfg;
-            try (InputStream in = getAssets().open(name)) {
-                return BitmapFactory.decodeStream(in, null, o);
-            }
-        } catch (IOException e) {
-            Log.w(TAG, "no se pudo cargar assets/" + name, e);
-            return null;
+        String webpName = name.replaceFirst("\\.(png|jpg|jpeg)$", ".webp");
+        String[] candidates = webpName.equals(name) ? new String[]{name} : new String[]{webpName, name};
+        for (String candidate : candidates) {
+            try {
+                BitmapFactory.Options o = new BitmapFactory.Options();
+                o.inJustDecodeBounds = true;
+                try (InputStream in = getAssets().open(candidate)) {
+                    BitmapFactory.decodeStream(in, null, o);
+                }
+                o.inJustDecodeBounds = false;
+                o.inSampleSize = sampleFor(o.outWidth);
+                o.inPreferredConfig = cfg;
+                try (InputStream in = getAssets().open(candidate)) {
+                    return BitmapFactory.decodeStream(in, null, o);
+                }
+            } catch (IOException ignored) { }
         }
+        Log.w(TAG, "no se pudo cargar assets/" + name);
+        return null;
     }
 
     private Bitmap loadFile(File f) {
@@ -813,14 +884,17 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
                 return BitmapFactory.decodeFile(ext.getAbsolutePath(), o);
             }
         } catch (Throwable ignored) { }
-        try {
-            BitmapFactory.Options o = new BitmapFactory.Options();
-            o.inSampleSize = 4;
-            o.inPreferredConfig = Bitmap.Config.ARGB_8888;
-            try (InputStream in = getAssets().open(file)) {
-                return BitmapFactory.decodeStream(in, null, o);
-            }
-        } catch (IOException ignored) { }
+        String webpFile = variant + (lightsOn ? "_on.webp" : "_off.webp");
+        for (String candidate : new String[]{webpFile, file}) {
+            try {
+                BitmapFactory.Options o = new BitmapFactory.Options();
+                o.inSampleSize = 4;
+                o.inPreferredConfig = Bitmap.Config.ARGB_8888;
+                try (InputStream in = getAssets().open(candidate)) {
+                    return BitmapFactory.decodeStream(in, null, o);
+                }
+            } catch (IOException ignored) { }
+        }
         return null;
     }
 
@@ -1392,6 +1466,7 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
             pendingHighSpeed = -1;
         }
         SpeedVolume.get(this).onSpeed(v < 3 ? 0f : kmhF);
+        TripHistoryStore.onLocation(this, l, v < 3 ? 0f : kmhF);
         miniMap.onLocation(l);
         if (overlay != null) overlay.onLocation(l);
     }
@@ -1495,13 +1570,34 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
         if (banner == null) banner = new Banner(this);
         banner.refresh();
         updateOdo();
+        VoiceAutoDownloader.ensureIfNeeded(this, false);
+        MaintenanceReminder.checkAndNotify(this, false);
         if (prefs.tutorialDone()) requestMissingPermissions(); // en la primera apertura, al cerrar el tutorial
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
             startLocation();
         }
         handler.post(tick);
-        TopStatusBar.update(this);
+        TopStatusBar.attachHost(this);
         if (overlay != null) overlay.setActive(true);
+        syncAlarmWidget();
+        if (alarmWidget != null) alarmWidget.attach();
+        if (root instanceof ViewGroup) {
+            ViewGroup rg = (ViewGroup) root;
+            if (notifBanner == null) notifBanner = new NotificationBanner(this);
+            if (notifBanner.getParent() != rg) {
+                detachFromParent(notifBanner);
+                rg.addView(notifBanner);
+            }
+            notifBanner.attach();
+            if (callBanner == null) callBanner = new IncomingCallBanner(this);
+            if (callBanner.getParent() != rg) {
+                detachFromParent(callBanner);
+                rg.addView(callBanner);
+            }
+            SppRemoteService.setCallStateListener((st, num, nm) -> {
+                if (callBanner != null) callBanner.onCallState(st, num, nm);
+            });
+        }
     }
 
     @Override
@@ -1509,7 +1605,11 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
         super.onPause();
         nowPlaying.removeListener(this);
         resumed = false;
+        TopStatusBar.detachHost(this);
+        SppRemoteService.setCallStateListener(null);
         if (overlay != null) overlay.setActive(false);
+        if (alarmWidget != null) alarmWidget.detach();
+        if (notifBanner != null) notifBanner.detach();
         flushSpeedStats();
         miniMap.onPause();
         handler.removeCallbacks(tick);
