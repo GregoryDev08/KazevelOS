@@ -68,7 +68,7 @@ final class VoiceManager {
 
     static final VoiceInfo[] CATALOG = {
             new VoiceInfo(LauncherPrefs.DEFAULT_VOICE_ID, "Claude (Femenina · LatAm)",
-                    "Integrada offline · femenina, español de México", true, 21),
+                    "Recomendada · femenina, español de México (descarga automática)", false, 21),
             new VoiceInfo(LauncherPrefs.ALT_VOICE_ID, "Aldo (Masculina · LatAm)",
                     "Masculina, español de México", false, 21),
             new VoiceInfo("vits-piper-es_AR-daniela-high-int8", "Daniela (Femenina · Argentina)",
@@ -189,7 +189,7 @@ final class VoiceManager {
         File ownEspeak = new File(dir, "espeak-ng-data");
         File espeak = (ownEspeak.isDirectory() && new File(ownEspeak, "phontab").isFile())
                 ? ownEspeak : sharedEspeakDir(c);
-        if (!espeak.isDirectory()) return null;
+        if (!espeak.isDirectory() || !new File(espeak, "phontab").isFile()) return null;
         return new VoicePaths(onnx.getAbsolutePath(), tokens.getAbsolutePath(), espeak.getAbsolutePath());
     }
 
@@ -325,6 +325,7 @@ final class VoiceManager {
                     deleteRecursive(targetDir);
                     throw new IOException("El paquete descargado no contiene un modelo Piper válido");
                 }
+                markDone(new File(targetDir, ".complete"));
                 if (listener != null) {
                     listener.onProgress(100, "Instalada");
                     listener.onFinished(true, "Voz instalada: " + info.title);
@@ -389,7 +390,7 @@ final class VoiceManager {
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(connectMs);
             conn.setReadTimeout(readMs);
-            conn.setRequestProperty("User-Agent", "GreSoftLauncher/9.4");
+            conn.setRequestProperty("User-Agent", "GreSoftLauncher/10.0");
             int code = conn.getResponseCode();
             if (code == HttpURLConnection.HTTP_MOVED_TEMP
                     || code == HttpURLConnection.HTTP_MOVED_PERM

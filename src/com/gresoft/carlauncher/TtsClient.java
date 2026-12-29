@@ -49,6 +49,7 @@ final class TtsClient {
     private final AtomicInteger seq = new AtomicInteger();
     private volatile Messenger service;
     private volatile boolean binding;
+    private volatile boolean hadLiveConnection;
     private volatile CountDownLatch waiting;
     private volatile Result result;
     private volatile int expected = -1;
@@ -73,8 +74,11 @@ final class TtsClient {
     private final ServiceConnection conn = new ServiceConnection() {
         @Override
         public void onServiceConnected(ComponentName n, IBinder b) {
-            // Un proceso nuevo mientras se esperaba una respuesta: el anterior se cerro
-            crashed();
+            // Solo contar como fallo si ya existia una conexion previa y habia una sintesis en espera.
+            if (hadLiveConnection && waiting != null && waiting.getCount() > 0) {
+                crashed();
+            }
+            hadLiveConnection = true;
             try {
                 b.linkToDeath(() -> {
                     service = null;
