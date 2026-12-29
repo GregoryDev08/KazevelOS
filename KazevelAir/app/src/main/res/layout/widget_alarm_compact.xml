@@ -11,7 +11,7 @@
         android:id="@+id/widget_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="GreSoft · Alarma"
+        android:text="Kazevel · Alarma"
         android:textColor="#94A3B8"
         android:textSize="11sp"
         android:textStyle="bold"

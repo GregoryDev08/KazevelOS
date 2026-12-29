@@ -1,4 +1,4 @@
-package com.gresoft.remote.data
+package com.kazevel.air.data
 
 import android.bluetooth.BluetoothA2dp
 import android.bluetooth.BluetoothDevice

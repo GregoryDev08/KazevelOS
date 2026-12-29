@@ -1,4 +1,4 @@
-package com.gresoft.remote.data
+package com.kazevel.air.data
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
@@ -14,7 +14,7 @@ data class RemoteUpdateInfo(
 )
 
 /**
- * Verificador ligero de actualizaciones OTA para GreSoft Remote vía GitHub Releases (`remote-v*`).
+ * Verificador ligero de actualizaciones OTA para Kazevel Air vía GitHub Releases (`remote-v*`).
  */
 object RemoteUpdateChecker {
     private const val RELEASES_API =
@@ -29,7 +29,7 @@ object RemoteUpdateChecker {
             val conn = (URL(RELEASES_API).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 10_000
                 readTimeout = 10_000
-                setRequestProperty("User-Agent", "GreSoftRemote/$curVersion")
+                setRequestProperty("User-Agent", "KazevelAir/$curVersion")
             }
             val code = conn.responseCode
             if (code !in 200..299) {
@@ -43,14 +43,15 @@ object RemoteUpdateChecker {
             for (i in 0 until arr.length()) {
                 val rel = arr.getJSONObject(i)
                 val tag = rel.optString("tag_name", "")
-                if (!tag.startsWith("remote-v", ignoreCase = true)) continue
-                val remoteVer = tag.removePrefix("remote-v").removePrefix("REMOTE-V").trim()
+                if (!tag.startsWith("air-v", ignoreCase = true) && !tag.startsWith("remote-v", ignoreCase = true)) continue
+                val remoteVer = tag.removePrefix("air-v").removePrefix("AIR-V")
+                    .removePrefix("remote-v").removePrefix("REMOTE-V").trim()
                 if (remoteVer == curVersion || remoteVer.isEmpty()) return@withContext null
                 val assets = rel.optJSONArray("assets") ?: continue
                 for (j in 0 until assets.length()) {
                     val asset = assets.getJSONObject(j)
                     val name = asset.optString("name", "").lowercase()
-                    if (name.endsWith(".apk") && name.contains("remote")) {
+                    if (name.endsWith(".apk") && (name.contains("air") || name.contains("remote"))) {
                         return@withContext RemoteUpdateInfo(
                             versionName = remoteVer,
                             apkUrl = asset.optString("browser_download_url", ""),

@@ -1,4 +1,4 @@
-package com.gresoft.remote.data
+package com.kazevel.air.data
 
 import android.content.Context
 import android.hardware.camera2.CameraCharacteristics
@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Función "Buscar mi celular" disparada desde GreSoft Launcher por SPP:
+ * Función "Buscar mi celular" disparada desde Kazevel OS por SPP:
  * sube volumen de alarma, hace sonar el timbre, vibra y parpadea la linterna (máx. 30 s).
  */
 object FindPhoneHelper {

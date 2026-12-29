@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">GreSoft Remote</string>
+    <string name="app_name">Kazevel Air</string>
     <string name="tab_control">Control</string>
     <string name="tab_apps">Apps</string>
     <string name="tab_connection">Conexión</string>
@@ -14,7 +14,7 @@
     <string name="btn_cancel">Cancelar</string>
 
     <string name="perm_bt_title">Permisos de Bluetooth requeridos</string>
-    <string name="perm_bt_desc">Concede acceso a dispositivos cercanos para conectarte por SPP a GreSoft Launcher en tu radio.</string>
+    <string name="perm_bt_desc">Concede acceso a dispositivos cercanos para conectarte por SPP a Kazevel OS en tu radio.</string>
     <string name="perm_bt_action">Conceder permisos</string>
     <string name="bt_off_title">Bluetooth desactivado</string>
     <string name="bt_off_desc">Activa el Bluetooth del teléfono para conectarte automáticamente a tu auto.</string>

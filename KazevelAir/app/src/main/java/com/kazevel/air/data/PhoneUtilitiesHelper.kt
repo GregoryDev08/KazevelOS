@@ -1,4 +1,4 @@
-package com.gresoft.remote.data
+package com.kazevel.air.data
 
 import android.app.NotificationManager
 import android.content.Context
@@ -11,7 +11,7 @@ import android.telecom.TelecomManager
 import org.json.JSONObject
 
 /**
- * Utilidades remotas disparadas desde el radio (GreSoft Launcher) hacia el celular:
+ * Utilidades remotas disparadas desde el radio (Kazevel OS) hacia el celular:
  * - Linterna ON/OFF
  * - Modo No Molestar ON/OFF
  * - Contestar / colgar llamadas (best-effort según permisos Android)

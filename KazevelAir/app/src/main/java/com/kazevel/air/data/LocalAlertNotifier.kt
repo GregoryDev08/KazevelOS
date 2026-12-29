@@ -1,4 +1,4 @@
-package com.gresoft.remote.data
+package com.kazevel.air.data
 
 import android.Manifest
 import android.app.NotificationChannel
@@ -10,15 +10,15 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import com.gresoft.remote.MainActivity
-import com.gresoft.remote.R
+import com.kazevel.air.MainActivity
+import com.kazevel.air.R
 
 /**
- * Muestra notificaciones locales en el celular para eventos críticos enviados por GreSoft Launcher:
+ * Muestra notificaciones locales en el celular para eventos críticos enviados por Kazevel OS:
  * recordatorios de mantenimiento, alertas del modo valet y resúmenes de viaje.
  */
 object LocalAlertNotifier {
-    private const val CHANNEL_ID = "gresoft_alerts"
+    private const val CHANNEL_ID = "kazevel_alerts"
     private const val CHANNEL_NAME = "Alertas del vehículo"
 
     fun show(context: Context, title: String, message: String, id: Int) {

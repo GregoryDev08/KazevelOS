@@ -1,4 +1,4 @@
-package com.gresoft.remote.data
+package com.kazevel.air.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "gresoft_remote_prefs")
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "kazevel_air_prefs")
 
 class PreferencesRepository(private val context: Context) {
 

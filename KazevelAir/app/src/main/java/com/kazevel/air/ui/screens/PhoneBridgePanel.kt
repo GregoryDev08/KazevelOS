@@ -1,4 +1,4 @@
-package com.gresoft.remote.ui.screens
+package com.kazevel.air.ui.screens
 
 import android.content.Intent
 import android.provider.Settings
@@ -48,12 +48,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gresoft.remote.data.ParkingTracker
-import com.gresoft.remote.data.PhoneNotificationListener
-import com.gresoft.remote.data.UserPreferences
-import com.gresoft.remote.ui.components.GlassCard
-import com.gresoft.remote.ui.components.StatusPill
-import com.gresoft.remote.ui.theme.GreSoftColors
+import com.kazevel.air.data.ParkingTracker
+import com.kazevel.air.data.PhoneNotificationListener
+import com.kazevel.air.data.UserPreferences
+import com.kazevel.air.ui.components.GlassCard
+import com.kazevel.air.ui.components.StatusPill
+import com.kazevel.air.ui.theme.KazevelColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -62,7 +62,7 @@ import java.util.Locale
 fun FindPhoneRingingBanner(onStop: () -> Unit) {
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        borderColor = GreSoftColors.Amber
+        borderColor = KazevelColors.Amber
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -73,19 +73,19 @@ fun FindPhoneRingingBanner(onStop: () -> Unit) {
                 Icon(
                     imageVector = Icons.Rounded.NotificationsActive,
                     contentDescription = null,
-                    tint = GreSoftColors.Amber,
+                    tint = KazevelColors.Amber,
                     modifier = Modifier.size(24.dp)
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
-                    Text("¡Buscando tu celular!", color = GreSoftColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Text("Alarma activada desde el radio.", color = GreSoftColors.TextSecondary, fontSize = 12.sp)
+                    Text("¡Buscando tu celular!", color = KazevelColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("Alarma activada desde el radio.", color = KazevelColors.TextSecondary, fontSize = 12.sp)
                 }
             }
             Button(
                 onClick = onStop,
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = GreSoftColors.Amber, contentColor = Color(0xFF0A0A0A))
+                colors = ButtonDefaults.buttonColors(containerColor = KazevelColors.Amber, contentColor = Color(0xFF0A0A0A))
             ) {
                 Icon(Icons.Rounded.VolumeOff, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
@@ -112,13 +112,13 @@ fun ParkingCard(
                 Icon(
                     imageVector = Icons.Rounded.DirectionsCar,
                     contentDescription = null,
-                    tint = GreSoftColors.Cyan,
+                    tint = KazevelColors.Cyan,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "AUTO ESTACIONADO",
-                    color = GreSoftColors.TextSecondary,
+                    color = KazevelColors.TextSecondary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.2.sp
@@ -127,7 +127,7 @@ fun ParkingCard(
             if (preferences.hasParkedLocation) {
                 StatusPill(
                     label = timeFmt.format(Date(preferences.parkedTimeMs)),
-                    accent = GreSoftColors.Emerald,
+                    accent = KazevelColors.Emerald,
                     showDot = true
                 )
             }
@@ -138,19 +138,19 @@ fun ParkingCard(
         if (preferences.hasParkedLocation) {
             Text(
                 text = "%.5f, %.5f".format(Locale.US, preferences.parkedLat, preferences.parkedLon),
-                color = GreSoftColors.TextPrimary,
+                color = KazevelColors.TextPrimary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = "Se actualiza solo al desconectarte del radio Bluetooth.",
-                color = GreSoftColors.TextMuted,
+                color = KazevelColors.TextMuted,
                 fontSize = 11.sp
             )
         } else {
             Text(
                 text = "Sin ubicación guardada. Activa el permiso de ubicación o guarda aquí manualmente.",
-                color = GreSoftColors.TextSecondary,
+                color = KazevelColors.TextSecondary,
                 fontSize = 12.sp
             )
         }
@@ -162,11 +162,11 @@ fun ParkingCard(
                 onClick = onSaveHere,
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, GreSoftColors.BorderStrong)
+                border = BorderStroke(1.dp, KazevelColors.BorderStrong)
             ) {
-                Icon(Icons.Rounded.MyLocation, contentDescription = null, tint = GreSoftColors.Cyan, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.MyLocation, contentDescription = null, tint = KazevelColors.Cyan, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Guardar aquí", color = GreSoftColors.TextPrimary, fontSize = 12.sp)
+                Text("Guardar aquí", color = KazevelColors.TextPrimary, fontSize = 12.sp)
             }
             Button(
                 onClick = onOpenParked,
@@ -174,8 +174,8 @@ fun ParkingCard(
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = GreSoftColors.Emerald.copy(alpha = 0.2f),
-                    contentColor = GreSoftColors.Emerald
+                    containerColor = KazevelColors.Emerald.copy(alpha = 0.2f),
+                    contentColor = KazevelColors.Emerald
                 )
             ) {
                 Icon(Icons.Rounded.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -212,18 +212,18 @@ fun PhoneBridgeSettings(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.PhoneAndroid, contentDescription = null, tint = GreSoftColors.Cyan, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.PhoneAndroid, contentDescription = null, tint = KazevelColors.Cyan, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Puente Celular → Radio",
-                    color = GreSoftColors.TextPrimary,
+                    color = KazevelColors.TextPrimary,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
             StatusPill(
                 label = if (notifAccessGranted) "Acceso OK" else "Permiso",
-                accent = if (notifAccessGranted) GreSoftColors.Emerald else GreSoftColors.Amber,
+                accent = if (notifAccessGranted) KazevelColors.Emerald else KazevelColors.Amber,
                 showDot = true
             )
         }
@@ -249,8 +249,8 @@ fun PhoneBridgeSettings(
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (notifAccessGranted) GreSoftColors.Emerald.copy(alpha = 0.16f) else GreSoftColors.Amber.copy(alpha = 0.2f),
-                    contentColor = if (notifAccessGranted) GreSoftColors.Emerald else GreSoftColors.Amber
+                    containerColor = if (notifAccessGranted) KazevelColors.Emerald.copy(alpha = 0.16f) else KazevelColors.Amber.copy(alpha = 0.2f),
+                    contentColor = if (notifAccessGranted) KazevelColors.Emerald else KazevelColors.Amber
                 )
             ) {
                 Text(if (notifAccessGranted) "Acceso activo" else "Dar acceso notif.", fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -259,9 +259,9 @@ fun PhoneBridgeSettings(
                 onClick = { pickingApps = true },
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, GreSoftColors.BorderStrong)
+                border = BorderStroke(1.dp, KazevelColors.BorderStrong)
             ) {
-                Text("Apps (${preferences.bridgeAllowedApps.size})", color = GreSoftColors.TextPrimary, fontSize = 12.sp)
+                Text("Apps (${preferences.bridgeAllowedApps.size})", color = KazevelColors.TextPrimary, fontSize = 12.sp)
             }
         }
 
@@ -298,7 +298,7 @@ fun PhoneBridgeSettings(
         if (!locGranted) {
             Spacer(modifier = Modifier.height(6.dp))
             TextButton(onClick = onRequestLocationPermission) {
-                Text("Conceder permiso de ubicación para estacionamiento", color = GreSoftColors.Cyan, fontSize = 12.sp)
+                Text("Conceder permiso de ubicación para estacionamiento", color = KazevelColors.Cyan, fontSize = 12.sp)
             }
         }
     }
@@ -307,8 +307,8 @@ fun PhoneBridgeSettings(
         var selected by remember { mutableStateOf(preferences.bridgeAllowedApps) }
         AlertDialog(
             onDismissRequest = { pickingApps = false },
-            containerColor = GreSoftColors.BgElevated,
-            title = { Text("Apps permitidas", color = GreSoftColors.TextPrimary, fontWeight = FontWeight.Bold) },
+            containerColor = KazevelColors.BgElevated,
+            title = { Text("Apps permitidas", color = KazevelColors.TextPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                     PhoneNotificationListener.KNOWN_APPS.forEach { app ->
@@ -327,9 +327,9 @@ fun PhoneBridgeSettings(
                                 onCheckedChange = { checked ->
                                     selected = if (checked) selected + app.pkg else selected - app.pkg
                                 },
-                                colors = CheckboxDefaults.colors(checkedColor = GreSoftColors.Cyan)
+                                colors = CheckboxDefaults.colors(checkedColor = KazevelColors.Cyan)
                             )
-                            Text(app.label, color = GreSoftColors.TextPrimary, fontSize = 14.sp)
+                            Text(app.label, color = KazevelColors.TextPrimary, fontSize = 14.sp)
                         }
                     }
                 }
@@ -339,12 +339,12 @@ fun PhoneBridgeSettings(
                     onSaveAllowedApps(selected)
                     pickingApps = false
                 }) {
-                    Text("Guardar", color = GreSoftColors.Cyan, fontWeight = FontWeight.Bold)
+                    Text("Guardar", color = KazevelColors.Cyan, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { pickingApps = false }) {
-                    Text("Cancelar", color = GreSoftColors.TextSecondary)
+                    Text("Cancelar", color = KazevelColors.TextSecondary)
                 }
             }
         )
@@ -364,8 +364,8 @@ private fun BridgeSwitchRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, color = GreSoftColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, color = GreSoftColors.TextMuted, fontSize = 11.sp, lineHeight = 14.sp)
+            Text(title, color = KazevelColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = KazevelColors.TextMuted, fontSize = 11.sp, lineHeight = 14.sp)
         }
         Spacer(modifier = Modifier.width(8.dp))
         Switch(
@@ -373,7 +373,7 @@ private fun BridgeSwitchRow(
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color(0xFF041016),
-                checkedTrackColor = GreSoftColors.Emerald
+                checkedTrackColor = KazevelColors.Emerald
             )
         )
     }
@@ -398,7 +398,7 @@ fun VehicleSyncAndToolsCard(
     GlassCard(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = "RESPALDO, FAVORITOS Y UTILIDADES",
-            color = GreSoftColors.TextSecondary,
+            color = KazevelColors.TextSecondary,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.2.sp
@@ -408,7 +408,7 @@ fun VehicleSyncAndToolsCard(
             text = if (preferences.hasBackup) {
                 "Último respaldo: ${timeFmt.format(Date(preferences.backupTimeMs))}"
             } else "Sin respaldo sincronizado aún.",
-            color = GreSoftColors.TextMuted,
+            color = KazevelColors.TextMuted,
             fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -417,18 +417,18 @@ fun VehicleSyncAndToolsCard(
                 onClick = onRequestBackup,
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, GreSoftColors.BorderStrong)
+                border = BorderStroke(1.dp, KazevelColors.BorderStrong)
             ) {
-                Text("Respaldar", color = GreSoftColors.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Respaldar", color = KazevelColors.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
             OutlinedButton(
                 onClick = onRestoreBackup,
                 enabled = preferences.hasBackup,
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, GreSoftColors.BorderStrong)
+                border = BorderStroke(1.dp, KazevelColors.BorderStrong)
             ) {
-                Text("Restaurar", color = GreSoftColors.TextPrimary, fontSize = 12.sp)
+                Text("Restaurar", color = KazevelColors.TextPrimary, fontSize = 12.sp)
             }
         }
 
@@ -437,14 +437,14 @@ fun VehicleSyncAndToolsCard(
         OutlinedTextField(
             value = clipText,
             onValueChange = { clipText = it },
-            placeholder = { Text("Enviar texto o aviso al radio…", color = GreSoftColors.TextMuted, fontSize = 13.sp) },
+            placeholder = { Text("Enviar texto o aviso al radio…", color = KazevelColors.TextMuted, fontSize = 13.sp) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = GreSoftColors.Cyan,
-                unfocusedBorderColor = GreSoftColors.BorderStrong,
-                focusedTextColor = GreSoftColors.TextPrimary,
-                unfocusedTextColor = GreSoftColors.TextPrimary
+                focusedBorderColor = KazevelColors.Cyan,
+                unfocusedBorderColor = KazevelColors.BorderStrong,
+                focusedTextColor = KazevelColors.TextPrimary,
+                unfocusedTextColor = KazevelColors.TextPrimary
             )
         )
         Spacer(modifier = Modifier.height(6.dp))
@@ -458,7 +458,7 @@ fun VehicleSyncAndToolsCard(
                 },
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = GreSoftColors.CyanDim, contentColor = GreSoftColors.Cyan)
+                colors = ButtonDefaults.buttonColors(containerColor = KazevelColors.CyanDim, contentColor = KazevelColors.Cyan)
             ) {
                 Text("Enviar texto", fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
@@ -471,7 +471,7 @@ fun VehicleSyncAndToolsCard(
                 },
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = GreSoftColors.EmeraldDim, contentColor = GreSoftColors.Emerald)
+                colors = ButtonDefaults.buttonColors(containerColor = KazevelColors.EmeraldDim, contentColor = KazevelColors.Emerald)
             ) {
                 Text("Leer en radio", fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
@@ -482,9 +482,9 @@ fun VehicleSyncAndToolsCard(
             onClick = { showFavsDialog = true },
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, GreSoftColors.BorderStrong)
+            border = BorderStroke(1.dp, KazevelColors.BorderStrong)
         ) {
-            Text("Contactos favoritos ($favCount)", color = GreSoftColors.TextPrimary, fontSize = 12.sp)
+            Text("Contactos favoritos ($favCount)", color = KazevelColors.TextPrimary, fontSize = 12.sp)
         }
     }
 
@@ -504,8 +504,8 @@ fun VehicleSyncAndToolsCard(
         }
         AlertDialog(
             onDismissRequest = { showFavsDialog = false },
-            containerColor = GreSoftColors.BgElevated,
-            title = { Text("Favoritos para el radio", color = GreSoftColors.TextPrimary, fontWeight = FontWeight.Bold) },
+            containerColor = KazevelColors.BgElevated,
+            title = { Text("Favoritos para el radio", color = KazevelColors.TextPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
                     OutlinedTextField(
@@ -531,7 +531,7 @@ fun VehicleSyncAndToolsCard(
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = GreSoftColors.CyanDim, contentColor = GreSoftColors.Cyan)
+                        colors = ButtonDefaults.buttonColors(containerColor = KazevelColors.CyanDim, contentColor = KazevelColors.Cyan)
                     ) {
                         Text("Agregar favorito", fontWeight = FontWeight.Bold)
                     }
@@ -541,9 +541,9 @@ fun VehicleSyncAndToolsCard(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("${pair.first} · ${pair.second}", color = GreSoftColors.TextPrimary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                            Text("${pair.first} · ${pair.second}", color = KazevelColors.TextPrimary, fontSize = 12.sp, modifier = Modifier.weight(1f))
                             TextButton(onClick = { items = items.filterIndexed { i, _ -> i != idx } }) {
-                                Text("Quitar", color = GreSoftColors.Red, fontSize = 11.sp)
+                                Text("Quitar", color = KazevelColors.Red, fontSize = 11.sp)
                             }
                         }
                     }
@@ -558,12 +558,12 @@ fun VehicleSyncAndToolsCard(
                     onSaveFavoritesJson(arr.toString())
                     showFavsDialog = false
                 }) {
-                    Text("Guardar", color = GreSoftColors.Cyan, fontWeight = FontWeight.Bold)
+                    Text("Guardar", color = KazevelColors.Cyan, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showFavsDialog = false }) {
-                    Text("Cerrar", color = GreSoftColors.TextSecondary)
+                    Text("Cerrar", color = KazevelColors.TextSecondary)
                 }
             }
         )

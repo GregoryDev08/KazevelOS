@@ -11,7 +11,7 @@
         android:id="@+id/car_widget_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="GreSoft · Mi Auto"
+        android:text="Kazevel · Mi Auto"
         android:textColor="#06B6D4"
         android:textSize="12sp"
         android:textStyle="bold"

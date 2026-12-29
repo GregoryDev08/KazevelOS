@@ -1,16 +1,16 @@
-package com.gresoft.remote.ui
+package com.kazevel.air.ui
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.gresoft.remote.GreSoftRemoteApp
-import com.gresoft.remote.data.ConnectionState
-import com.gresoft.remote.data.PairedDeviceInfo
-import com.gresoft.remote.data.RadioApp
-import com.gresoft.remote.data.RadioStatus
-import com.gresoft.remote.data.SppClientManager
-import com.gresoft.remote.data.SppLogEntry
-import com.gresoft.remote.data.UserPreferences
+import com.kazevel.air.KazevelAirApp
+import com.kazevel.air.data.ConnectionState
+import com.kazevel.air.data.PairedDeviceInfo
+import com.kazevel.air.data.RadioApp
+import com.kazevel.air.data.RadioStatus
+import com.kazevel.air.data.SppClientManager
+import com.kazevel.air.data.SppLogEntry
+import com.kazevel.air.data.UserPreferences
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 
 class RemoteViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val prefsRepo = (application as GreSoftRemoteApp).preferencesRepository
+    private val prefsRepo = (application as KazevelAirApp).preferencesRepository
 
     val connectionState: StateFlow<ConnectionState> = SppClientManager.connectionState
     val radioStatus: StateFlow<RadioStatus> = SppClientManager.status
@@ -59,8 +59,8 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     private val _snackbarEvents = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val snackbarEvents: SharedFlow<String> = _snackbarEvents.asSharedFlow()
 
-    private val _availableUpdate = MutableStateFlow<com.gresoft.remote.data.RemoteUpdateInfo?>(null)
-    val availableUpdate: StateFlow<com.gresoft.remote.data.RemoteUpdateInfo?> = _availableUpdate.asStateFlow()
+    private val _availableUpdate = MutableStateFlow<com.kazevel.air.data.RemoteUpdateInfo?>(null)
+    val availableUpdate: StateFlow<com.kazevel.air.data.RemoteUpdateInfo?> = _availableUpdate.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -69,7 +69,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
         viewModelScope.launch {
-            _availableUpdate.value = com.gresoft.remote.data.RemoteUpdateChecker.checkForUpdate(application)
+            _availableUpdate.value = com.kazevel.air.data.RemoteUpdateChecker.checkForUpdate(application)
         }
     }
 
@@ -134,13 +134,13 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    val alarmTxState: StateFlow<com.gresoft.remote.data.AlarmTxState> =
-        com.gresoft.remote.data.AlarmBleAdvertiser.txState
+    val alarmTxState: StateFlow<com.kazevel.air.data.AlarmTxState> =
+        com.kazevel.air.data.AlarmBleAdvertiser.txState
 
     val isFindPhoneRinging: StateFlow<Boolean> =
-        com.gresoft.remote.data.FindPhoneHelper.isRinging
+        com.kazevel.air.data.FindPhoneHelper.isRinging
 
-    fun stopFindPhone() = com.gresoft.remote.data.FindPhoneHelper.stop(getApplication())
+    fun stopFindPhone() = com.kazevel.air.data.FindPhoneHelper.stop(getApplication())
 
     fun setBridgeNotifications(enabled: Boolean) {
         viewModelScope.launch { prefsRepo.setBridgeNotifications(enabled) }
@@ -163,7 +163,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun saveParkedHereNow() {
-        val loc = com.gresoft.remote.data.ParkingTracker.getBestLastLocation(getApplication())
+        val loc = com.kazevel.air.data.ParkingTracker.getBestLastLocation(getApplication())
         if (loc == null) {
             _snackbarEvents.tryEmit("Sin señal GPS o permiso de ubicación")
             return
@@ -180,10 +180,10 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
             _snackbarEvents.tryEmit("No hay ubicación guardada")
             return
         }
-        com.gresoft.remote.data.ParkingTracker.openInMaps(getApplication(), p.parkedLat, p.parkedLon)
+        com.kazevel.air.data.ParkingTracker.openInMaps(getApplication(), p.parkedLat, p.parkedLon)
     }
 
-    fun sendSharedPlaceToRadio(place: com.gresoft.remote.data.ParkingTracker.SharedPlace) {
+    fun sendSharedPlaceToRadio(place: com.kazevel.air.data.ParkingTracker.SharedPlace) {
         if (SppClientManager.sendSharedPlace(place)) {
             _snackbarEvents.tryEmit("Destino enviado al radio: ${place.label}")
         } else {
@@ -191,14 +191,14 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun sendAlarm(action: com.gresoft.remote.data.AlarmAction) = SppClientManager.sendAlarm(action)
+    fun sendAlarm(action: com.kazevel.air.data.AlarmAction) = SppClientManager.sendAlarm(action)
 
     fun startAlarmStudyHold() = SppClientManager.startAlarmStudyHold()
 
     fun stopAlarmStudyHold() = SppClientManager.stopAlarmStudyHold()
 
     fun generatedAlarmAuthCode(): String =
-        com.gresoft.remote.data.AlarmIdentity.generateForDevice(getApplication())
+        com.kazevel.air.data.AlarmIdentity.generateForDevice(getApplication())
 
     fun saveAlarm(auth: String, burst: Int, commands: Map<String, Int>, remote: Boolean) {
         viewModelScope.launch { prefsRepo.setAlarmSettings(auth, burst, commands, remote) }
@@ -377,7 +377,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
 
     fun goHome() {
         if (SppClientManager.home()) {
-            _snackbarEvents.tryEmit("Volviendo a GreSoft Launcher…")
+            _snackbarEvents.tryEmit("Volviendo a Kazevel OS…")
         } else {
             emitNotConnected()
         }

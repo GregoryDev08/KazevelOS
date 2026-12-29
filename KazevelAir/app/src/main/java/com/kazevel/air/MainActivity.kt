@@ -1,4 +1,4 @@
-package com.gresoft.remote
+package com.kazevel.air
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -47,14 +47,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.gresoft.remote.data.SppClientManager
-import com.gresoft.remote.ui.RemoteViewModel
-import com.gresoft.remote.ui.components.AmbientBackdrop
-import com.gresoft.remote.ui.screens.AppsScreen
-import com.gresoft.remote.ui.screens.ConnectionScreen
-import com.gresoft.remote.ui.screens.ControlScreen
-import com.gresoft.remote.ui.theme.GreSoftColors
-import com.gresoft.remote.ui.theme.GreSoftRemoteTheme
+import com.kazevel.air.data.SppClientManager
+import com.kazevel.air.ui.RemoteViewModel
+import com.kazevel.air.ui.components.AmbientBackdrop
+import com.kazevel.air.ui.screens.AppsScreen
+import com.kazevel.air.ui.screens.ConnectionScreen
+import com.kazevel.air.ui.screens.ControlScreen
+import com.kazevel.air.ui.theme.KazevelColors
+import com.kazevel.air.ui.theme.KazevelAirTheme
 
 private enum class RemoteTab(val label: String, val icon: ImageVector) {
     CONTROL("Control", Icons.Rounded.Tune),
@@ -77,8 +77,8 @@ class MainActivity : ComponentActivity() {
         handleIncomingShareIntent(intent)
 
         setContent {
-            GreSoftRemoteTheme {
-                GreSoftRemoteRoot(viewModel = viewModel)
+            KazevelAirTheme {
+                KazevelAirRoot(viewModel = viewModel)
             }
         }
     }
@@ -89,7 +89,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIncomingShareIntent(intent: Intent?) {
-        val place = com.gresoft.remote.data.ParkingTracker.parseSharedIntent(intent) ?: return
+        val place = com.kazevel.air.data.ParkingTracker.parseSharedIntent(intent) ?: return
         viewModel.sendSharedPlaceToRadio(place)
     }
 
@@ -126,7 +126,7 @@ class MainActivity : ComponentActivity() {
 
 @SuppressLint("MissingPermission")
 @Composable
-private fun GreSoftRemoteRoot(viewModel: RemoteViewModel) {
+private fun KazevelAirRoot(viewModel: RemoteViewModel) {
     val connectionState by viewModel.connectionState.collectAsStateWithLifecycle()
     val status by viewModel.radioStatus.collectAsStateWithLifecycle()
     val filteredApps by viewModel.filteredApps.collectAsStateWithLifecycle()
@@ -217,17 +217,17 @@ private fun GreSoftRemoteRoot(viewModel: RemoteViewModel) {
                 SnackbarHost(hostState = snackbarHostState) { data ->
                     Snackbar(
                         snackbarData = data,
-                        containerColor = GreSoftColors.CardHighlight,
-                        contentColor = GreSoftColors.TextPrimary,
-                        actionColor = GreSoftColors.Cyan
+                        containerColor = KazevelColors.CardHighlight,
+                        contentColor = KazevelColors.TextPrimary,
+                        actionColor = KazevelColors.Cyan
                     )
                 }
             },
             bottomBar = {
                 Box {
-                    HorizontalDivider(color = GreSoftColors.BorderSubtle, thickness = 1.dp)
+                    HorizontalDivider(color = KazevelColors.BorderSubtle, thickness = 1.dp)
                     NavigationBar(
-                        containerColor = GreSoftColors.BgElevated.copy(alpha = 0.96f),
+                        containerColor = KazevelColors.BgElevated.copy(alpha = 0.96f),
                         tonalElevation = 0.dp
                     ) {
                         RemoteTab.entries.forEachIndexed { index, tab ->
@@ -249,11 +249,11 @@ private fun GreSoftRemoteRoot(viewModel: RemoteViewModel) {
                                     )
                                 },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = GreSoftColors.Cyan,
-                                    selectedTextColor = GreSoftColors.Cyan,
-                                    indicatorColor = GreSoftColors.CyanDim,
-                                    unselectedIconColor = GreSoftColors.TextMuted,
-                                    unselectedTextColor = GreSoftColors.TextMuted
+                                    selectedIconColor = KazevelColors.Cyan,
+                                    selectedTextColor = KazevelColors.Cyan,
+                                    indicatorColor = KazevelColors.CyanDim,
+                                    unselectedIconColor = KazevelColors.TextMuted,
+                                    unselectedTextColor = KazevelColors.TextMuted
                                 )
                             )
                         }
@@ -352,8 +352,8 @@ private fun GreSoftRemoteRoot(viewModel: RemoteViewModel) {
                         .padding(14.dp)
                         .align(androidx.compose.ui.Alignment.BottomCenter),
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
-                    color = GreSoftColors.CardSurfaceSolid,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, GreSoftColors.Cyan)
+                    color = KazevelColors.CardSurfaceSolid,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, KazevelColors.Cyan)
                 ) {
                     androidx.compose.foundation.layout.Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -362,13 +362,13 @@ private fun GreSoftRemoteRoot(viewModel: RemoteViewModel) {
                         androidx.compose.foundation.layout.Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Nueva versión v${update.versionName}",
-                                color = GreSoftColors.Cyan,
+                                color = KazevelColors.Cyan,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp
                             )
                             Text(
                                 text = update.notes.ifBlank { "Actualización disponible en GitHub Releases" },
-                                color = GreSoftColors.TextSecondary,
+                                color = KazevelColors.TextSecondary,
                                 fontSize = 11.sp,
                                 maxLines = 1
                             )
@@ -382,10 +382,10 @@ private fun GreSoftRemoteRoot(viewModel: RemoteViewModel) {
                                 viewModel.dismissUpdateBanner()
                             }
                         ) {
-                            Text("Descargar", color = GreSoftColors.Emerald, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("Descargar", color = KazevelColors.Emerald, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
                         androidx.compose.material3.TextButton(onClick = viewModel::dismissUpdateBanner) {
-                            Text("Luego", color = GreSoftColors.TextMuted, fontSize = 11.sp)
+                            Text("Luego", color = KazevelColors.TextMuted, fontSize = 11.sp)
                         }
                     }
                 }

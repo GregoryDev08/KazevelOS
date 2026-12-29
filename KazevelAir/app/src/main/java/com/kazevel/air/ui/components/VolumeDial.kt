@@ -1,4 +1,4 @@
-package com.gresoft.remote.ui.components
+package com.kazevel.air.ui.components
 
 import android.os.SystemClock
 import androidx.compose.animation.core.animateFloatAsState
@@ -44,7 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gresoft.remote.ui.theme.GreSoftColors
+import com.kazevel.air.ui.theme.KazevelColors
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -165,10 +165,10 @@ fun VolumeDial(
     }
 
     val activeColor = when {
-        !enabled -> GreSoftColors.TextMuted
-        muted -> GreSoftColors.Pink
-        animatedFraction > 0.78f -> GreSoftColors.Pink
-        else -> GreSoftColors.Cyan
+        !enabled -> KazevelColors.TextMuted
+        muted -> KazevelColors.Pink
+        animatedFraction > 0.78f -> KazevelColors.Pink
+        else -> KazevelColors.Cyan
     }
 
     Box(
@@ -241,9 +241,9 @@ fun VolumeDial(
                 val lit = enabled && frac <= animatedFraction && !muted
                 drawLine(
                     color = when {
-                        lit && frac > 0.78f -> GreSoftColors.Pink.copy(alpha = 0.85f)
-                        lit -> GreSoftColors.Cyan.copy(alpha = 0.75f)
-                        else -> GreSoftColors.BorderStrong.copy(alpha = 0.55f)
+                        lit && frac > 0.78f -> KazevelColors.Pink.copy(alpha = 0.85f)
+                        lit -> KazevelColors.Cyan.copy(alpha = 0.75f)
+                        else -> KazevelColors.BorderStrong.copy(alpha = 0.55f)
                     },
                     start = start,
                     end = end,
@@ -268,7 +268,7 @@ fun VolumeDial(
 
             // Track arc
             drawArc(
-                color = GreSoftColors.BorderSubtle,
+                color = KazevelColors.BorderSubtle,
                 startAngle = START_ANGLE_DEG,
                 sweepAngle = SWEEP_ANGLE_DEG,
                 useCenter = false,
@@ -281,10 +281,10 @@ fun VolumeDial(
             val sweep = (SWEEP_ANGLE_DEG * animatedFraction).coerceAtLeast(0.5f)
             if (animatedFraction > 0.005f || isDragging) {
                 val gradient = if (muted) {
-                    Brush.sweepGradient(listOf(GreSoftColors.Pink, GreSoftColors.Pink))
+                    Brush.sweepGradient(listOf(KazevelColors.Pink, KazevelColors.Pink))
                 } else {
                     Brush.linearGradient(
-                        colors = listOf(GreSoftColors.Cyan, Color(0xFF38BDF8), GreSoftColors.Pink),
+                        colors = listOf(KazevelColors.Cyan, Color(0xFF38BDF8), KazevelColors.Pink),
                         start = Offset(0f, this.size.height),
                         end = Offset(this.size.width, 0f)
                     )
@@ -318,12 +318,12 @@ fun VolumeDial(
                 center.y + (arcRadius * sin(thumbAngleRad)).toFloat()
             )
             drawCircle(
-                color = GreSoftColors.BgDeep,
+                color = KazevelColors.BgDeep,
                 radius = 12.dp.toPx(),
                 center = thumbCenter
             )
             drawCircle(
-                color = if (muted) GreSoftColors.Pink else Color.White,
+                color = if (muted) KazevelColors.Pink else Color.White,
                 radius = 8.dp.toPx(),
                 center = thumbCenter
             )
@@ -337,13 +337,13 @@ fun VolumeDial(
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.VolumeOff,
                     contentDescription = "Silenciado",
-                    tint = GreSoftColors.Pink,
+                    tint = KazevelColors.Pink,
                     modifier = Modifier.size(44.dp)
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "SILENCIADO",
-                    color = GreSoftColors.Pink,
+                    color = KazevelColors.Pink,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.4.sp
@@ -352,7 +352,7 @@ fun VolumeDial(
                 Text(
                     text = displayVol.toString(),
                     style = TextStyle(
-                        color = if (enabled) GreSoftColors.TextPrimary else GreSoftColors.TextMuted,
+                        color = if (enabled) KazevelColors.TextPrimary else KazevelColors.TextMuted,
                         fontSize = 62.sp,
                         fontWeight = FontWeight.ExtraBold,
                         fontFeatureSettings = "tnum",
@@ -362,7 +362,7 @@ fun VolumeDial(
                 Text(
                     text = "/ $safeMax",
                     style = TextStyle(
-                        color = GreSoftColors.TextSecondary,
+                        color = KazevelColors.TextSecondary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         fontFeatureSettings = "tnum"
@@ -372,7 +372,7 @@ fun VolumeDial(
             Spacer(modifier = Modifier.height(10.dp))
             StatusPill(
                 label = if (mcuAvailable) "MCU Hardware" else "Android Stream",
-                accent = if (mcuAvailable) GreSoftColors.Emerald else GreSoftColors.Amber,
+                accent = if (mcuAvailable) KazevelColors.Emerald else KazevelColors.Amber,
                 showDot = true
             )
         }

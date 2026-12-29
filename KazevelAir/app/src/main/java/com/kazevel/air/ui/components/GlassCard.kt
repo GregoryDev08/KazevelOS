@@ -1,4 +1,4 @@
-package com.gresoft.remote.ui.components
+package com.kazevel.air.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -27,13 +27,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gresoft.remote.ui.theme.GreSoftColors
+import com.kazevel.air.ui.theme.KazevelColors
 
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 20.dp,
-    borderColor: Color = GreSoftColors.BorderSubtle,
+    borderColor: Color = KazevelColors.BorderSubtle,
     contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -104,7 +104,7 @@ fun AmbientBackdrop(
             Brush.verticalGradient(
                 colors = listOf(
                     Color(0xFF0A1122),
-                    GreSoftColors.BgDeep,
+                    KazevelColors.BgDeep,
                     Color(0xFF0B0714)
                 )
             )

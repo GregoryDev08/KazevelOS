@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.gresoft.remote"
+    namespace = "com.kazevel.air"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.gresoft.remote"
+        applicationId = "com.kazevel.air"
         minSdk = 24
         targetSdk = 34
         versionCode = 1

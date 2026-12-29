@@ -1,4 +1,4 @@
-package com.gresoft.remote.data
+package com.kazevel.air.data
 
 sealed interface ConnectionState {
     data object Disconnected : ConnectionState
@@ -90,7 +90,7 @@ data class FavoriteContact(
  * Confirmación LOCAL de que la ráfaga BLE se transmitió (o no) desde este teléfono.
  * El módulo de la alarma no envía ningún ACK real (protocolo connectionless, ver AlarmBleAdvertiser);
  * [ok] = true solo significa "Android reportó éxito al emitir la ráfaga + reset", nunca que la puerta
- * realmente se bloqueó/desbloqueó. Se serializa y se envía por SPP a GreSoftLauncher como
+ * realmente se bloqueó/desbloqueó. Se serializa y se envía por SPP a KazevelLauncher como
  * {"type":"alarm_ack", "action":..., "ok":..., "reason":..., "alarmReady":...}.
  */
 data class AlarmAck(
@@ -109,7 +109,7 @@ data class AlarmAck(
 
 /**
  * Estado de disponibilidad de la alarma BLE (permisos + Bluetooth + código configurado + toggle remoto),
- * publicado proactivamente a GreSoftLauncher como {"type":"alarm_ready", "alarmReady":..., "reason":...}.
+ * publicado proactivamente a KazevelLauncher como {"type":"alarm_ready", "alarmReady":..., "reason":...}.
  */
 data class AlarmReadyEvent(
     val alarmReady: Boolean,

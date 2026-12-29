@@ -1,4 +1,4 @@
-package com.gresoft.remote.widget
+package com.kazevel.air.widget
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -6,11 +6,11 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
-import com.gresoft.remote.MainActivity
-import com.gresoft.remote.R
-import com.gresoft.remote.data.AlarmAction
-import com.gresoft.remote.data.AlarmBleAdvertiser
-import com.gresoft.remote.data.PreferencesRepository
+import com.kazevel.air.MainActivity
+import com.kazevel.air.R
+import com.kazevel.air.data.AlarmAction
+import com.kazevel.air.data.AlarmBleAdvertiser
+import com.kazevel.air.data.PreferencesRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 
@@ -21,8 +21,8 @@ import kotlinx.coroutines.runBlocking
 class AlarmCompactWidget : AppWidgetProvider() {
 
     companion object {
-        const val ACTION_UNLOCK = "com.gresoft.remote.WIDGET_UNLOCK"
-        const val ACTION_LOCK = "com.gresoft.remote.WIDGET_LOCK"
+        const val ACTION_UNLOCK = "com.kazevel.air.WIDGET_UNLOCK"
+        const val ACTION_LOCK = "com.kazevel.air.WIDGET_LOCK"
     }
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
@@ -50,7 +50,7 @@ class AlarmCompactWidget : AppWidgetProvider() {
         if (!prefs.btAlarmEnabled) {
             android.widget.Toast.makeText(
                 context,
-                "Activa la alarma Bluetooth en GreSoft Remote",
+                "Activa la alarma Bluetooth en Kazevel Air",
                 android.widget.Toast.LENGTH_SHORT
             ).show()
             return

@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "GreSoftRemote"
+rootProject.name = "KazevelAir"
 include(":app")

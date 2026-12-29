@@ -1,4 +1,4 @@
-package com.gresoft.remote.data
+package com.kazevel.air.data
 
 import android.content.Context
 import android.content.Intent
@@ -13,7 +13,7 @@ import java.util.TimeZone
 
 /**
  * Recolecta estado ligero del celular (batería, carga, red, operador y hora/zona horaria)
- * para enviarlo por Bluetooth SPP a GreSoft Launcher.
+ * para enviarlo por Bluetooth SPP a Kazevel OS.
  */
 object PhoneStateMonitor {
 

@@ -1,4 +1,4 @@
-package com.gresoft.remote.ui.screens
+package com.kazevel.air.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -56,10 +56,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gresoft.remote.data.ConnectionState
-import com.gresoft.remote.data.RadioApp
-import com.gresoft.remote.ui.components.GlassCard
-import com.gresoft.remote.ui.theme.GreSoftColors
+import com.kazevel.air.data.ConnectionState
+import com.kazevel.air.data.RadioApp
+import com.kazevel.air.ui.components.GlassCard
+import com.kazevel.air.ui.theme.KazevelColors
 import java.util.Locale
 import kotlin.math.abs
 
@@ -93,13 +93,13 @@ fun AppsScreen(
 
     val shortcuts = remember {
         listOf(
-            QuickShortcut("home", "Inicio", Icons.Rounded.Home, GreSoftColors.Cyan, isHome = true),
-            QuickShortcut("nav", "Mapa", Icons.Rounded.Map, GreSoftColors.Emerald),
-            QuickShortcut("radio", "Radio", Icons.Rounded.Radio, GreSoftColors.Pink),
+            QuickShortcut("home", "Inicio", Icons.Rounded.Home, KazevelColors.Cyan, isHome = true),
+            QuickShortcut("nav", "Mapa", Icons.Rounded.Map, KazevelColors.Emerald),
+            QuickShortcut("radio", "Radio", Icons.Rounded.Radio, KazevelColors.Pink),
             QuickShortcut("local", "Local", Icons.Rounded.Folder, Color(0xFF38BDF8)),
-            QuickShortcut("bt", "BT", Icons.Rounded.BluetoothAudio, GreSoftColors.Cyan),
-            QuickShortcut("phone", "Teléfono", Icons.Rounded.Phone, GreSoftColors.Emerald),
-            QuickShortcut("eq", "EQ", Icons.Rounded.Equalizer, GreSoftColors.Amber)
+            QuickShortcut("bt", "BT", Icons.Rounded.BluetoothAudio, KazevelColors.Cyan),
+            QuickShortcut("phone", "Teléfono", Icons.Rounded.Phone, KazevelColors.Emerald),
+            QuickShortcut("eq", "EQ", Icons.Rounded.Equalizer, KazevelColors.Amber)
         )
     }
 
@@ -118,7 +118,7 @@ fun AppsScreen(
             Column {
                 Text(
                     text = "Apps del Radio",
-                    color = GreSoftColors.TextPrimary,
+                    color = KazevelColors.TextPrimary,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
@@ -126,7 +126,7 @@ fun AppsScreen(
                     text = if (safeApps.isNotEmpty()) "${safeApps.size} aplicaciones disponibles"
                     else if (isConnected) "Pulsa actualizar para listar apps"
                     else "Conéctate a tu auto para explorar apps",
-                    color = GreSoftColors.TextSecondary,
+                    color = KazevelColors.TextSecondary,
                     fontSize = 12.sp
                 )
             }
@@ -140,19 +140,19 @@ fun AppsScreen(
                 modifier = Modifier.height(52.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = GreSoftColors.CyanDim,
-                    contentColor = GreSoftColors.Cyan,
-                    disabledContainerColor = GreSoftColors.CardHighlight,
-                    disabledContentColor = GreSoftColors.TextMuted
+                    containerColor = KazevelColors.CyanDim,
+                    contentColor = KazevelColors.Cyan,
+                    disabledContainerColor = KazevelColors.CardHighlight,
+                    disabledContentColor = KazevelColors.TextMuted
                 ),
-                border = BorderStroke(1.dp, GreSoftColors.Cyan.copy(alpha = 0.4f)),
+                border = BorderStroke(1.dp, KazevelColors.Cyan.copy(alpha = 0.4f)),
                 contentPadding = PaddingValues(horizontal = 14.dp)
             ) {
                 if (isLoadingApps) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(18.dp),
                         strokeWidth = 2.dp,
-                        color = GreSoftColors.Cyan
+                        color = KazevelColors.Cyan
                     )
                 } else {
                     Icon(
@@ -173,7 +173,7 @@ fun AppsScreen(
         ) {
             Text(
                 text = "ACCESOS RÁPIDOS",
-                color = GreSoftColors.TextSecondary,
+                color = KazevelColors.TextSecondary,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.2.sp,
@@ -214,7 +214,7 @@ fun AppsScreen(
                             Spacer(modifier = Modifier.height(5.dp))
                             Text(
                                 text = item.label,
-                                color = GreSoftColors.TextPrimary,
+                                color = KazevelColors.TextPrimary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1
@@ -235,14 +235,14 @@ fun AppsScreen(
             placeholder = {
                 Text(
                     text = "Buscar app en la radio…",
-                    color = GreSoftColors.TextMuted
+                    color = KazevelColors.TextMuted
                 )
             },
             leadingIcon = {
                 Icon(
                     imageVector = Icons.Rounded.Search,
                     contentDescription = null,
-                    tint = GreSoftColors.Cyan
+                    tint = KazevelColors.Cyan
                 )
             },
             trailingIcon = {
@@ -251,19 +251,19 @@ fun AppsScreen(
                         Icon(
                             imageVector = Icons.Rounded.Clear,
                             contentDescription = "Limpiar búsqueda",
-                            tint = GreSoftColors.TextSecondary
+                            tint = KazevelColors.TextSecondary
                         )
                     }
                 }
             },
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = GreSoftColors.CardSurfaceSolid,
-                unfocusedContainerColor = GreSoftColors.CardSurfaceSolid,
-                focusedBorderColor = GreSoftColors.Cyan,
-                unfocusedBorderColor = GreSoftColors.BorderSubtle,
-                focusedTextColor = GreSoftColors.TextPrimary,
-                unfocusedTextColor = GreSoftColors.TextPrimary,
-                cursorColor = GreSoftColors.Cyan
+                focusedContainerColor = KazevelColors.CardSurfaceSolid,
+                unfocusedContainerColor = KazevelColors.CardSurfaceSolid,
+                focusedBorderColor = KazevelColors.Cyan,
+                unfocusedBorderColor = KazevelColors.BorderSubtle,
+                focusedTextColor = KazevelColors.TextPrimary,
+                unfocusedTextColor = KazevelColors.TextPrimary,
+                cursorColor = KazevelColors.Cyan
             )
         )
 
@@ -283,7 +283,7 @@ fun AppsScreen(
                         Icon(
                             imageVector = Icons.Rounded.Apps,
                             contentDescription = null,
-                            tint = GreSoftColors.TextMuted,
+                            tint = KazevelColors.TextMuted,
                             modifier = Modifier.size(44.dp)
                         )
                         Spacer(modifier = Modifier.height(10.dp))
@@ -291,7 +291,7 @@ fun AppsScreen(
                             text = if (isLoadingApps) "Cargando aplicaciones de la radio…"
                             else if (searchQuery.isNotBlank()) "Sin resultados para \"$searchQuery\""
                             else "Sin lista de apps aún.\nConéctate al radio y pulsa Actualizar.",
-                            color = GreSoftColors.TextSecondary,
+                            color = KazevelColors.TextSecondary,
                             fontSize = 14.sp,
                             textAlign = TextAlign.Center,
                             lineHeight = 20.sp
@@ -353,8 +353,8 @@ private fun RadioAppTile(
             .fillMaxWidth()
             .height(108.dp),
         shape = RoundedCornerShape(18.dp),
-        color = GreSoftColors.CardSurfaceSolid,
-        border = BorderStroke(1.dp, GreSoftColors.BorderSubtle),
+        color = KazevelColors.CardSurfaceSolid,
+        border = BorderStroke(1.dp, KazevelColors.BorderSubtle),
         onClick = onClick
     ) {
         Column(
@@ -381,7 +381,7 @@ private fun RadioAppTile(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = app.label,
-                color = GreSoftColors.TextPrimary,
+                color = KazevelColors.TextPrimary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,

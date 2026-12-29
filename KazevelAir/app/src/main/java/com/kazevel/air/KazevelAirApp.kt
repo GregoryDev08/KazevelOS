@@ -1,10 +1,10 @@
-package com.gresoft.remote
+package com.kazevel.air
 
 import android.app.Application
-import com.gresoft.remote.data.PreferencesRepository
-import com.gresoft.remote.data.SppClientManager
+import com.kazevel.air.data.PreferencesRepository
+import com.kazevel.air.data.SppClientManager
 
-class GreSoftRemoteApp : Application() {
+class KazevelAirApp : Application() {
 
     lateinit var preferencesRepository: PreferencesRepository
         private set

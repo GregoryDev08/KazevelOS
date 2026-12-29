@@ -1,4 +1,4 @@
-package com.gresoft.remote.ui.theme
+package com.kazevel.air.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -10,7 +10,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-object GreSoftColors {
+object KazevelColors {
     val BgDeep = Color(0xFF070B14)
     val BgElevated = Color(0xFF0B1220)
     val CardSurface = Color(0xE00F172A)
@@ -35,82 +35,82 @@ object GreSoftColors {
     val TextMuted = Color(0xFF64748B)
 }
 
-private val GreSoftDarkColorScheme = darkColorScheme(
-    primary = GreSoftColors.Cyan,
+private val KazevelDarkColorScheme = darkColorScheme(
+    primary = KazevelColors.Cyan,
     onPrimary = Color(0xFF03151B),
-    primaryContainer = GreSoftColors.CyanDim,
-    onPrimaryContainer = GreSoftColors.Cyan,
-    secondary = GreSoftColors.Pink,
+    primaryContainer = KazevelColors.CyanDim,
+    onPrimaryContainer = KazevelColors.Cyan,
+    secondary = KazevelColors.Pink,
     onSecondary = Color(0xFF2A0416),
-    secondaryContainer = GreSoftColors.PinkDim,
-    onSecondaryContainer = GreSoftColors.Pink,
-    tertiary = GreSoftColors.Emerald,
+    secondaryContainer = KazevelColors.PinkDim,
+    onSecondaryContainer = KazevelColors.Pink,
+    tertiary = KazevelColors.Emerald,
     onTertiary = Color(0xFF021A12),
-    background = GreSoftColors.BgDeep,
-    onBackground = GreSoftColors.TextPrimary,
-    surface = GreSoftColors.CardSurfaceSolid,
-    onSurface = GreSoftColors.TextPrimary,
-    surfaceVariant = GreSoftColors.CardHighlight,
-    onSurfaceVariant = GreSoftColors.TextSecondary,
-    outline = GreSoftColors.BorderSubtle,
-    outlineVariant = GreSoftColors.BorderStrong,
-    error = GreSoftColors.Red,
+    background = KazevelColors.BgDeep,
+    onBackground = KazevelColors.TextPrimary,
+    surface = KazevelColors.CardSurfaceSolid,
+    onSurface = KazevelColors.TextPrimary,
+    surfaceVariant = KazevelColors.CardHighlight,
+    onSurfaceVariant = KazevelColors.TextSecondary,
+    outline = KazevelColors.BorderSubtle,
+    outlineVariant = KazevelColors.BorderStrong,
+    error = KazevelColors.Red,
     onError = Color.White
 )
 
-private val GreSoftTypography = Typography(
+private val KazevelTypography = Typography(
     headlineSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
         fontSize = 22.sp,
         letterSpacing = (-0.3).sp,
-        color = GreSoftColors.TextPrimary
+        color = KazevelColors.TextPrimary
     ),
     titleMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
-        color = GreSoftColors.TextPrimary
+        color = KazevelColors.TextPrimary
     ),
     titleSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 12.sp,
         letterSpacing = 1.1.sp,
-        color = GreSoftColors.TextSecondary
+        color = KazevelColors.TextSecondary
     ),
     bodyMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
-        color = GreSoftColors.TextPrimary
+        color = KazevelColors.TextPrimary
     ),
     bodySmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
-        color = GreSoftColors.TextSecondary
+        color = KazevelColors.TextSecondary
     ),
     labelLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
-        color = GreSoftColors.TextPrimary
+        color = KazevelColors.TextPrimary
     ),
     labelSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         letterSpacing = 0.4.sp,
-        color = GreSoftColors.TextSecondary
+        color = KazevelColors.TextSecondary
     )
 )
 
 @Composable
-fun GreSoftRemoteTheme(content: @Composable () -> Unit) {
+fun KazevelAirTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = GreSoftDarkColorScheme,
-        typography = GreSoftTypography,
+        colorScheme = KazevelDarkColorScheme,
+        typography = KazevelTypography,
         content = content
     )
 }

@@ -1,4 +1,4 @@
-package com.gresoft.remote.ui.components
+package com.kazevel.air.ui.components
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,7 +24,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gresoft.remote.ui.theme.GreSoftColors
+import com.kazevel.air.ui.theme.KazevelColors
 
 @Composable
 fun GuidanceBanner(
@@ -51,14 +51,14 @@ fun GuidanceBanner(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    color = GreSoftColors.TextPrimary,
+                    color = KazevelColors.TextPrimary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = description,
-                    color = GreSoftColors.TextSecondary,
+                    color = KazevelColors.TextSecondary,
                     fontSize = 12.sp,
                     lineHeight = 16.sp
                 )
@@ -85,9 +85,9 @@ fun GuidanceBanner(
 fun MissingPermissionBanner(onRequestPermissions: () -> Unit) {
     GuidanceBanner(
         icon = Icons.Rounded.Security,
-        accent = GreSoftColors.Amber,
+        accent = KazevelColors.Amber,
         title = "Permisos de Bluetooth requeridos",
-        description = "Concede acceso a dispositivos cercanos para conectarte por SPP a GreSoft Launcher en tu radio.",
+        description = "Concede acceso a dispositivos cercanos para conectarte por SPP a Kazevel OS en tu radio.",
         actionLabel = "Conceder permisos",
         onAction = onRequestPermissions
     )
@@ -97,7 +97,7 @@ fun MissingPermissionBanner(onRequestPermissions: () -> Unit) {
 fun BluetoothOffBanner(onEnableBluetooth: () -> Unit) {
     GuidanceBanner(
         icon = Icons.Rounded.BluetoothDisabled,
-        accent = GreSoftColors.Pink,
+        accent = KazevelColors.Pink,
         title = "Bluetooth desactivado",
         description = "Activa el Bluetooth del teléfono para conectarte automáticamente a tu auto.",
         actionLabel = "Activar Bluetooth",
@@ -109,7 +109,7 @@ fun BluetoothOffBanner(onEnableBluetooth: () -> Unit) {
 fun NoFavoriteBanner(onOpenConnectionTab: () -> Unit) {
     GuidanceBanner(
         icon = Icons.Rounded.DirectionsCar,
-        accent = GreSoftColors.Cyan,
+        accent = KazevelColors.Cyan,
         title = "Selecciona tu auto",
         description = "Elige el Bluetooth de tu radio en la pestaña Conexión para habilitar la auto-reconexión.",
         actionLabel = "Elegir Bluetooth del auto",

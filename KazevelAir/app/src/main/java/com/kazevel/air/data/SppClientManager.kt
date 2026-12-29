@@ -1,4 +1,4 @@
-package com.gresoft.remote.data
+package com.kazevel.air.data
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -48,9 +48,9 @@ import java.util.concurrent.atomic.AtomicLong
 
 object SppClientManager {
 
-    private const val TAG = "GreSoftSppClient"
+    private const val TAG = "KazevelSppClient"
     val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
-    const val SERVICE_NAME = "GreSoftRemote"
+    const val SERVICE_NAME = "KazevelAir"
 
     private const val HEARTBEAT_CHECK_MS = 2_000L
     private const val HEARTBEAT_IDLE_MS = 8_000L
@@ -917,7 +917,7 @@ object SppClientManager {
                         FindPhoneHelper.stop(appContext)
                         sendJson(JSONObject().put("type", "phone_ack").put("action", "find_phone").put("ok", true).put("reason", "Silenciado"))
                     } else if (!prefs.bridgeAllowFindPhone) {
-                        sendJson(JSONObject().put("type", "phone_ack").put("action", "find_phone").put("ok", false).put("reason", "Desactivado en GreSoft Remote"))
+                        sendJson(JSONObject().put("type", "phone_ack").put("action", "find_phone").put("ok", false).put("reason", "Desactivado en Kazevel Air"))
                     } else {
                         val (ok, msg) = FindPhoneHelper.start(appContext)
                         sendJson(JSONObject().put("type", "phone_ack").put("action", "find_phone").put("ok", ok).put("reason", msg))

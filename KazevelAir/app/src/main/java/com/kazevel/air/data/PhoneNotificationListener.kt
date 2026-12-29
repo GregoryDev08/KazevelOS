@@ -1,4 +1,4 @@
-package com.gresoft.remote.data
+package com.kazevel.air.data
 
 import android.app.Notification
 import android.app.PendingIntent
@@ -20,7 +20,7 @@ data class AllowedNotifApp(
 )
 
 /**
- * Escucha notificaciones del celular y las reenvía por Bluetooth SPP a GreSoft Launcher.
+ * Escucha notificaciones del celular y las reenvía por Bluetooth SPP a Kazevel OS.
  * También cachea PendingIntent + RemoteInput en memoria para soportar respuestas rápidas
  * ("Voy manejando", "Ya llego", etc.) directamente desde la pantalla del radio.
  */

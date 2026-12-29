@@ -1,4 +1,4 @@
-package com.gresoft.remote.ui.screens
+package com.kazevel.air.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -60,16 +60,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gresoft.remote.data.ConnectionState
-import com.gresoft.remote.data.LogDirection
-import com.gresoft.remote.data.PairedDeviceInfo
-import com.gresoft.remote.data.SppLogEntry
-import com.gresoft.remote.data.UserPreferences
-import com.gresoft.remote.ui.components.BluetoothOffBanner
-import com.gresoft.remote.ui.components.GlassCard
-import com.gresoft.remote.ui.components.MissingPermissionBanner
-import com.gresoft.remote.ui.components.StatusPill
-import com.gresoft.remote.ui.theme.GreSoftColors
+import com.kazevel.air.data.ConnectionState
+import com.kazevel.air.data.LogDirection
+import com.kazevel.air.data.PairedDeviceInfo
+import com.kazevel.air.data.SppLogEntry
+import com.kazevel.air.data.UserPreferences
+import com.kazevel.air.ui.components.BluetoothOffBanner
+import com.kazevel.air.ui.components.GlassCard
+import com.kazevel.air.ui.components.MissingPermissionBanner
+import com.kazevel.air.ui.components.StatusPill
+import com.kazevel.air.ui.theme.KazevelColors
 
 @Composable
 fun ConnectionScreen(
@@ -92,7 +92,7 @@ fun ConnectionScreen(
     onClearLogs: () -> Unit,
     onToggleBtAlarm: (Boolean) -> Unit,
     onSaveAlarm: (String, Int, Map<String, Int>, Boolean) -> Unit,
-    alarmTxState: com.gresoft.remote.data.AlarmTxState,
+    alarmTxState: com.kazevel.air.data.AlarmTxState,
     onStartStudyHold: () -> Unit,
     onStopStudyHold: () -> Unit,
     onGetAutoAuthCode: () -> String,
@@ -130,7 +130,7 @@ fun ConnectionScreen(
     ) {
         Text(
             text = "Conexión y Diagnóstico",
-            color = GreSoftColors.TextPrimary,
+            color = KazevelColors.TextPrimary,
             fontSize = 22.sp,
             fontWeight = FontWeight.ExtraBold
         )
@@ -179,7 +179,7 @@ fun ConnectionScreen(
             ) {
                 Text(
                     text = "DISPOSITIVOS EMPAREJADOS",
-                    color = GreSoftColors.TextSecondary,
+                    color = KazevelColors.TextSecondary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.2.sp
@@ -188,7 +188,7 @@ fun ConnectionScreen(
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
                         contentDescription = "Refrescar emparejados",
-                        tint = GreSoftColors.Cyan
+                        tint = KazevelColors.Cyan
                     )
                 }
             }
@@ -198,7 +198,7 @@ fun ConnectionScreen(
                     text = if (!hasBtPermissions) "Concede permisos de Bluetooth para ver dispositivos emparejados."
                     else if (!isBtEnabled) "Enciende Bluetooth para listar tu radio emparejado."
                     else "No hay dispositivos Bluetooth emparejados. Empareja tu radio desde Ajustes de Android.",
-                    color = GreSoftColors.TextSecondary,
+                    color = KazevelColors.TextSecondary,
                     fontSize = 13.sp,
                     lineHeight = 18.sp
                 )
@@ -227,7 +227,7 @@ fun ConnectionScreen(
         GlassCard(modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = "OPCIONES DE CONTROL",
-                color = GreSoftColors.TextSecondary,
+                color = KazevelColors.TextSecondary,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.2.sp
@@ -242,7 +242,7 @@ fun ConnectionScreen(
             )
 
             Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider(color = GreSoftColors.BorderSubtle)
+            HorizontalDivider(color = KazevelColors.BorderSubtle)
             Spacer(modifier = Modifier.height(10.dp))
 
             OptionSwitchRow(
@@ -253,12 +253,12 @@ fun ConnectionScreen(
             )
 
             Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider(color = GreSoftColors.BorderSubtle)
+            HorizontalDivider(color = KazevelColors.BorderSubtle)
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
                 text = "Paso de volumen por toque",
-                color = GreSoftColors.TextPrimary,
+                color = KazevelColors.TextPrimary,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold
             )
@@ -274,10 +274,10 @@ fun ConnectionScreen(
                             .weight(1f)
                             .height(48.dp),
                         shape = RoundedCornerShape(12.dp),
-                        color = if (selected) GreSoftColors.CyanDim else GreSoftColors.CardHighlight,
+                        color = if (selected) KazevelColors.CyanDim else KazevelColors.CardHighlight,
                         border = BorderStroke(
                             1.dp,
-                            if (selected) GreSoftColors.Cyan else GreSoftColors.BorderSubtle
+                            if (selected) KazevelColors.Cyan else KazevelColors.BorderSubtle
                         ),
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -287,7 +287,7 @@ fun ConnectionScreen(
                         Box(contentAlignment = Alignment.Center) {
                             Text(
                                 text = "+/−$step",
-                                color = if (selected) GreSoftColors.Cyan else GreSoftColors.TextSecondary,
+                                color = if (selected) KazevelColors.Cyan else KazevelColors.TextSecondary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -300,7 +300,7 @@ fun ConnectionScreen(
         // 3. Live SPP Diagnostics Console
         GlassCard(
             modifier = Modifier.fillMaxWidth(),
-            borderColor = if (isConnected) GreSoftColors.Emerald.copy(alpha = 0.25f) else GreSoftColors.BorderSubtle
+            borderColor = if (isConnected) KazevelColors.Emerald.copy(alpha = 0.25f) else KazevelColors.BorderSubtle
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -311,13 +311,13 @@ fun ConnectionScreen(
                     Icon(
                         imageVector = Icons.Rounded.Terminal,
                         contentDescription = null,
-                        tint = GreSoftColors.Cyan,
+                        tint = KazevelColors.Cyan,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "CONSOLA SPP EN VIVO",
-                        color = GreSoftColors.TextSecondary,
+                        color = KazevelColors.TextSecondary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.2.sp
@@ -327,7 +327,7 @@ fun ConnectionScreen(
                     Icon(
                         imageVector = Icons.Rounded.DeleteSweep,
                         contentDescription = "Limpiar consola",
-                        tint = GreSoftColors.TextSecondary
+                        tint = KazevelColors.TextSecondary
                     )
                 }
             }
@@ -343,8 +343,8 @@ fun ConnectionScreen(
                             .weight(1f)
                             .height(44.dp),
                         shape = RoundedCornerShape(10.dp),
-                        color = GreSoftColors.BgDeep,
-                        border = BorderStroke(1.dp, GreSoftColors.BorderStrong),
+                        color = KazevelColors.BgDeep,
+                        border = BorderStroke(1.dp, KazevelColors.BorderStrong),
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onSendManualCommand(preset)
@@ -353,7 +353,7 @@ fun ConnectionScreen(
                         Box(contentAlignment = Alignment.Center) {
                             Text(
                                 text = preset,
-                                color = GreSoftColors.Cyan,
+                                color = KazevelColors.Cyan,
                                 fontSize = 12.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold
@@ -372,14 +372,14 @@ fun ConnectionScreen(
                     .height(210.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .background(Color(0xFF04070D))
-                    .border(1.dp, GreSoftColors.BorderSubtle, RoundedCornerShape(14.dp))
+                    .border(1.dp, KazevelColors.BorderSubtle, RoundedCornerShape(14.dp))
                     .padding(10.dp)
             ) {
                 if (logs.isEmpty()) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
                             text = "Sin tráfico SPP aún.",
-                            color = GreSoftColors.TextMuted,
+                            color = KazevelColors.TextMuted,
                             fontSize = 12.sp,
                             fontFamily = FontFamily.Monospace
                         )
@@ -391,9 +391,9 @@ fun ConnectionScreen(
                     ) {
                         items(logs, key = { it.id }) { entry ->
                             val color = when (entry.direction) {
-                                LogDirection.TX -> GreSoftColors.Cyan
-                                LogDirection.RX -> GreSoftColors.Emerald
-                                LogDirection.SYS -> GreSoftColors.TextSecondary
+                                LogDirection.TX -> KazevelColors.Cyan
+                                LogDirection.RX -> KazevelColors.Emerald
+                                LogDirection.SYS -> KazevelColors.TextSecondary
                             }
                             val prefix = when (entry.direction) {
                                 LogDirection.TX -> "→"
@@ -429,18 +429,18 @@ fun ConnectionScreen(
                     placeholder = {
                         Text(
                             text = "status, vol+, o JSON…",
-                            color = GreSoftColors.TextMuted,
+                            color = KazevelColors.TextMuted,
                             fontSize = 13.sp
                         )
                     },
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = GreSoftColors.BgDeep,
-                        unfocusedContainerColor = GreSoftColors.BgDeep,
-                        focusedBorderColor = GreSoftColors.Cyan,
-                        unfocusedBorderColor = GreSoftColors.BorderStrong,
-                        focusedTextColor = GreSoftColors.TextPrimary,
-                        unfocusedTextColor = GreSoftColors.TextPrimary,
-                        cursorColor = GreSoftColors.Cyan
+                        focusedContainerColor = KazevelColors.BgDeep,
+                        unfocusedContainerColor = KazevelColors.BgDeep,
+                        focusedBorderColor = KazevelColors.Cyan,
+                        unfocusedBorderColor = KazevelColors.BorderStrong,
+                        focusedTextColor = KazevelColors.TextPrimary,
+                        unfocusedTextColor = KazevelColors.TextPrimary,
+                        cursorColor = KazevelColors.Cyan
                     )
                 )
                 Button(
@@ -455,7 +455,7 @@ fun ConnectionScreen(
                     shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(0.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = GreSoftColors.Cyan,
+                        containerColor = KazevelColors.Cyan,
                         contentColor = Color(0xFF03151B)
                     )
                 ) {
@@ -480,14 +480,14 @@ private fun PairedDeviceRow(
     onConnectClick: () -> Unit
 ) {
     val borderColor = when {
-        isConnected -> GreSoftColors.Emerald.copy(alpha = 0.6f)
-        device.isFavorite -> GreSoftColors.Cyan.copy(alpha = 0.45f)
-        else -> GreSoftColors.BorderSubtle
+        isConnected -> KazevelColors.Emerald.copy(alpha = 0.6f)
+        device.isFavorite -> KazevelColors.Cyan.copy(alpha = 0.45f)
+        else -> KazevelColors.BorderSubtle
     }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
-        color = GreSoftColors.BgDeep.copy(alpha = 0.72f),
+        color = KazevelColors.BgDeep.copy(alpha = 0.72f),
         border = BorderStroke(1.dp, borderColor)
     ) {
         Row(
@@ -502,9 +502,9 @@ private fun PairedDeviceRow(
                     .clip(CircleShape)
                     .background(
                         when {
-                            isConnected -> GreSoftColors.EmeraldDim
-                            device.isFavorite -> GreSoftColors.CyanDim
-                            else -> GreSoftColors.CardHighlight
+                            isConnected -> KazevelColors.EmeraldDim
+                            device.isFavorite -> KazevelColors.CyanDim
+                            else -> KazevelColors.CardHighlight
                         }
                     ),
                 contentAlignment = Alignment.Center
@@ -517,9 +517,9 @@ private fun PairedDeviceRow(
                     },
                     contentDescription = null,
                     tint = when {
-                        isConnected -> GreSoftColors.Emerald
-                        device.isFavorite -> GreSoftColors.Cyan
-                        else -> GreSoftColors.TextSecondary
+                        isConnected -> KazevelColors.Emerald
+                        device.isFavorite -> KazevelColors.Cyan
+                        else -> KazevelColors.TextSecondary
                     },
                     modifier = Modifier.size(20.dp)
                 )
@@ -534,7 +534,7 @@ private fun PairedDeviceRow(
                 ) {
                     Text(
                         text = device.name,
-                        color = GreSoftColors.TextPrimary,
+                        color = KazevelColors.TextPrimary,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -544,14 +544,14 @@ private fun PairedDeviceRow(
                     if (device.isFavorite) {
                         StatusPill(
                             label = "Mi Auto",
-                            accent = GreSoftColors.Cyan,
+                            accent = KazevelColors.Cyan,
                             showDot = false
                         )
                     }
                 }
                 Text(
                     text = device.address,
-                    color = GreSoftColors.TextMuted,
+                    color = KazevelColors.TextMuted,
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace
                 )
@@ -561,18 +561,18 @@ private fun PairedDeviceRow(
                 Icon(
                     imageVector = if (device.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarOutline,
                     contentDescription = "Marcar como Mi Auto",
-                    tint = if (device.isFavorite) GreSoftColors.Cyan else GreSoftColors.TextMuted
+                    tint = if (device.isFavorite) KazevelColors.Cyan else KazevelColors.TextMuted
                 )
             }
 
             Surface(
                 modifier = Modifier.height(44.dp),
                 shape = RoundedCornerShape(10.dp),
-                color = if (isConnected) GreSoftColors.RedDim else GreSoftColors.EmeraldDim,
+                color = if (isConnected) KazevelColors.RedDim else KazevelColors.EmeraldDim,
                 border = BorderStroke(
                     1.dp,
-                    if (isConnected) GreSoftColors.Red.copy(alpha = 0.5f)
-                    else GreSoftColors.Emerald.copy(alpha = 0.5f)
+                    if (isConnected) KazevelColors.Red.copy(alpha = 0.5f)
+                    else KazevelColors.Emerald.copy(alpha = 0.5f)
                 ),
                 onClick = onConnectClick
             ) {
@@ -582,7 +582,7 @@ private fun PairedDeviceRow(
                 ) {
                     Text(
                         text = if (isConnected) "Salir" else "Conectar",
-                        color = if (isConnected) GreSoftColors.Red else GreSoftColors.Emerald,
+                        color = if (isConnected) KazevelColors.Red else KazevelColors.Emerald,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -607,14 +607,14 @@ private fun OptionSwitchRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                color = GreSoftColors.TextPrimary,
+                color = KazevelColors.TextPrimary,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = subtitle,
-                color = GreSoftColors.TextSecondary,
+                color = KazevelColors.TextSecondary,
                 fontSize = 12.sp,
                 lineHeight = 16.sp
             )
@@ -624,10 +624,10 @@ private fun OptionSwitchRow(
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color(0xFF03151B),
-                checkedTrackColor = GreSoftColors.Cyan,
-                uncheckedThumbColor = GreSoftColors.TextSecondary,
-                uncheckedTrackColor = GreSoftColors.BgDeep,
-                uncheckedBorderColor = GreSoftColors.BorderStrong
+                checkedTrackColor = KazevelColors.Cyan,
+                uncheckedThumbColor = KazevelColors.TextSecondary,
+                uncheckedTrackColor = KazevelColors.BgDeep,
+                uncheckedBorderColor = KazevelColors.BorderStrong
             )
         )
     }

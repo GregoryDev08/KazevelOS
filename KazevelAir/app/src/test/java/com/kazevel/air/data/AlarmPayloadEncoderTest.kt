@@ -1,4 +1,4 @@
-package com.gresoft.remote.data
+package com.kazevel.air.data
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals

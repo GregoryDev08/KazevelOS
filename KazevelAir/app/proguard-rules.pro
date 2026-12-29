@@ -1,2 +1,2 @@
-# GreSoft Remote ProGuard rules
+# Kazevel Air ProGuard rules
 -keepattributes *Annotation*

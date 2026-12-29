@@ -1,4 +1,4 @@
-package com.gresoft.remote.widget
+package com.kazevel.air.widget
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -6,9 +6,9 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
-import com.gresoft.remote.MainActivity
-import com.gresoft.remote.R
-import com.gresoft.remote.data.PreferencesRepository
+import com.kazevel.air.MainActivity
+import com.kazevel.air.R
+import com.kazevel.air.data.PreferencesRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -41,7 +41,7 @@ class MyCarWidget : AppWidgetProvider() {
 
         for (id in ids) {
             val views = RemoteViews(context.packageName, R.layout.widget_my_car)
-            views.setTextViewText(R.id.car_widget_title, "GreSoft · $vehicle")
+            views.setTextViewText(R.id.car_widget_title, "Kazevel · $vehicle")
             views.setTextViewText(R.id.car_widget_odo, odoText)
             views.setTextViewText(R.id.car_widget_fuel, fuelText)
             views.setTextViewText(R.id.car_widget_park, parkText)

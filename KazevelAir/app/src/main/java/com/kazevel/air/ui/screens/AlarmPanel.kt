@@ -1,4 +1,4 @@
-package com.gresoft.remote.ui.screens
+package com.kazevel.air.ui.screens
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -77,12 +77,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gresoft.remote.data.AlarmAction
-import com.gresoft.remote.data.AlarmTxState
-import com.gresoft.remote.data.UserPreferences
-import com.gresoft.remote.ui.components.GlassCard
-import com.gresoft.remote.ui.components.StatusPill
-import com.gresoft.remote.ui.theme.GreSoftColors
+import com.kazevel.air.data.AlarmAction
+import com.kazevel.air.data.AlarmTxState
+import com.kazevel.air.data.UserPreferences
+import com.kazevel.air.ui.components.GlassCard
+import com.kazevel.air.ui.components.StatusPill
+import com.kazevel.air.ui.theme.KazevelColors
 
 @Composable
 fun AlarmPanel(
@@ -98,24 +98,24 @@ fun AlarmPanel(
     val ready = hasValidCode && hasBtPermissions && isBtEnabled
 
     val (pillLabel, pillColor) = when (txState) {
-        is AlarmTxState.Sending -> "Enviando ${txState.label}…" to GreSoftColors.Cyan
-        is AlarmTxState.Sent -> "Señal enviada" to GreSoftColors.Emerald
-        is AlarmTxState.Error -> txState.message to GreSoftColors.Red
+        is AlarmTxState.Sending -> "Enviando ${txState.label}…" to KazevelColors.Cyan
+        is AlarmTxState.Sent -> "Señal enviada" to KazevelColors.Emerald
+        is AlarmTxState.Error -> txState.message to KazevelColors.Red
         AlarmTxState.Idle -> when {
-            !hasBtPermissions -> "Falta permiso BLE" to GreSoftColors.Amber
-            !isBtEnabled -> "Bluetooth apagado" to GreSoftColors.Amber
-            !hasValidCode -> "Sin código" to GreSoftColors.Red
-            else -> "Listo · BLE" to GreSoftColors.Emerald
+            !hasBtPermissions -> "Falta permiso BLE" to KazevelColors.Amber
+            !isBtEnabled -> "Bluetooth apagado" to KazevelColors.Amber
+            !hasValidCode -> "Sin código" to KazevelColors.Red
+            else -> "Listo · BLE" to KazevelColors.Emerald
         }
     }
 
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
         borderColor = when (txState) {
-            is AlarmTxState.Sending -> GreSoftColors.Cyan.copy(alpha = 0.6f)
-            is AlarmTxState.Sent -> GreSoftColors.Emerald.copy(alpha = 0.55f)
-            is AlarmTxState.Error -> GreSoftColors.Red.copy(alpha = 0.55f)
-            AlarmTxState.Idle -> GreSoftColors.BorderSubtle
+            is AlarmTxState.Sending -> KazevelColors.Cyan.copy(alpha = 0.6f)
+            is AlarmTxState.Sent -> KazevelColors.Emerald.copy(alpha = 0.55f)
+            is AlarmTxState.Error -> KazevelColors.Red.copy(alpha = 0.55f)
+            AlarmTxState.Idle -> KazevelColors.BorderSubtle
         }
     ) {
         Row(
@@ -125,7 +125,7 @@ fun AlarmPanel(
         ) {
             Text(
                 text = "ALARMA DEL VEHÍCULO",
-                color = GreSoftColors.TextSecondary,
+                color = KazevelColors.TextSecondary,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.2.sp
@@ -147,7 +147,7 @@ fun AlarmPanel(
             AlarmTileButton(
                 label = "Cerrar",
                 icon = Icons.Rounded.Lock,
-                accent = GreSoftColors.Pink,
+                accent = KazevelColors.Pink,
                 enabled = ready,
                 modifier = Modifier.weight(1f),
                 onClick = {
@@ -158,7 +158,7 @@ fun AlarmPanel(
             AlarmTileButton(
                 label = "Abrir",
                 icon = Icons.Rounded.LockOpen,
-                accent = GreSoftColors.Emerald,
+                accent = KazevelColors.Emerald,
                 enabled = ready,
                 modifier = Modifier.weight(1f),
                 onClick = {
@@ -177,7 +177,7 @@ fun AlarmPanel(
             AlarmTileButton(
                 label = "Maletero",
                 icon = Icons.Rounded.DirectionsCar,
-                accent = GreSoftColors.Cyan,
+                accent = KazevelColors.Cyan,
                 enabled = ready,
                 modifier = Modifier.weight(1f),
                 onClick = {
@@ -188,7 +188,7 @@ fun AlarmPanel(
             AlarmTileButton(
                 label = "Alarma",
                 icon = Icons.Rounded.NotificationsActive,
-                accent = GreSoftColors.Amber,
+                accent = KazevelColors.Amber,
                 enabled = ready,
                 modifier = Modifier.weight(1f),
                 onClick = {
@@ -206,8 +206,8 @@ fun AlarmPanel(
                 .fillMaxWidth()
                 .height(48.dp),
             shape = RoundedCornerShape(14.dp),
-            color = GreSoftColors.CardHighlight,
-            border = BorderStroke(1.dp, GreSoftColors.BorderStrong),
+            color = KazevelColors.CardHighlight,
+            border = BorderStroke(1.dp, KazevelColors.BorderStrong),
             enabled = ready,
             onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -222,13 +222,13 @@ fun AlarmPanel(
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.VolumeOff,
                     contentDescription = "Silenciar alarma",
-                    tint = if (ready) GreSoftColors.TextSecondary else GreSoftColors.TextMuted,
+                    tint = if (ready) KazevelColors.TextSecondary else KazevelColors.TextMuted,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Modo silencio",
-                    color = if (ready) GreSoftColors.TextPrimary else GreSoftColors.TextMuted,
+                    color = if (ready) KazevelColors.TextPrimary else KazevelColors.TextMuted,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -244,7 +244,7 @@ fun AlarmPanel(
         ) {
             Text(
                 text = "Señal BLE unidireccional (el módulo no confirma puertas).",
-                color = GreSoftColors.TextMuted,
+                color = KazevelColors.TextMuted,
                 fontSize = 11.sp,
                 modifier = Modifier.weight(1f)
             )
@@ -252,13 +252,13 @@ fun AlarmPanel(
                 Icon(
                     imageVector = Icons.Rounded.Settings,
                     contentDescription = null,
-                    tint = GreSoftColors.Cyan,
+                    tint = KazevelColors.Cyan,
                     modifier = Modifier.size(15.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = "Ajustes",
-                    color = GreSoftColors.Cyan,
+                    color = KazevelColors.Cyan,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -276,7 +276,7 @@ private fun AlarmTileButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val activeAccent = if (enabled) accent else GreSoftColors.TextMuted
+    val activeAccent = if (enabled) accent else KazevelColors.TextMuted
     Surface(
         modifier = modifier.height(78.dp),
         shape = RoundedCornerShape(18.dp),
@@ -310,7 +310,7 @@ private fun AlarmTileButton(
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = label,
-                color = if (enabled) GreSoftColors.TextPrimary else GreSoftColors.TextMuted,
+                color = if (enabled) KazevelColors.TextPrimary else KazevelColors.TextMuted,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -342,9 +342,9 @@ fun AlarmSettings(
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
         borderColor = when {
-            !preferences.btAlarmEnabled -> GreSoftColors.BorderSubtle
-            hasValidCode -> GreSoftColors.Cyan.copy(alpha = 0.28f)
-            else -> GreSoftColors.Amber.copy(alpha = 0.4f)
+            !preferences.btAlarmEnabled -> KazevelColors.BorderSubtle
+            hasValidCode -> KazevelColors.Cyan.copy(alpha = 0.28f)
+            else -> KazevelColors.Amber.copy(alpha = 0.4f)
         }
     ) {
         Row(
@@ -356,20 +356,20 @@ fun AlarmSettings(
                 Icon(
                     imageVector = Icons.Rounded.Key,
                     contentDescription = null,
-                    tint = if (preferences.btAlarmEnabled) GreSoftColors.Cyan else GreSoftColors.TextMuted,
+                    tint = if (preferences.btAlarmEnabled) KazevelColors.Cyan else KazevelColors.TextMuted,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Column {
                     Text(
                         text = "Alarma vehicular (BLE)",
-                        color = GreSoftColors.TextPrimary,
+                        color = KazevelColors.TextPrimary,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = "Opcional · Desactivada por defecto",
-                        color = GreSoftColors.TextMuted,
+                        color = KazevelColors.TextMuted,
                         fontSize = 11.sp
                     )
                 }
@@ -379,7 +379,7 @@ fun AlarmSettings(
                 onCheckedChange = onToggleEnabled,
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = Color(0xFF041016),
-                    checkedTrackColor = GreSoftColors.Emerald
+                    checkedTrackColor = KazevelColors.Emerald
                 )
             )
         }
@@ -388,7 +388,7 @@ fun AlarmSettings(
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = "Activa esta opción solo si tu vehículo tiene módulo de alarma Bluetooth compatible (Car-Alarm).",
-                color = GreSoftColors.TextSecondary,
+                color = KazevelColors.TextSecondary,
                 fontSize = 12.sp,
                 lineHeight = 16.sp
             )
@@ -401,8 +401,8 @@ fun AlarmSettings(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
-            color = GreSoftColors.BgDeep,
-            border = BorderStroke(1.dp, GreSoftColors.BorderStrong)
+            color = KazevelColors.BgDeep,
+            border = BorderStroke(1.dp, KazevelColors.BorderStrong)
         ) {
             Row(
                 modifier = Modifier
@@ -414,7 +414,7 @@ fun AlarmSettings(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "CÓDIGO DE AUTORIZACIÓN",
-                        color = GreSoftColors.TextMuted,
+                        color = KazevelColors.TextMuted,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp
@@ -422,7 +422,7 @@ fun AlarmSettings(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = codeDisplay.chunked(2).joinToString(" "),
-                        color = GreSoftColors.Cyan,
+                        color = KazevelColors.Cyan,
                         fontSize = 17.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
@@ -440,7 +440,7 @@ fun AlarmSettings(
                     Icon(
                         imageVector = Icons.Rounded.ContentCopy,
                         contentDescription = "Copiar código",
-                        tint = if (hasValidCode) GreSoftColors.TextPrimary else GreSoftColors.TextMuted
+                        tint = if (hasValidCode) KazevelColors.TextPrimary else KazevelColors.TextMuted
                     )
                 }
             }
@@ -454,7 +454,7 @@ fun AlarmSettings(
                 "1. Acércate al carro con Bluetooth encendido.\n" +
                 "2. Pon el módulo físico en modo aprendizaje.\n" +
                 "3. Mantén pulsado el botón inferior 1–2 s hasta oír confirmación.",
-            color = GreSoftColors.TextSecondary,
+            color = KazevelColors.TextSecondary,
             fontSize = 12.sp,
             lineHeight = 17.sp
         )
@@ -468,8 +468,8 @@ fun AlarmSettings(
                 .clip(RoundedCornerShape(14.dp))
                 .background(
                     Brush.horizontalGradient(
-                        if (holdingStudy) listOf(GreSoftColors.Amber, GreSoftColors.Pink)
-                        else listOf(GreSoftColors.Cyan.copy(alpha = 0.85f), GreSoftColors.Emerald.copy(alpha = 0.85f))
+                        if (holdingStudy) listOf(KazevelColors.Amber, KazevelColors.Pink)
+                        else listOf(KazevelColors.Cyan.copy(alpha = 0.85f), KazevelColors.Emerald.copy(alpha = 0.85f))
                     )
                 )
                 .pointerInput(hasValidCode) {
@@ -509,7 +509,7 @@ fun AlarmSettings(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Switch rápido: permitir control desde GreSoft Launcher (radio)
+        // Switch rápido: permitir control desde Kazevel OS (radio)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -518,13 +518,13 @@ fun AlarmSettings(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Control desde el radio (Launcher)",
-                    color = GreSoftColors.TextPrimary,
+                    color = KazevelColors.TextPrimary,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "Habilita los botones Abrir/Cerrar y el menú en GreSoft Launcher.",
-                    color = GreSoftColors.TextMuted,
+                    text = "Habilita los botones Abrir/Cerrar y el menú en Kazevel OS.",
+                    color = KazevelColors.TextMuted,
                     fontSize = 11.sp
                 )
             }
@@ -536,7 +536,7 @@ fun AlarmSettings(
                 },
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = Color(0xFF041016),
-                    checkedTrackColor = GreSoftColors.Emerald
+                    checkedTrackColor = KazevelColors.Emerald
                 )
             )
         }
@@ -551,24 +551,24 @@ fun AlarmSettings(
                 onClick = { editing = true },
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, GreSoftColors.BorderStrong)
+                border = BorderStroke(1.dp, KazevelColors.BorderStrong)
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Tune,
                     contentDescription = null,
-                    tint = GreSoftColors.Cyan,
+                    tint = KazevelColors.Cyan,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Editar / Avanzado", color = GreSoftColors.TextPrimary, fontSize = 12.sp)
+                Text("Editar / Avanzado", color = KazevelColors.TextPrimary, fontSize = 12.sp)
             }
             Button(
                 onClick = onRequestPermissions,
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = GreSoftColors.CyanDim,
-                    contentColor = GreSoftColors.Cyan
+                    containerColor = KazevelColors.CyanDim,
+                    contentColor = KazevelColors.Cyan
                 )
             ) {
                 Text("Permisos BLE", fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -614,21 +614,21 @@ private fun AlarmSettingsDialog(
     val valid = authValid && duration != null && duration in 300..5000 && parsedCommands.size == AlarmAction.values().size
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = GreSoftColors.Cyan,
-        unfocusedBorderColor = GreSoftColors.BorderStrong,
-        focusedLabelColor = GreSoftColors.Cyan,
-        unfocusedLabelColor = GreSoftColors.TextSecondary,
-        focusedTextColor = GreSoftColors.TextPrimary,
-        unfocusedTextColor = GreSoftColors.TextPrimary
+        focusedBorderColor = KazevelColors.Cyan,
+        unfocusedBorderColor = KazevelColors.BorderStrong,
+        focusedLabelColor = KazevelColors.Cyan,
+        unfocusedLabelColor = KazevelColors.TextSecondary,
+        focusedTextColor = KazevelColors.TextPrimary,
+        unfocusedTextColor = KazevelColors.TextPrimary
     )
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = GreSoftColors.BgElevated,
+        containerColor = KazevelColors.BgElevated,
         title = {
             Text(
                 text = "Ajustes de alarma",
-                color = GreSoftColors.TextPrimary,
+                color = KazevelColors.TextPrimary,
                 fontWeight = FontWeight.Bold
             )
         },
@@ -641,7 +641,7 @@ private fun AlarmSettingsDialog(
             ) {
                 Text(
                     text = "Puedes usar el código generado automáticamente o pegar el mismo código que muestra tu app Car-Alarm (Ajustes → Authorization Code) para no re-vincular el carro.",
-                    color = GreSoftColors.TextSecondary,
+                    color = KazevelColors.TextSecondary,
                     fontSize = 12.sp,
                     lineHeight = 16.sp
                 )
@@ -666,14 +666,14 @@ private fun AlarmSettingsDialog(
                     Icon(
                         imageVector = Icons.Rounded.RestartAlt,
                         contentDescription = null,
-                        tint = GreSoftColors.Cyan,
+                        tint = KazevelColors.Cyan,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Generar código automático del teléfono", color = GreSoftColors.Cyan, fontSize = 12.sp)
+                    Text("Generar código automático del teléfono", color = KazevelColors.Cyan, fontSize = 12.sp)
                 }
 
-                HorizontalDivider(color = GreSoftColors.BorderSubtle)
+                HorizontalDivider(color = KazevelColors.BorderSubtle)
 
                 // Sección avanzada colapsada por defecto
                 Row(
@@ -687,14 +687,14 @@ private fun AlarmSettingsDialog(
                 ) {
                     Text(
                         text = "Avanzado (códigos hex y ráfaga)",
-                        color = GreSoftColors.TextPrimary,
+                        color = KazevelColors.TextPrimary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Icon(
                         imageVector = if (showAdvanced) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                         contentDescription = null,
-                        tint = GreSoftColors.TextSecondary
+                        tint = KazevelColors.TextSecondary
                     )
                 }
 
@@ -702,7 +702,7 @@ private fun AlarmSettingsDialog(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "Valores de fábrica idénticos a Car-Alarm v1.1.4. Cámbialos solo si tu módulo usa otros códigos.",
-                            color = GreSoftColors.TextMuted,
+                            color = KazevelColors.TextMuted,
                             fontSize = 11.sp
                         )
 
@@ -726,7 +726,7 @@ private fun AlarmSettingsDialog(
                                     commands = commands + (action.wire to clean)
                                 },
                                 label = { Text("${action.label} (def: 0x%02X)".format(action.defaultByte)) },
-                                supportingText = { Text(action.description, color = GreSoftColors.TextMuted, fontSize = 11.sp) },
+                                supportingText = { Text(action.description, color = KazevelColors.TextMuted, fontSize = 11.sp) },
                                 singleLine = true,
                                 isError = !hexVal.matches(Regex("[0-9a-fA-F]{2}")),
                                 colors = fieldColors,
@@ -744,7 +744,7 @@ private fun AlarmSettingsDialog(
                                 commands = AlarmAction.values().associate { it.wire to "%02X".format(it.defaultByte) }
                             }
                         ) {
-                            Text("Restaurar comandos de fábrica", color = GreSoftColors.Amber, fontSize = 12.sp)
+                            Text("Restaurar comandos de fábrica", color = KazevelColors.Amber, fontSize = 12.sp)
                         }
                     }
                 }
@@ -755,12 +755,12 @@ private fun AlarmSettingsDialog(
                 enabled = valid,
                 onClick = { onSave(auth, duration!!, parsedCommands, remote) }
             ) {
-                Text("Guardar", color = if (valid) GreSoftColors.Cyan else GreSoftColors.TextMuted, fontWeight = FontWeight.Bold)
+                Text("Guardar", color = if (valid) KazevelColors.Cyan else KazevelColors.TextMuted, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancelar", color = GreSoftColors.TextSecondary)
+                Text("Cancelar", color = KazevelColors.TextSecondary)
             }
         }
     )

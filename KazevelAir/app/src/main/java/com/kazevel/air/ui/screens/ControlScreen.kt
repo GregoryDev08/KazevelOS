@@ -1,4 +1,4 @@
-package com.gresoft.remote.ui.screens
+package com.kazevel.air.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -73,16 +73,16 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gresoft.remote.data.ConnectionState
-import com.gresoft.remote.data.RadioStatus
-import com.gresoft.remote.data.UserPreferences
-import com.gresoft.remote.ui.components.BluetoothOffBanner
-import com.gresoft.remote.ui.components.GlassCard
-import com.gresoft.remote.ui.components.MissingPermissionBanner
-import com.gresoft.remote.ui.components.NoFavoriteBanner
-import com.gresoft.remote.ui.components.StatusPill
-import com.gresoft.remote.ui.components.VolumeDial
-import com.gresoft.remote.ui.theme.GreSoftColors
+import com.kazevel.air.data.ConnectionState
+import com.kazevel.air.data.RadioStatus
+import com.kazevel.air.data.UserPreferences
+import com.kazevel.air.ui.components.BluetoothOffBanner
+import com.kazevel.air.ui.components.GlassCard
+import com.kazevel.air.ui.components.MissingPermissionBanner
+import com.kazevel.air.ui.components.NoFavoriteBanner
+import com.kazevel.air.ui.components.StatusPill
+import com.kazevel.air.ui.components.VolumeDial
+import com.kazevel.air.ui.theme.KazevelColors
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -97,8 +97,8 @@ fun ControlScreen(
     onEnableBluetooth: () -> Unit,
     onOpenConnectionTab: () -> Unit,
     onToggleConnection: () -> Unit,
-    onAlarm: (com.gresoft.remote.data.AlarmAction) -> Unit,
-    alarmTxState: com.gresoft.remote.data.AlarmTxState,
+    onAlarm: (com.kazevel.air.data.AlarmAction) -> Unit,
+    alarmTxState: com.kazevel.air.data.AlarmTxState,
     isFindPhoneRinging: Boolean,
     onStopFindPhone: () -> Unit,
     onSaveParkedHere: () -> Unit,
@@ -166,9 +166,9 @@ fun ControlScreen(
         // 2. Hero MCU Volume Card
         GlassCard(
             modifier = Modifier.fillMaxWidth(),
-            borderColor = if (status.muted) GreSoftColors.Pink.copy(alpha = 0.45f)
-            else if (isConnected) GreSoftColors.Cyan.copy(alpha = 0.28f)
-            else GreSoftColors.BorderSubtle
+            borderColor = if (status.muted) KazevelColors.Pink.copy(alpha = 0.45f)
+            else if (isConnected) KazevelColors.Cyan.copy(alpha = 0.28f)
+            else KazevelColors.BorderSubtle
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -177,7 +177,7 @@ fun ControlScreen(
             ) {
                 Text(
                     text = "VOLUMEN DEL RADIO",
-                    color = GreSoftColors.TextSecondary,
+                    color = KazevelColors.TextSecondary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.2.sp
@@ -185,7 +185,7 @@ fun ControlScreen(
                 if (preferences.interceptHardwareVolume) {
                     StatusPill(
                         label = "Botones Vol+/− activos",
-                        accent = GreSoftColors.Cyan,
+                        accent = KazevelColors.Cyan,
                         showDot = false
                     )
                 }
@@ -223,8 +223,8 @@ fun ControlScreen(
                         .weight(1f)
                         .height(58.dp),
                     shape = RoundedCornerShape(16.dp),
-                    color = GreSoftColors.CardHighlight,
-                    border = BorderStroke(1.dp, GreSoftColors.BorderStrong),
+                    color = KazevelColors.CardHighlight,
+                    border = BorderStroke(1.dp, KazevelColors.BorderStrong),
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onVolumeDown()
@@ -238,13 +238,13 @@ fun ControlScreen(
                         Icon(
                             imageVector = Icons.Rounded.Remove,
                             contentDescription = "Bajar volumen",
-                            tint = GreSoftColors.TextPrimary,
+                            tint = KazevelColors.TextPrimary,
                             modifier = Modifier.size(26.dp)
                         )
                         if (preferences.volumeStep > 1) {
                             Text(
                                 text = "${preferences.volumeStep}",
-                                color = GreSoftColors.TextSecondary,
+                                color = KazevelColors.TextSecondary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -258,10 +258,10 @@ fun ControlScreen(
                         .weight(1.15f)
                         .height(58.dp),
                     shape = RoundedCornerShape(16.dp),
-                    color = if (status.muted) GreSoftColors.Pink.copy(alpha = 0.22f) else GreSoftColors.CardHighlight,
+                    color = if (status.muted) KazevelColors.Pink.copy(alpha = 0.22f) else KazevelColors.CardHighlight,
                     border = BorderStroke(
                         1.dp,
-                        if (status.muted) GreSoftColors.Pink else GreSoftColors.BorderStrong
+                        if (status.muted) KazevelColors.Pink else KazevelColors.BorderStrong
                     ),
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -276,13 +276,13 @@ fun ControlScreen(
                         Icon(
                             imageVector = if (status.muted) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
                             contentDescription = if (status.muted) "Quitar silencio" else "Silenciar",
-                            tint = if (status.muted) GreSoftColors.Pink else GreSoftColors.TextPrimary,
+                            tint = if (status.muted) KazevelColors.Pink else KazevelColors.TextPrimary,
                             modifier = Modifier.size(22.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = if (status.muted) "SONIDO" else "MUTE",
-                            color = if (status.muted) GreSoftColors.Pink else GreSoftColors.TextPrimary,
+                            color = if (status.muted) KazevelColors.Pink else KazevelColors.TextPrimary,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.6.sp
@@ -296,8 +296,8 @@ fun ControlScreen(
                         .weight(1f)
                         .height(58.dp),
                     shape = RoundedCornerShape(16.dp),
-                    color = GreSoftColors.CyanDim,
-                    border = BorderStroke(1.dp, GreSoftColors.Cyan.copy(alpha = 0.55f)),
+                    color = KazevelColors.CyanDim,
+                    border = BorderStroke(1.dp, KazevelColors.Cyan.copy(alpha = 0.55f)),
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onVolumeUp()
@@ -311,13 +311,13 @@ fun ControlScreen(
                         Icon(
                             imageVector = Icons.Rounded.Add,
                             contentDescription = "Subir volumen",
-                            tint = GreSoftColors.Cyan,
+                            tint = KazevelColors.Cyan,
                             modifier = Modifier.size(26.dp)
                         )
                         if (preferences.volumeStep > 1) {
                             Text(
                                 text = "${preferences.volumeStep}",
-                                color = GreSoftColors.Cyan,
+                                color = KazevelColors.Cyan,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -336,14 +336,14 @@ fun ControlScreen(
             ) {
                 Text(
                     text = "REPRODUCTOR Y FUENTES",
-                    color = GreSoftColors.TextSecondary,
+                    color = KazevelColors.TextSecondary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.2.sp
                 )
                 StatusPill(
                     label = status.sourceLabel.ifBlank { "Sin fuente" },
-                    accent = if (status.playing) GreSoftColors.Emerald else GreSoftColors.Cyan,
+                    accent = if (status.playing) KazevelColors.Emerald else KazevelColors.Cyan,
                     showDot = true
                 )
             }
@@ -361,7 +361,7 @@ fun ControlScreen(
                         .clip(RoundedCornerShape(14.dp))
                         .background(
                             Brush.linearGradient(
-                                listOf(GreSoftColors.CyanDim, GreSoftColors.PinkDim)
+                                listOf(KazevelColors.CyanDim, KazevelColors.PinkDim)
                             )
                         ),
                     contentAlignment = Alignment.Center
@@ -369,7 +369,7 @@ fun ControlScreen(
                     Icon(
                         imageVector = if (status.source == "radio") Icons.Rounded.Radio else Icons.Rounded.GraphicEq,
                         contentDescription = null,
-                        tint = if (status.playing) GreSoftColors.Cyan else GreSoftColors.TextSecondary,
+                        tint = if (status.playing) KazevelColors.Cyan else KazevelColors.TextSecondary,
                         modifier = Modifier.size(26.dp)
                     )
                 }
@@ -377,7 +377,7 @@ fun ControlScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = status.title.ifBlank { "Sin reproducción activa" },
-                        color = GreSoftColors.TextPrimary,
+                        color = KazevelColors.TextPrimary,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -389,7 +389,7 @@ fun ControlScreen(
                             if (status.radio.isNotBlank() && status.source == "radio") status.radio
                             else "Esperando datos del radio"
                         },
-                        color = GreSoftColors.TextSecondary,
+                        color = KazevelColors.TextSecondary,
                         fontSize = 13.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -410,8 +410,8 @@ fun ControlScreen(
                         .weight(1f)
                         .height(58.dp),
                     shape = RoundedCornerShape(16.dp),
-                    color = GreSoftColors.CardHighlight,
-                    border = BorderStroke(1.dp, GreSoftColors.BorderStrong),
+                    color = KazevelColors.CardHighlight,
+                    border = BorderStroke(1.dp, KazevelColors.BorderStrong),
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onPrev()
@@ -421,7 +421,7 @@ fun ControlScreen(
                         Icon(
                             imageVector = Icons.Rounded.SkipPrevious,
                             contentDescription = "Anterior",
-                            tint = GreSoftColors.TextPrimary,
+                            tint = KazevelColors.TextPrimary,
                             modifier = Modifier.size(30.dp)
                         )
                     }
@@ -435,7 +435,7 @@ fun ControlScreen(
                         .clip(RoundedCornerShape(18.dp))
                         .background(
                             Brush.horizontalGradient(
-                                listOf(GreSoftColors.Cyan, Color(0xFF0EA5E9), GreSoftColors.Pink)
+                                listOf(KazevelColors.Cyan, Color(0xFF0EA5E9), KazevelColors.Pink)
                             )
                         )
                         .clickable {
@@ -457,8 +457,8 @@ fun ControlScreen(
                         .weight(1f)
                         .height(58.dp),
                     shape = RoundedCornerShape(16.dp),
-                    color = GreSoftColors.CardHighlight,
-                    border = BorderStroke(1.dp, GreSoftColors.BorderStrong),
+                    color = KazevelColors.CardHighlight,
+                    border = BorderStroke(1.dp, KazevelColors.BorderStrong),
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onNext()
@@ -468,7 +468,7 @@ fun ControlScreen(
                         Icon(
                             imageVector = Icons.Rounded.SkipNext,
                             contentDescription = "Siguiente",
-                            tint = GreSoftColors.TextPrimary,
+                            tint = KazevelColors.TextPrimary,
                             modifier = Modifier.size(30.dp)
                         )
                     }
@@ -512,10 +512,10 @@ fun ControlScreen(
                     .fillMaxWidth()
                     .height(52.dp),
                 shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, GreSoftColors.Cyan.copy(alpha = 0.4f)),
+                border = BorderStroke(1.dp, KazevelColors.Cyan.copy(alpha = 0.4f)),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = GreSoftColors.CyanDim.copy(alpha = 0.12f),
-                    contentColor = GreSoftColors.Cyan
+                    containerColor = KazevelColors.CyanDim.copy(alpha = 0.12f),
+                    contentColor = KazevelColors.Cyan
                 )
             ) {
                 Icon(
@@ -534,7 +534,7 @@ fun ControlScreen(
             // Inline FM/AM Radio Tuner Controls when radio is reported or active
             if (status.radio.isNotBlank() || status.source == "radio") {
                 Spacer(modifier = Modifier.height(14.dp))
-                HorizontalDivider(color = GreSoftColors.BorderSubtle)
+                HorizontalDivider(color = KazevelColors.BorderSubtle)
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Row(
@@ -563,15 +563,15 @@ fun ControlScreen(
                             .weight(1f)
                             .height(52.dp),
                         shape = RoundedCornerShape(14.dp),
-                        color = GreSoftColors.BgDeep,
-                        border = BorderStroke(1.dp, GreSoftColors.Pink.copy(alpha = 0.4f)),
+                        color = KazevelColors.BgDeep,
+                        border = BorderStroke(1.dp, KazevelColors.Pink.copy(alpha = 0.4f)),
                         onClick = { showTuneDialog = true }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
                                 text = status.radio.ifBlank { "FM / AM" },
                                 style = TextStyle(
-                                    color = GreSoftColors.TextPrimary,
+                                    color = KazevelColors.TextPrimary,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
                                     fontFeatureSettings = "tnum"
@@ -639,13 +639,13 @@ private fun ConnectionHeaderCard(
     val isBusy = connectionState is ConnectionState.Connecting || connectionState is ConnectionState.Reconnecting
 
     val (statusText, accentColor) = when (connectionState) {
-        is ConnectionState.Connected -> "Conectado a ${connectionState.deviceName}" to GreSoftColors.Emerald
-        is ConnectionState.Connecting -> "Conectando a ${connectionState.deviceName}…" to GreSoftColors.Cyan
-        is ConnectionState.Reconnecting -> "Reconectando (#${connectionState.attempt}) en ${connectionState.nextRetrySec}s" to GreSoftColors.Amber
-        is ConnectionState.Error -> connectionState.message to GreSoftColors.Red
+        is ConnectionState.Connected -> "Conectado a ${connectionState.deviceName}" to KazevelColors.Emerald
+        is ConnectionState.Connecting -> "Conectando a ${connectionState.deviceName}…" to KazevelColors.Cyan
+        is ConnectionState.Reconnecting -> "Reconectando (#${connectionState.attempt}) en ${connectionState.nextRetrySec}s" to KazevelColors.Amber
+        is ConnectionState.Error -> connectionState.message to KazevelColors.Red
         ConnectionState.Disconnected -> {
             val suffix = if (favoriteName.isNotBlank()) " · $favoriteName" else ""
-            "Desconectado$suffix" to GreSoftColors.TextSecondary
+            "Desconectado$suffix" to KazevelColors.TextSecondary
         }
     }
 
@@ -684,8 +684,8 @@ private fun ConnectionHeaderCard(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "GreSoft Remote",
-                    color = GreSoftColors.TextPrimary,
+                    text = "Kazevel Air",
+                    color = KazevelColors.TextPrimary,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
@@ -706,18 +706,18 @@ private fun ConnectionHeaderCard(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = when {
-                        isConnected -> GreSoftColors.Red.copy(alpha = 0.2f)
-                        isBusy -> GreSoftColors.Amber.copy(alpha = 0.2f)
-                        else -> GreSoftColors.Emerald
+                        isConnected -> KazevelColors.Red.copy(alpha = 0.2f)
+                        isBusy -> KazevelColors.Amber.copy(alpha = 0.2f)
+                        else -> KazevelColors.Emerald
                     },
                     contentColor = when {
-                        isConnected -> GreSoftColors.Red
-                        isBusy -> GreSoftColors.Amber
+                        isConnected -> KazevelColors.Red
+                        isBusy -> KazevelColors.Amber
                         else -> Color(0xFF021A12)
                     }
                 ),
                 border = if (isConnected || isBusy) {
-                    BorderStroke(1.dp, if (isConnected) GreSoftColors.Red.copy(alpha = 0.5f) else GreSoftColors.Amber.copy(alpha = 0.5f))
+                    BorderStroke(1.dp, if (isConnected) KazevelColors.Red.copy(alpha = 0.5f) else KazevelColors.Amber.copy(alpha = 0.5f))
                 } else null
             ) {
                 Text(
@@ -745,17 +745,17 @@ private fun SourceChip(
     Surface(
         modifier = modifier.height(52.dp),
         shape = RoundedCornerShape(14.dp),
-        color = if (selected) GreSoftColors.CyanDim else GreSoftColors.CardHighlight,
+        color = if (selected) KazevelColors.CyanDim else KazevelColors.CardHighlight,
         border = BorderStroke(
             width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) GreSoftColors.Cyan else GreSoftColors.BorderSubtle
+            color = if (selected) KazevelColors.Cyan else KazevelColors.BorderSubtle
         ),
         onClick = onClick
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
                 text = label,
-                color = if (selected) GreSoftColors.Cyan else GreSoftColors.TextSecondary,
+                color = if (selected) KazevelColors.Cyan else KazevelColors.TextSecondary,
                 fontSize = 13.sp,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1
@@ -773,15 +773,15 @@ private fun TunerIconButton(
     Surface(
         modifier = Modifier.size(52.dp),
         shape = RoundedCornerShape(14.dp),
-        color = GreSoftColors.CardHighlight,
-        border = BorderStroke(1.dp, GreSoftColors.BorderStrong),
+        color = KazevelColors.CardHighlight,
+        border = BorderStroke(1.dp, KazevelColors.BorderStrong),
         onClick = onClick
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = icon,
                 contentDescription = desc,
-                tint = GreSoftColors.TextPrimary,
+                tint = KazevelColors.TextPrimary,
                 modifier = Modifier.size(22.dp)
             )
         }
@@ -808,13 +808,13 @@ private fun TelemetryCard(
                 Icon(
                     imageVector = Icons.Rounded.DirectionsCar,
                     contentDescription = null,
-                    tint = GreSoftColors.Cyan,
+                    tint = KazevelColors.Cyan,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = status.vehicle.ifBlank { "TELEMETRÍA DEL VEHÍCULO" },
-                    color = GreSoftColors.TextPrimary,
+                    color = KazevelColors.TextPrimary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -823,12 +823,12 @@ private fun TelemetryCard(
             }
             if (isConnected) {
                 TextButton(onClick = { showEditDialog = true }) {
-                    Text("Editar", color = GreSoftColors.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Editar", color = KazevelColors.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             } else if (status.version.isNotBlank()) {
                 StatusPill(
                     label = "Launcher v${status.version}",
-                    accent = GreSoftColors.TextSecondary,
+                    accent = KazevelColors.TextSecondary,
                     showDot = false
                 )
             }
@@ -844,7 +844,7 @@ private fun TelemetryCard(
                 icon = Icons.Rounded.Speed,
                 label = "Odómetro",
                 value = if (status.hasReceivedStatus) "${numFmt.format(status.odoKm)} km" else "—",
-                accent = GreSoftColors.Cyan,
+                accent = KazevelColors.Cyan,
                 modifier = Modifier.weight(1f)
             )
             TelemetryMetric(
@@ -853,14 +853,14 @@ private fun TelemetryCard(
                 value = if (status.hasReceivedStatus) {
                     String.format(Locale.US, "%.1f L", status.fuelLiters)
                 } else "—",
-                accent = if (lowFuel) GreSoftColors.Amber else GreSoftColors.Emerald,
+                accent = if (lowFuel) KazevelColors.Amber else KazevelColors.Emerald,
                 modifier = Modifier.weight(1f)
             )
             TelemetryMetric(
                 icon = Icons.Rounded.Route,
                 label = "Autonomía",
                 value = if (status.hasReceivedStatus) "${numFmt.format(status.rangeKm)} km" else "—",
-                accent = if (lowFuel) GreSoftColors.Amber else GreSoftColors.Pink,
+                accent = if (lowFuel) KazevelColors.Amber else KazevelColors.Pink,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -873,16 +873,16 @@ private fun TelemetryCard(
         }
         AlertDialog(
             onDismissRequest = { showEditDialog = false },
-            containerColor = GreSoftColors.CardSurfaceSolid,
-            titleContentColor = GreSoftColors.TextPrimary,
-            textContentColor = GreSoftColors.TextSecondary,
+            containerColor = KazevelColors.CardSurfaceSolid,
+            titleContentColor = KazevelColors.TextPrimary,
+            textContentColor = KazevelColors.TextSecondary,
             title = { Text("Actualizar datos del vehículo", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         "Actualiza el odómetro o combustible en el radio al instante.",
                         fontSize = 12.sp,
-                        color = GreSoftColors.TextSecondary
+                        color = KazevelColors.TextSecondary
                     )
                     OutlinedTextField(
                         value = odoText,
@@ -891,10 +891,10 @@ private fun TelemetryCard(
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = GreSoftColors.Cyan,
-                            unfocusedBorderColor = GreSoftColors.BorderStrong,
-                            focusedTextColor = GreSoftColors.TextPrimary,
-                            unfocusedTextColor = GreSoftColors.TextPrimary
+                            focusedBorderColor = KazevelColors.Cyan,
+                            unfocusedBorderColor = KazevelColors.BorderStrong,
+                            focusedTextColor = KazevelColors.TextPrimary,
+                            unfocusedTextColor = KazevelColors.TextPrimary
                         )
                     )
                     OutlinedTextField(
@@ -904,10 +904,10 @@ private fun TelemetryCard(
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = GreSoftColors.Cyan,
-                            unfocusedBorderColor = GreSoftColors.BorderStrong,
-                            focusedTextColor = GreSoftColors.TextPrimary,
-                            unfocusedTextColor = GreSoftColors.TextPrimary
+                            focusedBorderColor = KazevelColors.Cyan,
+                            unfocusedBorderColor = KazevelColors.BorderStrong,
+                            focusedTextColor = KazevelColors.TextPrimary,
+                            unfocusedTextColor = KazevelColors.TextPrimary
                         )
                     )
                 }
@@ -923,7 +923,7 @@ private fun TelemetryCard(
                         showEditDialog = false
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = GreSoftColors.Cyan,
+                        containerColor = KazevelColors.Cyan,
                         contentColor = Color(0xFF03151B)
                     )
                 ) {
@@ -932,7 +932,7 @@ private fun TelemetryCard(
             },
             dismissButton = {
                 TextButton(onClick = { showEditDialog = false }) {
-                    Text("Cancelar", color = GreSoftColors.TextSecondary)
+                    Text("Cancelar", color = KazevelColors.TextSecondary)
                 }
             }
         )
@@ -950,8 +950,8 @@ private fun TelemetryMetric(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(14.dp),
-        color = GreSoftColors.BgDeep.copy(alpha = 0.72f),
-        border = BorderStroke(1.dp, GreSoftColors.BorderSubtle)
+        color = KazevelColors.BgDeep.copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, KazevelColors.BorderSubtle)
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
@@ -967,7 +967,7 @@ private fun TelemetryMetric(
             Text(
                 text = value,
                 style = TextStyle(
-                    color = GreSoftColors.TextPrimary,
+                    color = KazevelColors.TextPrimary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     fontFeatureSettings = "tnum"
@@ -977,7 +977,7 @@ private fun TelemetryMetric(
             )
             Text(
                 text = label,
-                color = GreSoftColors.TextMuted,
+                color = KazevelColors.TextMuted,
                 fontSize = 11.sp,
                 maxLines = 1
             )
@@ -994,16 +994,16 @@ private fun RadioTuneDialog(
     var freqText by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = GreSoftColors.CardSurfaceSolid,
-        titleContentColor = GreSoftColors.TextPrimary,
-        textContentColor = GreSoftColors.TextSecondary,
+        containerColor = KazevelColors.CardSurfaceSolid,
+        titleContentColor = KazevelColors.TextPrimary,
+        textContentColor = KazevelColors.TextSecondary,
         title = {
             Text(text = "Sintonizar frecuencia", fontWeight = FontWeight.Bold)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (currentLabel.isNotBlank()) {
-                    Text(text = "Actual: $currentLabel", fontSize = 13.sp, color = GreSoftColors.Cyan)
+                    Text(text = "Actual: $currentLabel", fontSize = 13.sp, color = KazevelColors.Cyan)
                 }
                 OutlinedTextField(
                     value = freqText,
@@ -1012,11 +1012,11 @@ private fun RadioTuneDialog(
                     placeholder = { Text("Ej: 98.3 (MHz) o 720 (kHz)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = GreSoftColors.Cyan,
-                        unfocusedBorderColor = GreSoftColors.BorderStrong,
-                        focusedTextColor = GreSoftColors.TextPrimary,
-                        unfocusedTextColor = GreSoftColors.TextPrimary,
-                        cursorColor = GreSoftColors.Cyan
+                        focusedBorderColor = KazevelColors.Cyan,
+                        unfocusedBorderColor = KazevelColors.BorderStrong,
+                        focusedTextColor = KazevelColors.TextPrimary,
+                        unfocusedTextColor = KazevelColors.TextPrimary,
+                        cursorColor = KazevelColors.Cyan
                     )
                 )
             }
@@ -1025,7 +1025,7 @@ private fun RadioTuneDialog(
             Button(
                 onClick = { onConfirm(freqText) },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = GreSoftColors.Cyan,
+                    containerColor = KazevelColors.Cyan,
                     contentColor = Color(0xFF03151B)
                 )
             ) {
@@ -1034,7 +1034,7 @@ private fun RadioTuneDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancelar", color = GreSoftColors.TextSecondary)
+                Text("Cancelar", color = KazevelColors.TextSecondary)
             }
         }
     )

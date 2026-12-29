@@ -1,4 +1,4 @@
-package com.gresoft.remote.data
+package com.kazevel.air.data
 
 /**
  * Codificador de las tramas BLE advertising usadas por Car-Alarm (com.zdun.appcontrol).
