@@ -195,9 +195,8 @@ ASSET_ARGS=""
 if [ -d assets ]; then
     rm -rf build/assets-pkg
     cp -r assets build/assets-pkg
-    # APK optimizado: solo incluye la voz femenina por defecto (claude-high) para uso inmediato sin internet.
-    # Las demas voces (~21 MB c/u) se descargan bajo demanda desde Ajustes. FULL_VOICES=1 incluye ambas.
-    if [ "$FULL_VOICES" != "1" ]; then rm -rf build/assets-pkg/voices/vits-piper-es_MX-ald-medium-int8; fi
+    # APK universal ligero: ninguna voz se empaqueta; se descargan automaticamente al haber internet.
+    rm -rf build/assets-pkg/voices
     for t in build/assets-pkg/mapsforge/*.xml; do
         if [ -f "$t" ]; then
             sed 's#"jar:#"assets:#g' "$t" > "$t.tmp" && mv "$t.tmp" "$t"
@@ -222,14 +221,16 @@ fi
 
 (cd build/dex && "$JDK/jar$EXE" uf ../unsigned.apk classes.dex)
 
-# Empaqueta librerias nativas (.so) cacheadas sin compresion en lib/
-# Por defecto solo armeabi-v7a + arm64-v8a; con DEV_X86=1 incluye tambien x86_64 para emulador.
+# Empaqueta librerias nativas (.so) cacheadas CON compresion deflate (nivel 9).
+# Arquitectura universal (armeabi-v7a + arm64-v8a).
+# Como AndroidManifest.xml tiene android:extractNativeLibs="true", comprimir los .so ahorra ~33 MB
+# sin afectar compatibilidad ni rendimiento en ejecucion (Android los extrae al instalar).
 DEV_X86=${DEV_X86:-0}
 python -c 'import zipfile, os, sys
 dev_x86 = sys.argv[1] == "1"
 abis = ["armeabi-v7a", "arm64-v8a"] + (["x86_64"] if dev_x86 else [])
 sos = ("libonnxruntime.so", "libsherpa-onnx-c-api.so", "libsherpa-onnx-cxx-api.so", "libsherpa-onnx-jni.so")
-print("ABIs nativas empaquetadas:", ", ".join(abis))
+print("ABIs nativas empaquetadas (deflate-9):", ", ".join(abis))
 
 src, tmp = "build/unsigned.apk", "build/unsigned_fixed.apk"
 with zipfile.ZipFile(src, "r") as zin, zipfile.ZipFile(tmp, "w") as zout:
@@ -241,7 +242,7 @@ with zipfile.ZipFile(src, "r") as zin, zipfile.ZipFile(tmp, "w") as zout:
         for so in sos:
             full = os.path.join("'"$SHERPA_NATIVE_DIR"'", abi, so)
             arc = "lib/" + abi + "/" + so
-            zout.write(full, arc, compress_type=zipfile.ZIP_STORED)
+            zout.write(full, arc, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
 os.replace(tmp, src)
 ' "$DEV_X86"
 
