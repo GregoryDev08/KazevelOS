@@ -48,6 +48,148 @@ public class SppRemoteService extends Service implements NowPlaying.Listener {
     private static volatile String statusLine = "Inactivo";
     private static volatile String connectedDevice = "";
     private static volatile boolean running;
+    private static volatile SppRemoteService instance;
+    interface AlarmStateListener {
+        void onAlarmStateChanged(boolean ready, String reason);
+    }
+
+    private static volatile boolean alarmReady;
+    private static volatile String alarmReason = "Alarma Bluetooth desactivada";
+    private static volatile AlarmStateListener alarmStateListener;
+    private static volatile CallStateListener callStateListener;
+
+    interface CallStateListener {
+        void onCallState(String state, String number, String name);
+    }
+
+    static void setCallStateListener(CallStateListener listener) {
+        callStateListener = listener;
+    }
+    private static final java.util.concurrent.ExecutorService alarmTx =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    static void setAlarmStateListener(AlarmStateListener listener) {
+        alarmStateListener = listener;
+    }
+
+    static String alarmStatusReason() {
+        if (connectedDevice.isEmpty()) return "Sin conexión SPP con celular";
+        if (alarmReady()) return "Alarma lista (BLE)";
+        return alarmReason == null || alarmReason.isEmpty() ? "Alarma no disponible en celular" : alarmReason;
+    }
+
+    static boolean alarmReady() {
+        SppRemoteService service = instance;
+        return alarmReady && service != null && service.clientOut != null && !connectedDevice.isEmpty();
+    }
+
+    /** Queues a request to the phone. The phone reports BLE transmission separately. */
+    static boolean sendAlarmCommand(String action) {
+        if (!("lock".equals(action) || "unlock".equals(action) || "trunk".equals(action)
+                || "find".equals(action) || "mute".equals(action))) return false;
+        SppRemoteService service = instance;
+        if (!alarmReady() || service == null) return false;
+        final OutputStream session = service.clientOut;
+        alarmTx.execute(() -> {
+            try {
+                JSONObject json = new JSONObject().put("cmd", "alarm").put("action", action);
+                if (!service.writeAlarmLine(session, json)) service.alarmToast(alarmStatusReason());
+            } catch (Exception e) {
+                service.alarmToast(alarmStatusReason());
+            }
+        });
+        return true;
+    }
+
+    static boolean sendFindPhone(boolean start) {
+        return sendRawPhoneCmd(new JSONObject(), "find_phone", "action", start ? "start" : "stop");
+    }
+
+    static boolean sendPhoneUtility(String cmd, String value) {
+        try {
+            JSONObject json = new JSONObject().put("cmd", cmd);
+            if (value != null && !value.isEmpty()) json.put("val", value);
+            return sendBridgeCommand(json);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    static boolean sendBridgeJson(JSONObject obj) {
+        return sendBridgeCommand(obj);
+    }
+
+    static boolean sendQuickReply(String notifId, String text) {
+        try {
+            JSONObject json = new JSONObject()
+                    .put("cmd", "reply_notif")
+                    .put("id", notifId)
+                    .put("text", text);
+            return sendBridgeCommand(json);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    static boolean sendDismissNotif(String notifId) {
+        return sendRawPhoneCmd(new JSONObject(), "dismiss_notif", "id", notifId);
+    }
+
+    private static boolean sendRawPhoneCmd(JSONObject obj, String cmd, String key, String val) {
+        try {
+            obj.put("cmd", cmd).put(key, val);
+            return sendBridgeCommand(obj);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static boolean sendBridgeCommand(final JSONObject json) {
+        final SppRemoteService service = instance;
+        if (service == null || service.clientOut == null || connectedDevice.isEmpty()) return false;
+        final OutputStream session = service.clientOut;
+        alarmTx.execute(() -> service.writeSessionLine(session, json));
+        return true;
+    }
+
+    private synchronized boolean writeSessionLine(OutputStream session, JSONObject json) {
+        if (session == null || clientOut != session) return false;
+        try {
+            session.write((json.toString() + "\n").getBytes(StandardCharsets.UTF_8));
+            session.flush();
+            return true;
+        } catch (IOException e) {
+            closeClient();
+            return false;
+        }
+    }
+
+    private void notifyAlarmState() {
+        final boolean ready = alarmReady();
+        final String reason = alarmStatusReason();
+        main.post(() -> {
+            AlarmStateListener l = alarmStateListener;
+            if (l != null) l.onAlarmStateChanged(ready, reason);
+        });
+    }
+
+    private synchronized boolean writeAlarmLine(OutputStream session, JSONObject json) {
+        if (session == null || clientOut != session || !alarmReady()) return false;
+        try {
+            session.write((json.toString() + "\n").getBytes(StandardCharsets.UTF_8));
+            session.flush();
+            return true;
+        } catch (IOException e) {
+            closeClient();
+            return false;
+        }
+    }
+
+    private void alarmToast(String message) {
+        main.post(() -> android.widget.Toast.makeText(getApplicationContext(), message,
+                android.widget.Toast.LENGTH_SHORT).show());
+    }
+
     private static StatusListener statusListener;
 
     static String statusText() {
@@ -88,7 +230,7 @@ public class SppRemoteService extends Service implements NowPlaying.Listener {
     private Thread acceptThread;
     private BluetoothServerSocket serverSocket;
     private BluetoothSocket activeClient;
-    private OutputStream clientOut;
+    private volatile OutputStream clientOut;
 
     private final BroadcastReceiver btStateReceiver = new BroadcastReceiver() {
         @Override
@@ -115,6 +257,7 @@ public class SppRemoteService extends Service implements NowPlaying.Listener {
     public void onCreate() {
         super.onCreate();
         alive = true;
+        instance = this;
         running = true;
         McuAudio.get(this).bindIfNeeded();
         NowPlaying.get(this).addListener(this);
@@ -135,6 +278,10 @@ public class SppRemoteService extends Service implements NowPlaying.Listener {
     public void onDestroy() {
         alive = false;
         running = false;
+        instance = null;
+        alarmReady = false;
+        alarmReason = "Servicio SPP detenido";
+        notifyAlarmState();
         NowPlaying.get(this).removeListener(this);
         try {
             unregisterReceiver(btStateReceiver);
@@ -252,6 +399,113 @@ public class SppRemoteService extends Service implements NowPlaying.Listener {
         try {
             if (raw.startsWith("{")) {
                 JSONObject obj = new JSONObject(raw);
+                String type = obj.optString("type");
+                if ("alarm_ready".equals(type) || "alarm_ack".equals(type)) {
+                    alarmReady = obj.optBoolean("alarmReady", false);
+                    String r = obj.optString("reason", "").trim();
+                    if (!alarmReady && !r.isEmpty()) alarmReason = r;
+                    else if (alarmReady) alarmReason = "Alarma lista (BLE)";
+                    if ("alarm_ack".equals(type)) {
+                        alarmToast(obj.optBoolean("ok", false) ? "Señal enviada" :
+                                (r.isEmpty() ? "No se pudo enviar la señal" : r));
+                    }
+                    notifyAlarmState();
+                    return;
+                }
+                if ("phone_state".equals(type)) {
+                    PhoneBridgeStore.handlePhoneState(obj);
+                    return;
+                }
+                if ("notification".equals(type)) {
+                    PhoneBridgeStore.handleNotification(getApplicationContext(), obj);
+                    return;
+                }
+                if ("notification_removed".equals(type)) {
+                    PhoneBridgeStore.removeById(obj.optString("id", ""));
+                    return;
+                }
+                if ("phone_ack".equals(type)) {
+                    String action = obj.optString("action", "");
+                    boolean ok = obj.optBoolean("ok", false);
+                    String reason = obj.optString("reason", "");
+                    if ("find_phone".equals(action) && (!ok || "Silenciado".equals(reason))) {
+                        PhoneBridgeStore.setFindingPhone(false);
+                    }
+                    if (!reason.isEmpty()) alarmToast(reason);
+                    return;
+                }
+                if ("share_location".equals(type)) {
+                    final double lat = obj.optDouble("lat", Double.NaN);
+                    final double lon = obj.optDouble("lon", Double.NaN);
+                    final String label = obj.optString("label", "Destino");
+                    main.post(() -> openSharedLocation(lat, lon, label));
+                    return;
+                }
+                if ("call_state".equals(type)) {
+                    final String st = obj.optString("state", "idle");
+                    final String num = obj.optString("number", "");
+                    final String nm = obj.optString("name", "");
+                    main.post(() -> {
+                        CallStateListener l = callStateListener;
+                        if (l != null) l.onCallState(st, num, nm);
+                    });
+                    return;
+                }
+                if ("favorites".equals(type)) {
+                    org.json.JSONArray arr = obj.optJSONArray("items");
+                    if (arr != null) {
+                        new LauncherPrefs(getApplicationContext()).setFavoriteContactsJson(arr.toString());
+                    }
+                    return;
+                }
+                if ("clipboard".equals(type)) {
+                    final String text = obj.optString("text", "").trim();
+                    if (!text.isEmpty()) {
+                        main.post(() -> {
+                            LauncherPrefs lp = new LauncherPrefs(getApplicationContext());
+                            android.widget.Toast.makeText(getApplicationContext(), "Texto recibido: " + text, android.widget.Toast.LENGTH_LONG).show();
+                            if (obj.optBoolean("speak", false)) {
+                                new VoiceAnnouncer(getApplicationContext()).speak(text, lp.selectedVoiceId(), lp.voiceSpeed(), null);
+                            }
+                        });
+                    }
+                    return;
+                }
+                if ("set_vehicle".equals(type)) {
+                    LauncherPrefs lp = new LauncherPrefs(getApplicationContext());
+                    if (obj.has("odoKm")) {
+                        long km = obj.optLong("odoKm", -1L);
+                        if (km >= 0) {
+                            Odometer.setCurrentKm(getApplicationContext(), (int) km);
+                            lp.setSeenGps(0f);
+                        }
+                    }
+                    if (obj.has("fuelLiters")) {
+                        float liters = (float) obj.optDouble("fuelLiters", -1.0);
+                        if (liters >= 0f) {
+                            lp.setLiters(Math.max(0f, Math.min(lp.tankCapacity(), liters)));
+                        }
+                    }
+                    sendStatusAsync();
+                    alarmToast("Datos del vehículo actualizados desde el celular");
+                    return;
+                }
+                if ("request_backup".equals(type)) {
+                    sendBackupAsync();
+                    return;
+                }
+                if ("restore_backup".equals(type)) {
+                    applyBackupJson(obj);
+                    return;
+                }
+                if ("speak_tts".equals(type)) {
+                    final String msg = obj.optString("text", "").trim();
+                    if (!msg.isEmpty()) {
+                        LauncherPrefs lp = new LauncherPrefs(getApplicationContext());
+                        new VoiceAnnouncer(getApplicationContext()).speak(msg, lp.selectedVoiceId(), lp.voiceSpeed(), null);
+                    }
+                    return;
+                }
                 String cmd = obj.optString("cmd", "").trim().toLowerCase(Locale.ROOT);
                 executeCommand(cmd, obj);
                 return;
@@ -523,7 +777,58 @@ public class SppRemoteService extends Service implements NowPlaying.Listener {
         }
     }
 
+    private void sendBackupAsync() {
+        alarmTx.execute(() -> {
+            try {
+                LauncherPrefs lp = new LauncherPrefs(this);
+                JSONObject backup = new JSONObject()
+                        .put("type", "backup_data")
+                        .put("vehicle", lp.vehicleName())
+                        .put("odoKm", Odometer.currentKm(this))
+                        .put("fuelLiters", Math.round(lp.liters() * 10f) / 10f)
+                        .put("tripKm", Math.round(lp.trip() * 10f) / 10f)
+                        .put("tankLiters", lp.tankCapacity())
+                        .put("trips", TripHistoryStore.toJsonArray(this))
+                        .put("timestamp", System.currentTimeMillis());
+                sendJsonLine(backup);
+            } catch (Exception ignored) { }
+        });
+    }
+
+    private void applyBackupJson(JSONObject obj) {
+        try {
+            LauncherPrefs lp = new LauncherPrefs(this);
+            if (obj.has("odoKm")) {
+                Odometer.setCurrentKm(this, (int) obj.optLong("odoKm", Odometer.currentKm(this)));
+                lp.setSeenGps(0f);
+            }
+            if (obj.has("fuelLiters")) lp.setLiters((float) obj.optDouble("fuelLiters", lp.liters()));
+            if (obj.has("tripKm")) lp.setTrip((float) obj.optDouble("tripKm", lp.trip()));
+            alarmToast("Respaldo restaurado desde el celular");
+            sendStatusAsync();
+        } catch (Exception ignored) { }
+    }
+
+    private void openSharedLocation(double lat, double lon, String label) {
+        try {
+            android.net.Uri uri;
+            if (!Double.isNaN(lat) && !Double.isNaN(lon)) {
+                uri = android.net.Uri.parse("geo:" + lat + "," + lon + "?q=" + lat + "," + lon
+                        + "(" + android.net.Uri.encode(label) + ")");
+            } else {
+                uri = android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(label));
+            }
+            Intent nav = new Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(nav);
+            alarmToast("Destino recibido: " + label);
+        } catch (RuntimeException e) {
+            alarmToast("No hay app de mapas para abrir: " + label);
+        }
+    }
+
     private synchronized void closeClient() {
+        alarmReady = false;
+        alarmReason = "Sin conexión SPP con celular";
         clientOut = null;
         if (activeClient != null) {
             try {
@@ -531,6 +836,8 @@ public class SppRemoteService extends Service implements NowPlaying.Listener {
             } catch (IOException ignored) { }
             activeClient = null;
         }
+        PhoneBridgeStore.clearOnDisconnect();
+        notifyAlarmState();
     }
 
     private synchronized void closeServer() {
