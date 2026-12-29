@@ -28,9 +28,9 @@ models_src/
 /car_alarm.apk
 /Car-Alarm - v1.1.4.apk
 
-# Entorno local de GreSoftRemote
-GreSoftRemote/local.properties
-GreSoftRemote/build/
-GreSoftRemote/.gradle/
-GreSoftRemote/.kotlin/
-GreSoftRemote/app/build/
+# Entorno local de KazevelAir
+KazevelAir/local.properties
+KazevelAir/build/
+KazevelAir/.gradle/
+KazevelAir/.kotlin/
+KazevelAir/app/build/

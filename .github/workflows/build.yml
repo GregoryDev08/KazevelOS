@@ -28,6 +28,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: GreSoftLauncher-${{ github.sha }}
-          path: build/GreSoftLauncher.apk
+          name: KazevelOS-${{ github.sha }}
+          path: build/KazevelOS.apk
           if-no-files-found: error

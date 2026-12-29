@@ -1,11 +1,11 @@
-name: Build GreSoftRemote APK
+name: Build Kazevel Air APK
 
 on:
   push:
     branches: [main]
     paths:
-      - "GreSoftRemote/**"
-      - ".github/workflows/build-remote.yml"
+      - "KazevelAir/**"
+      - ".github/workflows/build-air.yml"
   workflow_dispatch:
 
 jobs:
@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: GreSoftRemote
+        working-directory: KazevelAir
     steps:
       - uses: actions/checkout@v4
 
@@ -29,6 +29,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: GreSoftRemote-${{ github.sha }}
-          path: GreSoftRemote/app/build/outputs/apk/debug/app-debug.apk
+          name: KazevelAir-${{ github.sha }}
+          path: KazevelAir/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
