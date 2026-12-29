@@ -1,4 +1,4 @@
-package com.gresoft.carlauncher;
+package com.kazevel.os;
 
 import android.app.Service;
 import android.bluetooth.BluetoothAdapter;
@@ -43,7 +43,7 @@ public class SppRemoteService extends Service implements NowPlaying.Listener {
 
     static final UUID SPP_UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
     private static final String TAG = "SppRemote";
-    private static final String SERVICE_NAME = "GreSoftRemote";
+    private static final String SERVICE_NAME = "KazevelAir";
 
     private static volatile String statusLine = "Inactivo";
     private static volatile String connectedDevice = "";
@@ -316,7 +316,7 @@ public class SppRemoteService extends Service implements NowPlaying.Listener {
     private synchronized void restartServer() {
         closeServer();
         if (!alive) return;
-        acceptThread = new Thread(this::acceptLoop, "GreSoftSpp");
+        acceptThread = new Thread(this::acceptLoop, "KazevelSpp");
         acceptThread.start();
     }
 

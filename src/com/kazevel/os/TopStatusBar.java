@@ -1,4 +1,4 @@
-package com.gresoft.carlauncher;
+package com.kazevel.os;
 
 import android.bluetooth.BluetoothAdapter;
 import android.content.BroadcastReceiver;
@@ -121,7 +121,7 @@ final class TopStatusBar implements PhoneBridgeStore.Listener {
     private ImageView ivUsb1, ivUsb2, ivBell, ivPhoneBat;
     private TextView tvUsb1, tvUsb2, tvBellCount, tvPhoneBat, clockBar;
 
-    // Píldora flotante (solo fuera de GreSoft Launcher)
+    // Píldora flotante (solo fuera de Kazevel OS)
     private LinearLayout clockPill;
     private TextView clockPillText;
     private View sppDotPill;
@@ -193,7 +193,7 @@ final class TopStatusBar implements PhoneBridgeStore.Listener {
 
         startWatching();
 
-        boolean inLauncher = GreSoftApp.launcherVisible() || host != null;
+        boolean inLauncher = KazevelApp.launcherVisible() || host != null;
         if (inLauncher) {
             detachPill();
         } else if (mode == LauncherPrefs.TOPBAR_ALWAYS && Settings.canDrawOverlays(ctx)) {
@@ -672,7 +672,7 @@ final class TopStatusBar implements PhoneBridgeStore.Listener {
             if (tvBellCount != null) tvBellCount.setText(String.valueOf(Math.min(unread, 99)));
         }
 
-        // Batería del celular: solo visible cuando GreSoft Remote reporta estado por SPP
+        // Batería del celular: solo visible cuando Kazevel Air reporta estado por SPP
         PhoneBridgeStore.PhoneState ps = PhoneBridgeStore.state();
         if (phoneBatWrap != null) {
             boolean showBat = ps != null && ps.battery >= 0 && !SppRemoteService.connectedDeviceName().isEmpty();
@@ -783,13 +783,13 @@ final class TopStatusBar implements PhoneBridgeStore.Listener {
 
     private void doBack() {
         if (!NavAccessibilityService.back()) {
-            Toast.makeText(ctx, "Activa Accesibilidad de GreSoft para usar Atrás", Toast.LENGTH_SHORT).show();
+            Toast.makeText(ctx, "Activa Accesibilidad de Kazevel OS para usar Atrás", Toast.LENGTH_SHORT).show();
         }
     }
 
     private void doRecents() {
         if (!NavAccessibilityService.recents()) {
-            Toast.makeText(ctx, "Activa Accesibilidad de GreSoft para usar Recientes", Toast.LENGTH_SHORT).show();
+            Toast.makeText(ctx, "Activa Accesibilidad de Kazevel OS para usar Recientes", Toast.LENGTH_SHORT).show();
         }
     }
 

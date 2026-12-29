@@ -1,4 +1,4 @@
-package com.gresoft.carlauncher;
+package com.kazevel.os;
 
 import android.content.ComponentName;
 import android.content.Context;
@@ -36,7 +36,7 @@ final class Diagnostics {
     /** Devuelve la ruta del archivo generado. */
     static File write(Context c) throws IOException {
         StringBuilder out = new StringBuilder();
-        out.append("GreSoft diagnostico\n")
+        out.append("Kazevel OS diagnóstico\n")
                 .append("Equipo: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
                 .append(" · Android ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT)
                 .append(")\nPantalla: ").append(c.getResources().getDisplayMetrics().widthPixels).append('x')
@@ -82,11 +82,11 @@ final class Diagnostics {
             }
         }
 
-        File file = new File(Environment.getExternalStorageDirectory(), "GreSoftDiagnostico.txt");
+        File file = new File(Environment.getExternalStorageDirectory(), "KazevelDiagnostico.txt");
         try {
             save(file, out);
         } catch (IOException e) {
-            file = new File(c.getExternalFilesDir(null), "GreSoftDiagnostico.txt");
+            file = new File(c.getExternalFilesDir(null), "KazevelDiagnostico.txt");
             save(file, out);
         }
         return file;

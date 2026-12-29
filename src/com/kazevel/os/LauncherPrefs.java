@@ -1,4 +1,4 @@
-package com.gresoft.carlauncher;
+package com.kazevel.os;
 
 import android.content.Context;
 import android.content.Intent;
@@ -50,12 +50,12 @@ final class LauncherPrefs {
     static final String SHORTCUT_BT = "bt";
     static final String SHORTCUT_NAV = "nav";
     /** Destino especial: el reproductor propio del launcher. */
-    static final String TARGET_PLAYER = "gresoft:player";
+    static final String TARGET_PLAYER = "kazevel:player";
     /** Destino especial: la pantalla de mapa del launcher. */
-    static final String TARGET_MAP = "gresoft:map";
+    static final String TARGET_MAP = "kazevel:map";
     /** Pantallas propias de musica Bluetooth y de radio. */
-    static final String TARGET_BT = "gresoft:bt";
-    static final String TARGET_RADIO = "gresoft:radio";
+    static final String TARGET_BT = "kazevel:bt";
+    static final String TARGET_RADIO = "kazevel:radio";
 
     /** Permite bajar el mapa de internet cuando no hay ecuador.map. */
     boolean onlineMap() {

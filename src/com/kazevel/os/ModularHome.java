@@ -1,4 +1,4 @@
-package com.gresoft.carlauncher;
+package com.kazevel.os;
 
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -472,7 +472,7 @@ final class ModularHome extends FrameLayout implements ThemeOverlay,
         bar.addView(makeChip("Dividir", ACCENT, v -> {
             String target = a.prefs.freeformSlotPkg(0);
             if (!FreeformHost.openInSplitScreen(a, target)) {
-                Toast.makeText(a, "Activa Accesibilidad de GreSoft para Pantalla Dividida", Toast.LENGTH_SHORT).show();
+                Toast.makeText(a, "Activa Accesibilidad de Kazevel OS para Pantalla Dividida", Toast.LENGTH_SHORT).show();
             }
         }));
         bar.addView(makeChip("App", 0xFF475569, v -> {

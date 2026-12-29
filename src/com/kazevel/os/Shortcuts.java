@@ -1,4 +1,4 @@
-package com.gresoft.carlauncher;
+package com.kazevel.os;
 
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;

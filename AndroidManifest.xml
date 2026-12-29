@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.gresoft.carlauncher"
+    package="com.kazevel.os"
     android:versionCode="13"
     android:versionName="9.4">
 
@@ -21,17 +21,18 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
     <application
-        android:name=".GreSoftApp"
-        android:label="GreSoft Launcher"
-        android:icon="@drawable/ic_apps"
+        android:name=".KazevelApp"
+        android:label="Kazevel OS"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:extractNativeLibs="true"
         android:theme="@style/LauncherTheme">
 
         <!-- Pantalla de inicio nativa (unica con HOME + DEFAULT). Se puede fijar con
-             adb shell cmd package set-home-activity com.gresoft.carlauncher/.WebHomeActivity -->
+             adb shell cmd package set-home-activity com.kazevel.os/.WebHomeActivity -->
         <activity
             android:name=".WebHomeActivity"
-            android:label="GreSoft Launcher"
+            android:label="Kazevel OS"
             android:launchMode="singleTask"
             android:stateNotNeeded="true"
             android:excludeFromRecents="true"
@@ -47,7 +48,7 @@
 
         <activity
             android:name=".PlayerActivity"
-            android:label="Reproductor GreSoft"
+            android:label="Reproductor Kazevel"
             android:launchMode="singleTask"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard"
@@ -55,7 +56,7 @@
 
         <activity
             android:name=".MapActivity"
-            android:label="Mapa GreSoft"
+            android:label="Mapa Kazevel"
             android:launchMode="singleTask"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard"
@@ -78,21 +79,21 @@
 
         <activity
             android:name=".DriveActivity"
-            android:label="Conducción GreSoft"
+            android:label="Conducción Kazevel"
             android:launchMode="singleTop"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard" />
 
         <activity
             android:name=".BtMusicActivity"
-            android:label="Bluetooth GreSoft"
+            android:label="Bluetooth Kazevel"
             android:launchMode="singleTask"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard" />
 
         <activity
             android:name=".RadioActivity"
-            android:label="Radio GreSoft"
+            android:label="Radio Kazevel"
             android:launchMode="singleTask"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard" />
@@ -112,7 +113,7 @@
 
         <service
             android:name=".NavAccessibilityService"
-            android:label="GreSoft Barra Superior (Atrás / Recientes)"
+            android:label="Kazevel Barra Superior (Atrás / Recientes)"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="true">
             <intent-filter>
@@ -125,7 +126,7 @@
 
         <service
             android:name=".MediaListener"
-            android:label="GreSoft Launcher"
+            android:label="Kazevel OS"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
@@ -134,7 +135,7 @@
 
         <provider
             android:name=".ApkFileProvider"
-            android:authorities="com.gresoft.carlauncher.fileprovider"
+            android:authorities="com.kazevel.os.fileprovider"
             android:exported="false"
             android:grantUriPermissions="true" />
 

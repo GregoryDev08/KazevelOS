@@ -1,4 +1,4 @@
-package com.gresoft.carlauncher;
+package com.kazevel.os;
 
 import android.app.Activity;
 import android.content.Context;
@@ -98,7 +98,7 @@ final class PhoneHubDialog {
         boolean sppOn = !SppRemoteService.connectedDeviceName().isEmpty();
 
         if (!sppOn && list.isEmpty()) {
-            host.addView(infoBox(a, sd, "Conecta GreSoft Remote por Bluetooth en tu celular para recibir notificaciones aquí.", AMBER));
+            host.addView(infoBox(a, sd, "Conecta Kazevel Air por Bluetooth en tu celular para recibir notificaciones aquí.", AMBER));
             return;
         }
 
@@ -197,7 +197,7 @@ final class PhoneHubDialog {
         PhoneBridgeStore.PhoneState st = PhoneBridgeStore.state();
 
         if (devName.isEmpty()) {
-            host.addView(infoBox(a, sd, "Celular desconectado. Abre GreSoft Remote y conéctate por Bluetooth SPP.", AMBER));
+            host.addView(infoBox(a, sd, "Celular desconectado. Abre Kazevel Air y conéctate por Bluetooth SPP.", AMBER));
         } else {
             String batStr = (st != null && st.battery >= 0)
                     ? (st.battery + "%" + (st.charging ? " ⚡ Cargando" : ""))

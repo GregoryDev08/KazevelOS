@@ -1,4 +1,4 @@
-package com.gresoft.carlauncher;
+package com.kazevel.os;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;
@@ -15,7 +15,7 @@ import java.io.FileNotFoundException;
 /** ContentProvider nativo (sin AndroidX) para servir APKs descargados al instalador de Android. */
 public final class ApkFileProvider extends ContentProvider {
 
-    static final String AUTHORITY = "com.gresoft.carlauncher.fileprovider";
+    static final String AUTHORITY = "com.kazevel.os.fileprovider";
 
     static Uri uriForOtaFile(String fileName) {
         return new Uri.Builder()

@@ -1,4 +1,4 @@
-package com.gresoft.carlauncher;
+package com.kazevel.os;
 
 import android.Manifest;
 import android.content.pm.PackageManager;
@@ -390,7 +390,7 @@ final class CalendarDialog {
 
         if (fPrev != null && fCur != null) {
             Toast.makeText(a, "Guardados: " + fPrev.getName() + " y " + fCur.getName()
-                    + " en Pictures/GreSoftReportes", Toast.LENGTH_LONG).show();
+                    + " en Pictures/KazevelReportes", Toast.LENGTH_LONG).show();
         } else {
             Toast.makeText(a, "No se pudieron guardar ambos reportes", Toast.LENGTH_LONG).show();
         }

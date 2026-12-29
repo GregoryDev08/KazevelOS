@@ -1,4 +1,4 @@
-package com.gresoft.carlauncher;
+package com.kazevel.os;
 
 import android.content.Context;
 import android.content.pm.PackageManager;
@@ -362,9 +362,9 @@ final class JdmMidnightHome extends PctLayout implements ThemeOverlay {
     private String appLabel(String target) {
         if (target == null || target.isEmpty()) return "Sin asignar";
         if (LauncherPrefs.TARGET_PLAYER.equals(target)) return "Reproductor";
-        if (LauncherPrefs.TARGET_MAP.equals(target)) return "Mapa GreSoft";
-        if (LauncherPrefs.TARGET_BT.equals(target)) return "BT GreSoft";
-        if (LauncherPrefs.TARGET_RADIO.equals(target)) return "Radio GreSoft";
+        if (LauncherPrefs.TARGET_MAP.equals(target)) return "Mapa Kazevel";
+        if (LauncherPrefs.TARGET_BT.equals(target)) return "BT Kazevel";
+        if (LauncherPrefs.TARGET_RADIO.equals(target)) return "Radio Kazevel";
         String pkg = target.contains("/") ? target.substring(0, target.indexOf('/')) : target;
         try {
             PackageManager pm = a.getPackageManager();

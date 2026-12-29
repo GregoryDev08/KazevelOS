@@ -1,4 +1,4 @@
-package com.gresoft.carlauncher;
+package com.kazevel.os;
 
 import android.app.Activity;
 import android.app.Application;
@@ -7,7 +7,7 @@ import android.os.Handler;
 import android.os.Looper;
 
 /** Sabe si alguna pantalla del launcher esta a la vista para mostrar u ocultar el reproductor flotante. */
-public class GreSoftApp extends Application implements Application.ActivityLifecycleCallbacks {
+public class KazevelApp extends Application implements Application.ActivityLifecycleCallbacks {
 
     private static int visible;
 

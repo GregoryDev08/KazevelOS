@@ -1,4 +1,4 @@
-package com.gresoft.carlauncher;
+package com.kazevel.os;
 
 import android.app.Activity;
 import android.app.ActivityManager;
@@ -32,7 +32,7 @@ import java.util.Locale;
  */
 final class FreeformHost {
 
-    private static final String TAG = "GreSoftMultiWin";
+    private static final String TAG = "KazevelMultiWin";
     /** Margen táctil alrededor de la ventana libre (Android captura ~30 dp fuera para redimensionar). */
     static final int AIR_DP = 34;
 

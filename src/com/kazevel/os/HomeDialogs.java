@@ -1,4 +1,4 @@
-package com.gresoft.carlauncher;
+package com.kazevel.os;
 
 import android.app.Dialog;
 import android.content.ComponentName;
@@ -537,8 +537,8 @@ final class HomeDialogs {
         final boolean forNav = LauncherPrefs.SHORTCUT_NAV.equals(slot);
         final boolean forRadio = LauncherPrefs.SHORTCUT_RADIO.equals(slot);
         final boolean forBt = LauncherPrefs.SHORTCUT_BT.equals(slot);
-        sd.add(top, sd.button(forNav ? "Mapa GreSoft" : forRadio ? "Radio GreSoft (diseño)"
-                : forBt ? "Bluetooth GreSoft" : "Reproductor GreSoft", GREEN, v -> {
+        sd.add(top, sd.button(forNav ? "Mapa Kazevel" : forRadio ? "Radio Kazevel (diseño)"
+                : forBt ? "Bluetooth Kazevel" : "Reproductor Kazevel", GREEN, v -> {
             assign(a, slot, forNav ? LauncherPrefs.TARGET_MAP : forRadio ? LauncherPrefs.TARGET_RADIO
                     : forBt ? LauncherPrefs.TARGET_BT : LauncherPrefs.TARGET_PLAYER);
             if (forNav) a.updateNavBadge();

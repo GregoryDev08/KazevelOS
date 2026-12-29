@@ -1,4 +1,4 @@
-package com.gresoft.carlauncher;
+package com.kazevel.os;
 
 import android.Manifest;
 import android.Manifest;
@@ -38,7 +38,7 @@ import java.util.Locale;
 /**
  * Reporte mensual del vehiculo: junta los datos del mes desde {@link LauncherPrefs}, los dibuja en un
  * Bitmap de 1920 x 1080 (resumen visual) y lo guarda como PNG sin perdida en
- * /sdcard/Pictures/GreSoftReportes/reporte_YYYY_MM.png, avisando a la galeria con MediaScannerConnection.
+ * /sdcard/Pictures/KazevelReportes/reporte_YYYY_MM.png, avisando a la galeria con MediaScannerConnection.
  */
 final class MonthlyReportExporter {
 
@@ -228,12 +228,12 @@ final class MonthlyReportExporter {
     // ---------- Guardado ----------
 
     /**
-     * Guarda el PNG (calidad maxima) en /sdcard/Pictures/GreSoftReportes/reporte_YYYY_MM.png y llama a
+     * Guarda el PNG (calidad maxima) en /sdcard/Pictures/KazevelReportes/reporte_YYYY_MM.png y llama a
      * MediaScannerConnection para que aparezca en la galeria. Devuelve el archivo, o null si fallo.
      */
     static File save(Context ctx, Bitmap bmp, int year, int month) {
         try {
-            File dir = new File(Environment.getExternalStorageDirectory(), "Pictures/GreSoftReportes");
+            File dir = new File(Environment.getExternalStorageDirectory(), "Pictures/KazevelReportes");
             if (!dir.isDirectory() && !dir.mkdirs()) return null;
             File f = new File(dir, String.format(Locale.US, "reporte_%04d_%02d.png", year, month + 1));
             try (FileOutputStream out = new FileOutputStream(f)) {
@@ -249,7 +249,7 @@ final class MonthlyReportExporter {
     }
 
     /**
-     * Exporta automaticamente el reporte del mes anterior a /sdcard/Pictures/GreSoftReportes/
+     * Exporta automaticamente el reporte del mes anterior a /sdcard/Pictures/KazevelReportes/
      * apenas cambia el mes (o al iniciar si el mes anterior tiene datos sin exportar).
      */
     static void autoExportPreviousMonth(Context ctx, LauncherPrefs prefs) {
@@ -272,7 +272,7 @@ final class MonthlyReportExporter {
         final String lastSeen = prefs.lastSeenMonth();
         prefs.setLastSeenMonth(curYm);
 
-        File dir = new File(Environment.getExternalStorageDirectory(), "Pictures/GreSoftReportes");
+        File dir = new File(Environment.getExternalStorageDirectory(), "Pictures/KazevelReportes");
         File target = new File(dir, String.format(Locale.US, "reporte_%04d_%02d.png", prevYear, prevMonth + 1));
         if (prefs.isMonthAutoExported(prevYm) && target.exists()) return;
 

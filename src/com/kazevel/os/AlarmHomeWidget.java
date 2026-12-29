@@ -1,4 +1,4 @@
-package com.gresoft.carlauncher;
+package com.kazevel.os;
 
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
@@ -15,7 +15,7 @@ import android.widget.Toast;
 
 /**
  * Widget flotante compacto con EXACTAMENTE 2 botones vectoriales (Abrir y Cerrar)
- * integrado en los 8 temas de la pantalla de inicio de GreSoft Launcher.
+ * integrado en los 8 temas de la pantalla de inicio de Kazevel OS.
  *
  * - Toque corto en Abrir  -> envía cmd "unlock" al celular por SPP.
  * - Toque corto en Cerrar -> envía cmd "lock" al celular por SPP.

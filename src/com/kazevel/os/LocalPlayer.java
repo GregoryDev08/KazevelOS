@@ -1,4 +1,4 @@
-package com.gresoft.carlauncher;
+package com.kazevel.os;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -143,7 +143,7 @@ final class LocalPlayer {
             return true;
         });
 
-        session = new MediaSession(c, "GreSoftPlayer");
+        session = new MediaSession(c, "KazevelPlayer");
         session.setCallback(new MediaSession.Callback() {
             @Override public void onPlay() { resume(); }
             @Override public void onPause() { pause(); }

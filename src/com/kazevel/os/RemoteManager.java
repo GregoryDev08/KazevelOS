@@ -1,4 +1,4 @@
-package com.gresoft.carlauncher;
+package com.kazevel.os;
 
 import android.content.Context;
 import android.content.Intent;
@@ -57,7 +57,7 @@ final class RemoteManager {
     private RemoteManager() { }
 
     static File baseDir() {
-        return new File(Environment.getExternalStorageDirectory(), "CarLauncher");
+        return new File(Environment.getExternalStorageDirectory(), "KazevelOS");
     }
 
     static File packDir() {
@@ -290,11 +290,11 @@ final class RemoteManager {
                 for (int i = 0; i < assets.length(); i++) {
                     JSONObject a = assets.getJSONObject(i);
                     String name = a.optString("name", "").toLowerCase(Locale.ROOT);
-                    if (name.endsWith(".apk") && name.contains("launcher")) {
+                    if (name.endsWith(".apk") && (name.contains("kazevelos") || name.contains("launcher"))) {
                         apkUrl = a.optString("browser_download_url", "");
                         break;
                     }
-                    if (apkUrl.isEmpty() && name.endsWith(".apk") && !name.contains("remote")) {
+                    if (apkUrl.isEmpty() && name.endsWith(".apk") && !name.contains("air") && !name.contains("remote")) {
                         apkUrl = a.optString("browser_download_url", "");
                     }
                 }

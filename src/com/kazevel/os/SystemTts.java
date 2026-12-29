@@ -1,4 +1,4 @@
-package com.gresoft.carlauncher;
+package com.kazevel.os;
 
 import android.content.Context;
 import android.content.Intent;
@@ -17,7 +17,7 @@ import java.util.Locale;
 /**
  * Voz del sistema (motor TextToSpeech de Android). Es la voz "nativa": no pesa nada en el APK, pero muchas radios
  * chinas no traen motor. Si no hay, {@link #available()} es falso y el launcher sugiere instalar uno (Google) o
- * usar la voz descargable de GreSoft. Espera a que el motor arranque (al encender tarda) y reintenta una vez.
+ * usar la voz descargable de Kazevel. Espera a que el motor arranque (al encender tarda) y reintenta una vez.
  */
 final class SystemTts implements TextToSpeech.OnInitListener {
 

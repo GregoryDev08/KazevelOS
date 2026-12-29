@@ -1,4 +1,4 @@
-package com.gresoft.carlauncher;
+package com.kazevel.os;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -17,7 +17,7 @@ import java.util.Locale;
  * Registra automáticamente el historial de viajes usando GPS:
  * - Un viaje inicia cuando la velocidad supera 8 km/h.
  * - Finaliza si el vehículo permanece detenido > 3 minutos o al cerrar la app en pausa larga.
- * - Guarda los últimos 40 viajes localmente y los sincroniza como respaldo con GreSoft Remote.
+ * - Guarda los últimos 40 viajes localmente y los sincroniza como respaldo con Kazevel Air.
  */
 final class TripHistoryStore {
 

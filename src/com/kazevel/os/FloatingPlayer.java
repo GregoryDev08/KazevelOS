@@ -1,4 +1,4 @@
-package com.gresoft.carlauncher;
+package com.kazevel.os;
 
 import android.content.Context;
 import android.content.Intent;
@@ -70,7 +70,7 @@ final class FloatingPlayer implements NowPlaying.Listener {
                     Toast.LENGTH_LONG).show();
             return;
         }
-        Toast.makeText(c, "Activa \"Mostrar sobre otras apps\" para GreSoft Launcher", Toast.LENGTH_LONG).show();
+        Toast.makeText(c, "Activa \"Mostrar sobre otras apps\" para Kazevel OS", Toast.LENGTH_LONG).show();
         Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                 Uri.parse("package:" + c.getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
@@ -87,7 +87,7 @@ final class FloatingPlayer implements NowPlaying.Listener {
 
     /** Muestra u oculta la burbuja segun la preferencia, el permiso y si el launcher esta a la vista. */
     static void update(Context c) {
-        boolean show = isActive(c) && !GreSoftApp.launcherVisible();
+        boolean show = isActive(c) && !KazevelApp.launcherVisible();
         if (show && instance == null) {
             FloatingPlayer f = new FloatingPlayer(c.getApplicationContext());
             if (f.attach()) instance = f;

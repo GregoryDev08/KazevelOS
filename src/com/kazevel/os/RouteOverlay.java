@@ -1,4 +1,4 @@
-package com.gresoft.carlauncher;
+package com.kazevel.os;
 
 import android.graphics.Canvas;
 import android.graphics.Paint;

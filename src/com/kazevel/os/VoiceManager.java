@@ -1,4 +1,4 @@
-package com.gresoft.carlauncher;
+package com.kazevel.os;
 
 import android.content.Context;
 import android.content.res.AssetManager;
@@ -390,7 +390,7 @@ final class VoiceManager {
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(connectMs);
             conn.setReadTimeout(readMs);
-            conn.setRequestProperty("User-Agent", "GreSoftLauncher/10.0");
+            conn.setRequestProperty("User-Agent", "KazevelOS/10.0");
             int code = conn.getResponseCode();
             if (code == HttpURLConnection.HTTP_MOVED_TEMP
                     || code == HttpURLConnection.HTTP_MOVED_PERM

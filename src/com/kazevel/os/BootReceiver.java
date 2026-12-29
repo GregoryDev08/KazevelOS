@@ -1,4 +1,4 @@
-package com.gresoft.carlauncher;
+package com.kazevel.os;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -6,7 +6,7 @@ import android.content.Intent;
 
 /**
  * Al encender la radio (arranque normal o "encendido rapido" de las radios chinas que salen del reposo sin
- * reiniciar Android): arranca el servicio del odometro y, si el usuario lo activo en Ajustes, abre GreSoft.
+ * reiniciar Android): arranca el servicio del odometro y, si el usuario lo activo en Ajustes, abre Kazevel OS.
  */
 public class BootReceiver extends BroadcastReceiver {
 

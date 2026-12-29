@@ -1,4 +1,4 @@
-package com.gresoft.carlauncher;
+package com.kazevel.os;
 
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;

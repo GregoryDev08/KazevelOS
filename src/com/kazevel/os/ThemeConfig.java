@@ -1,4 +1,4 @@
-package com.gresoft.carlauncher;
+package com.kazevel.os;
 
 /**
  * Configuracion visual modular que separa colores, fondos, radios y tipografia de la logica
@@ -50,7 +50,7 @@ final class ThemeConfig {
     }
 
     static final StyleInfo[] AVAILABLE_STYLES = {
-            new StyleInfo(STYLE_CLASSIC, "GreSoft Automotive (Clásico)",
+            new StyleInfo(STYLE_CLASSIC, "Kazevel Automotive (Clásico)",
                     "Panel automotriz proporcional con reloj, minimapa, onda musical y diales neon."),
             new StyleInfo(STYLE_LUXURY, "Luxury OEM Minimalist",
                     "Estilo claro perlado tipo Porsche / Mercedes: dock lateral, estado del vehículo y tarjetas Bento."),

@@ -1,4 +1,4 @@
-package com.gresoft.carlauncher;
+package com.kazevel.os;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -10,7 +10,7 @@ import org.json.JSONObject;
  * Modo Estacionamiento / Valet con PIN de 4 dígitos:
  * - Mientras está activo, bloquea cambios críticos en Ajustes.
  * - Supervisa velocidad máxima y distancia recorrida desde que se activó.
- * - Dispara alertas en el radio y hacia GreSoft Remote (SPP) si se excede el límite.
+ * - Dispara alertas en el radio y hacia Kazevel Air (SPP) si se excede el límite.
  */
 final class ValetManager {
 

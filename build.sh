@@ -1,7 +1,7 @@
 #!/bin/sh
-# Compila el APK de GreSoft Launcher sin Gradle y opcionalmente lo instala por ADB.
+# Compila el APK de Kazevel OS sin Gradle y opcionalmente lo instala por ADB.
 #
-#   sh build.sh            -> build/GreSoftLauncher.apk (produccion: armeabi-v7a + arm64-v8a)
+#   sh build.sh            -> build/KazevelOS.apk (produccion: armeabi-v7a + arm64-v8a)
 #   DEV_X86=1 sh build.sh  -> incluye tambien lib/x86_64/ para probar en emulador x86_64
 #   sh build.sh install    -> compila e instala con `adb install -r` (RADIO=<ip>:5555 para Wi-Fi)
 #
@@ -11,13 +11,13 @@
 #   ANDROID_PLATFORM                  Plataforma de compilacion (por defecto android-33)
 #   BUILD_TOOLS                       Version de build-tools (por defecto la mas reciente)
 #   JAVA_HOME                         JDK 17+ (por defecto javac en PATH o JBR de Android Studio)
-#   KEYSTORE / KEYSTORE_PASS / KEY_ALIAS   Firma del APK (por defecto keys/gresoft.keystore)
+#   KEYSTORE / KEYSTORE_PASS / KEY_ALIAS   Firma del APK (por defecto keys/kazevel.keystore)
 set -e
 cd "$(dirname "$0")"
 
 MIN_SDK=21
 TARGET_SDK=28
-APK_NAME=GreSoftLauncher.apk
+APK_NAME=KazevelOS.apk
 
 die() { echo "error: $*" >&2; exit 1; }
 
@@ -66,11 +66,11 @@ export JAVA_HOME="${JDK%/bin}"
 JAVA_MAJOR=$("$JDK/javac$EXE" -version 2>&1 | sed -E 's/^javac ([0-9]+).*/\1/')
 [ "$JAVA_MAJOR" -ge 17 ] 2>/dev/null || die "Se requiere JDK 17+ (encontrado: $("$JDK/javac$EXE" -version 2>&1))."
 
-# ---------- Firma del APK (GreSoft keystore local o debug fallback en CI) ----------
-if [ -z "$KEYSTORE" ] && [ -f "keys/gresoft.keystore" ]; then
-    KEYSTORE="keys/gresoft.keystore"
-    KEYSTORE_PASS=${KEYSTORE_PASS:-gresoft2026}
-    KEY_ALIAS=${KEY_ALIAS:-gresoft}
+# ---------- Firma del APK (Kazevel keystore local o debug fallback en CI) ----------
+if [ -z "$KEYSTORE" ] && [ -f "keys/kazevel.keystore" ]; then
+    KEYSTORE="keys/kazevel.keystore"
+    KEYSTORE_PASS=${KEYSTORE_PASS:-kazevel2026}
+    KEY_ALIAS=${KEY_ALIAS:-kazevel}
 else
     KEYSTORE=${KEYSTORE:-$HOME/.android/debug.keystore}
     KEYSTORE_PASS=${KEYSTORE_PASS:-android}
@@ -80,7 +80,7 @@ else
         mkdir -p "$(dirname "$KEYSTORE")"
         "$JDK/keytool$EXE" -genkeypair -keystore "$KEYSTORE" -storepass "$KEYSTORE_PASS" \
             -keypass "$KEYSTORE_PASS" -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=GreSoft Automotive,O=GreSoft,C=EC"
+            -dname "CN=Kazevel Automotive,O=Kazevel,C=EC"
     fi
 fi
 

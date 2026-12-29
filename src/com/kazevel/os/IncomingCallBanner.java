@@ -1,4 +1,4 @@
-package com.gresoft.carlauncher;
+package com.kazevel.os;
 
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -14,7 +14,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 /**
- * Banner grande de llamada entrante enviado desde GreSoft Remote por Bluetooth SPP.
+ * Banner grande de llamada entrante enviado desde Kazevel Air por Bluetooth SPP.
  * Permite Contestar / Colgar directamente desde la pantalla del radio.
  */
 final class IncomingCallBanner extends LinearLayout {
