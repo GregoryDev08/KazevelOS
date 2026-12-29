@@ -80,7 +80,7 @@ else
         mkdir -p "$(dirname "$KEYSTORE")"
         "$JDK/keytool$EXE" -genkeypair -keystore "$KEYSTORE" -storepass "$KEYSTORE_PASS" \
             -keypass "$KEYSTORE_PASS" -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Kazevel Automotive,O=Kazevel,C=EC"
+            -dname "CN=Kazevel OS,O=GreSoft Automotive,C=EC"
     fi
 fi
 

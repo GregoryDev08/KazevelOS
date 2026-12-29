@@ -44,7 +44,7 @@ final class RemoteManager {
     static final String DEFAULT_ENDPOINT =
             "https://script.google.com/macros/s/AKfycbzKMo5S6xx3bFqt4SheAmo7yauGh_pzmT225jFoCsK-B7qBA56TCKNIXdKaZ_GLjiHgxw/exec";
     static final String GITHUB_LATEST_API =
-            "https://api.github.com/repos/GregoryDev08/GreSoftLauncher/releases/latest";
+            "https://api.github.com/repos/GregoryDev08/KazevelOS/releases/latest";
     private static final long AUTO_SYNC_INTERVAL_MS = 6L * 60L * 60L * 1000L; // 6 horas
 
     private static volatile boolean syncing;

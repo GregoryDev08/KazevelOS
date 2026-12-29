@@ -38,7 +38,7 @@ import java.util.Locale;
 
 /**
  * Panel panoramico de configuracion con barra lateral de 5 categorias, descripciones detalladas,
- * ficha de informacion/licencia, boton OTA luminoso condicional y tarjeta de soporte Kazevel con QR.
+ * ficha de informacion/licencia, boton OTA luminoso condicional y tarjeta de soporte GreSoft Automotive con QR.
  */
 final class SettingsDialog {
 
@@ -100,7 +100,7 @@ final class SettingsDialog {
         mainCol.setOrientation(LinearLayout.VERTICAL);
         mainCol.setPadding(px(22), px(16), px(22), px(16));
 
-        TextView title = txt("Configuración · Kazevel Automotive", 22, true, Color.WHITE);
+        TextView title = txt("Configuración · Kazevel OS", 22, true, Color.WHITE);
         title.setPadding(0, 0, px(120), 0);
         mainCol.addView(title);
 
@@ -1686,8 +1686,8 @@ final class SettingsDialog {
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         storyCard.addView(storyRow);
 
-        // 3. Tarjeta de Contacto del Desarrollador (Kazevel Automotive) + QR escaneable
-        LinearLayout devCard = card("Kazevel Automotive · Soporte y Desarrollo",
+        // 3. Tarjeta de Contacto del Desarrollador (GreSoft Automotive) + QR escaneable
+        LinearLayout devCard = card("GreSoft Automotive · Soporte y Desarrollo",
                 "Escanea el código QR con tu celular para abrir WhatsApp con el ID de tu radio y cliente ya incluidos.");
 
         LinearLayout devRow = new LinearLayout(a);
@@ -1701,7 +1701,7 @@ final class SettingsDialog {
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         lpDevInfo.setMargins(0, 0, px(12), 0);
 
-        TextView devBrand = txt("Desarrollado por Kazevel Automotive", 16, true, 0xFFFF85B3);
+        TextView devBrand = txt("Desarrollado por GreSoft Automotive", 16, true, 0xFFFF85B3);
         TextView devLines = txt("WhatsApp: 0999773926 (+593 99 977 3926)"
                 + "\nCorreo: gtipan393@gmail.com"
                 + "\nGitHub: github.com/GregoryDev08"
@@ -1733,7 +1733,7 @@ final class SettingsDialog {
     private String buildSupportQrUrl(String devId, String clientName) {
         String client = (clientName == null || clientName.trim().isEmpty()) ? "Sin asignar" : clientName.trim();
         if (client.length() > 26) client = client.substring(0, 26);
-        String msg = "Hola Kazevel, soporte Kazevel OS - ID: " + devId + " - Cliente: " + client;
+        String msg = "Hola GreSoft Automotive, soporte Kazevel OS - ID: " + devId + " - Cliente: " + client;
         try {
             String encoded = URLEncoder.encode(msg, "UTF-8").replace("+", "%20");
             return "https://wa.me/593999773926?text=" + encoded;
@@ -1743,7 +1743,7 @@ final class SettingsDialog {
     }
 
     private void showEnlargedQr(String qrUrl, String devId) {
-        final SakuraDialog sd = new SakuraDialog(a, "Soporte Kazevel · ID " + devId, 0.52f);
+        final SakuraDialog sd = new SakuraDialog(a, "Soporte GreSoft Automotive · ID " + devId, 0.52f);
         sd.label("Apunta la cámara de tu teléfono para abrir el chat directo en WhatsApp (0999773926):");
         FrameLayout box = new FrameLayout(a);
         box.setBackground(SakuraDialog.pill(Color.WHITE, UiPalette.accent, px(18), px(3)));

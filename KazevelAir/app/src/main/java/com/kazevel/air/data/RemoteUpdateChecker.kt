@@ -18,7 +18,7 @@ data class RemoteUpdateInfo(
  */
 object RemoteUpdateChecker {
     private const val RELEASES_API =
-        "https://api.github.com/repos/GregoryDev08/GreSoftLauncher/releases?per_page=10"
+        "https://api.github.com/repos/GregoryDev08/KazevelOS/releases?per_page=10"
 
     suspend fun checkForUpdate(context: Context): RemoteUpdateInfo? = withContext(Dispatchers.IO) {
         try {

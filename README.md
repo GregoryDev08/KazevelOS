@@ -3,7 +3,7 @@
   &nbsp;&nbsp;&nbsp;&nbsp;
   <img src="brand/kazevel_air_logo.png" alt="Kazevel Air" width="112" />
   <h1>Kazevel OS &amp; Kazevel Air</h1>
-  <p><strong>Cabina deportiva digital + enlace inalámbrico de bolsillo</strong></p>
+  <p><strong>Cabina deportiva digital + enlace inalámbrico de bolsillo</strong><br/>Desarrollado por <strong>GreSoft Automotive</strong></p>
 </div>
 
 ---
@@ -58,7 +58,7 @@ Inspirado en la precisión de los tableros nocturnos JDM y la aerodinámica cont
 ## Firma y compilación
 
 ### Firma
-- Keystore oficial local (fuera de Git): `keys/kazevel.keystore` (`alias: kazevel`, `CN=Kazevel Automotive, O=Kazevel,C=EC`).
+- Keystore oficial local (fuera de Git): `keys/kazevel.keystore` (`alias: kazevel`, `CN=Kazevel OS, O=GreSoft Automotive, C=EC`).
 - Sobreescribible por variables de entorno: `KEYSTORE`, `KEYSTORE_PASS`, `KEY_ALIAS`.
 
 ### Kazevel OS (sin Gradle)
@@ -88,3 +88,7 @@ Genera `KazevelAir/app/build/outputs/apk/debug/app-debug.apk`.
 ├── build.sh                 # Script de compilación universal
 └── README.md
 ```
+
+---
+
+<p align="center">Repositorio oficial: <code>github.com/GregoryDev08/KazevelOS</code> · Desarrollado por <strong>GreSoft Automotive</strong></p>

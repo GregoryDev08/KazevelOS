@@ -50,7 +50,7 @@ final class ThemeConfig {
     }
 
     static final StyleInfo[] AVAILABLE_STYLES = {
-            new StyleInfo(STYLE_CLASSIC, "Kazevel Automotive (Clásico)",
+            new StyleInfo(STYLE_CLASSIC, "Kazevel OS (Clásico)",
                     "Panel automotriz proporcional con reloj, minimapa, onda musical y diales neon."),
             new StyleInfo(STYLE_LUXURY, "Luxury OEM Minimalist",
                     "Estilo claro perlado tipo Porsche / Mercedes: dock lateral, estado del vehículo y tarjetas Bento."),
