@@ -323,6 +323,9 @@ final class JdmMidnightHome extends PctLayout implements ThemeOverlay {
     }
 
     @Override
+    public View embeddedWindowAnchor() { return mapContainer; }
+
+    @Override
     public void release() {
         setActive(false);
         removeView(mapContainer);

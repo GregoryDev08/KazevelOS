@@ -109,6 +109,7 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
     private Banner banner;
     private ThemeOverlay overlay; // estilo alterno (Luxury / Split-Drive): capa que cubre la pantalla clasica
     private String overlayStyle;
+    private ThemeWindowController themeWindow;
     private AlarmHomeWidget alarmWidget;
     private NotificationBanner notifBanner;
     private IncomingCallBanner callBanner;
@@ -496,10 +497,57 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
             root.post(() -> {
                 root.requestLayout();
                 TopStatusBar.update(this);
-                syncStyle();
+                if (overlay != null) overlay.onOrientationChanged();
+                syncThemeWindow();
+                if (themeWindow != null) themeWindow.onOrientationChanged();
+                syncAlarmWidget();
                 applyTheme();
             });
         }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent != null && intent.hasCategory(Intent.CATEGORY_HOME)) {
+            if (overlay != null) overlay.onHomePressed();
+            if (themeWindow != null) themeWindow.onHomePressed();
+        }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (overlay != null) overlay.onHostStart();
+        if (themeWindow != null) themeWindow.onHostStart();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (overlay != null) overlay.onHostStop();
+        if (themeWindow != null) themeWindow.onHostStop();
+    }
+
+    @Override
+    public void onTopResumedActivityChanged(boolean isTopResumedActivity) {
+        super.onTopResumedActivityChanged(isTopResumedActivity);
+        if (overlay != null) overlay.onHostTopChanged(isTopResumedActivity);
+        if (themeWindow != null) themeWindow.onHostTopChanged(isTopResumedActivity);
+    }
+
+    void hideAllEmbeddedWindows() {
+        if (overlay != null) overlay.hideEmbeddedWindows();
+        if (themeWindow != null) themeWindow.hide();
+    }
+
+    void syncThemeWindow() {
+        if (!(root instanceof ViewGroup)) return;
+        if (themeWindow == null) themeWindow = new ThemeWindowController(this);
+        String activeStyle = overlayStyle != null ? overlayStyle : ThemeConfig.STYLE_CLASSIC;
+        boolean isModular = ThemeConfig.STYLE_MODULAR.equals(activeStyle);
+        View anchor = isModular ? null : (overlay != null ? overlay.embeddedWindowAnchor() : mapContainer);
+        themeWindow.attach((ViewGroup) root, anchor, !isModular, activeStyle);
     }
 
     void reloadPackAndTheme() {
@@ -561,6 +609,7 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
         }
         if (want == null) {
             carKey = null; // el auto del tema clasico se vuelve a mostrar
+            syncThemeWindow();
             syncAlarmWidget(ThemeConfig.STYLE_CLASSIC);
             applyTopStatusBarState(prefs.topBarMode() != LauncherPrefs.TOPBAR_OFF, TopStatusBar.reservedHeightPx(this));
             return;
@@ -604,6 +653,7 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
             return true;
         });
         overlay.setActive(resumed);
+        syncThemeWindow();
         syncAlarmWidget(want);
         applyTopStatusBarState(prefs.topBarMode() != LauncherPrefs.TOPBAR_OFF, TopStatusBar.reservedHeightPx(this));
     }
@@ -661,9 +711,11 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
         }
     }
 
-    /** El espectro del tema Retro usa android.media.audiofx.Visualizer, que exige RECORD_AUDIO (se pide una sola vez). */
+    /** El espectro del tema Retro usa android.media.audiofx.Visualizer, que exige RECORD_AUDIO (solo en edición Full). */
     private boolean needsAudioPermission() {
-        return !audioAsked && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED;
+        return EditionCapabilities.hasRecordAudio(this)
+                && !audioAsked
+                && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED;
     }
 
     /** Controles del reproductor para la capa Luxury: 0 = anterior, 1 = play/pausa, 2 = siguiente. */
@@ -1602,7 +1654,9 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
         }
         handler.post(tick);
         TopStatusBar.attachHost(this);
+        MediaListener.rebindIfNeeded(this);
         if (overlay != null) overlay.setActive(true);
+        syncThemeWindow();
         syncAlarmWidget();
         if (alarmWidget != null) alarmWidget.attach();
         if (root instanceof ViewGroup) {
@@ -1631,6 +1685,7 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
         resumed = false;
         TopStatusBar.detachHost(this);
         SppRemoteService.setCallStateListener(null);
+        hideAllEmbeddedWindows();
         if (overlay != null) overlay.setActive(false);
         if (alarmWidget != null) alarmWidget.detach();
         if (notifBanner != null) notifBanner.detach();
@@ -1729,6 +1784,10 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
             announcer = null;
         }
         if (lights != null) lights.stop();
+        if (themeWindow != null) {
+            themeWindow.destroy();
+            themeWindow = null;
+        }
         if (miniMap != null) miniMap.onDestroy();
     }
 

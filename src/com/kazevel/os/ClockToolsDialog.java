@@ -68,6 +68,7 @@ final class ClockToolsDialog {
 
     static void show(final Activity a) {
         if (a == null || a.isFinishing()) return;
+        if (a instanceof WebHomeActivity) ((WebHomeActivity) a).hideAllEmbeddedWindows();
         final SakuraDialog sd = new SakuraDialog(a, "Reloj y Herramientas", 0.68f);
 
         // Pestañas superiores

@@ -303,6 +303,9 @@ final class OverlandTacticalHome extends PctLayout implements ThemeOverlay {
     }
 
     @Override
+    public View embeddedWindowAnchor() { return mapContainer; }
+
+    @Override
     public void release() {
         removeView(mapContainer);
         removeView(mapArrow);

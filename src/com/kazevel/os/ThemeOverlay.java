@@ -36,6 +36,24 @@ interface ThemeOverlay {
     /** La actividad esta visible (true) u oculta (false): las capas animadas arrancan/paran sus temporizadores. */
     default void setActive(boolean on) { }
 
+    /** Aviso cuando cambia la orientación o tamaño de pantalla. */
+    default void onOrientationChanged() { }
+
+    /** Oculta ventanas libres activas (obligatorio antes de abrir diálogos/cajón de apps). */
+    default void hideEmbeddedWindows() { }
+
+    /** Hooks opcionales para sincronizar ventanas libres con el ciclo de vida del host. */
+    default void onHostStart() { }
+
+    default void onHostStop() { }
+
+    default void onHostTopChanged(boolean isTop) { }
+
+    default void onHomePressed() { }
+
+    /** Ancla de la zona de mapa/app donde se puede abrir una ventana libre (Waze/Maps/Spotify). */
+    default View embeddedWindowAnchor() { return null; }
+
     /** Libera lo que la capa tomo prestado de la pantalla clasica (p. ej. el mapa). */
     void release();
 }

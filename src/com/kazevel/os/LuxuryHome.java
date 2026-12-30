@@ -44,6 +44,7 @@ final class LuxuryHome extends PctLayout implements ThemeOverlay {
     private final SpeedArc speedArc;
     private final TextView rangeLabel;
     private final Bar rangeBar;
+    private final View navAnchor;
     private final ImageView navIcon;
     private final TextView navName;
     private final TextView wxTemp, wxDesc, wxCity;
@@ -116,6 +117,7 @@ final class LuxuryHome extends PctLayout implements ThemeOverlay {
         // ----- Navegacion -----
         card("60.8,41.8,18.5,22.2", 24);
         View navTouch = new View(a);
+        navAnchor = navTouch;
         navTouch.setTag("60.8,41.8,18.5,22.2");
         navTouch.setOnClickListener(v -> a.openSlot(LauncherPrefs.SHORTCUT_NAV, "Navegación"));
         navTouch.setOnLongClickListener(v -> {
@@ -197,6 +199,9 @@ final class LuxuryHome extends PctLayout implements ThemeOverlay {
     public View mediaSwipeView() {
         return mediaCard;
     }
+
+    @Override
+    public View embeddedWindowAnchor() { return navAnchor; }
 
     @Override
     public void release() { }

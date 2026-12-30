@@ -27,6 +27,7 @@ final class AlarmMenuDialog {
     private AlarmMenuDialog() { }
 
     static void show(final WebHomeActivity a) {
+        a.hideAllEmbeddedWindows();
         final SakuraDialog sd = new SakuraDialog(a, "Control de Alarma", 0.66f);
 
         boolean ready = SppRemoteService.alarmReady();

@@ -38,6 +38,7 @@ final class PhoneHubDialog {
 
     static void show(final Activity a, int initialTab) {
         if (a == null || a.isFinishing()) return;
+        if (a instanceof WebHomeActivity) ((WebHomeActivity) a).hideAllEmbeddedWindows();
         final SakuraDialog sd = new SakuraDialog(a, "Mi Celular", 0.76f);
         final LauncherPrefs prefs = new LauncherPrefs(a);
 

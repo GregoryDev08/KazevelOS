@@ -88,6 +88,7 @@ final class HomeDialogs {
     // ---------- Combustible ----------
 
     static void showFuel(final WebHomeActivity a) {
+        a.hideAllEmbeddedWindows();
         final SakuraDialog sd = new SakuraDialog(a, "Combustible · " + a.prefs.vehicleName(), 0.66f);
         final float tankCap = a.prefs.tankCapacity();
         final float kml = a.prefs.kmPerLiter();
@@ -427,10 +428,12 @@ final class HomeDialogs {
     // ---------- Ajustes del launcher ----------
 
     static void showSettings(final WebHomeActivity a) {
+        a.hideAllEmbeddedWindows();
         SettingsDialog.show(a);
     }
 
     static void showRemotePanel(final WebHomeActivity a) {
+        a.hideAllEmbeddedWindows();
         SettingsDialog.showRemoteTab(a);
     }
 
@@ -463,10 +466,12 @@ final class HomeDialogs {
     }
 
     static void showAppDrawer(final WebHomeActivity a) {
+        a.hideAllEmbeddedWindows();
         AppDrawerDialog.show(a);
     }
 
     static void showNavChooser(final WebHomeActivity a) {
+        a.hideAllEmbeddedWindows();
         final SakuraDialog sd = new SakuraDialog(a, "Navegador GPS", 0.56f);
         sd.label("Elige la aplicación de navegación predeterminada:");
         LinearLayout row = sd.row();
@@ -506,6 +511,11 @@ final class HomeDialogs {
     }
 
     static void showNotificationAccess(final WebHomeActivity a, final Runnable onContinue) {
+        if (!EditionCapabilities.hasNotifListener(a)) {
+            if (onContinue != null) onContinue.run();
+            return;
+        }
+        a.hideAllEmbeddedWindows();
         final SakuraDialog sd = new SakuraDialog(a, "Permiso multimedia", 0.62f);
         sd.label("Para mostrar la carátula, título y controlar Spotify o música externa, activa el acceso a notificaciones para Inicio.");
         LinearLayout row = sd.row();
