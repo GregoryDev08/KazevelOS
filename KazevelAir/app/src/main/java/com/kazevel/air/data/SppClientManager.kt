@@ -203,6 +203,7 @@ object SppClientManager {
                 val oldFav = prefs.favoriteAddress
                 prefs = updated
                 PhoneNotificationListener.prefsSnapshot = updated
+                AlarmAutomationState.syncService(appContext, updated)
                 publishAlarmReady()
                 refreshPairedDevices()
                 if (updated.autoReconnect && updated.favoriteAddress.isNotBlank() &&
@@ -461,6 +462,8 @@ object SppClientManager {
     private fun maybeRecordParkingOnDisconnect() {
         if (!initialized.get() || !wasConnectedThisSession) return
         wasConnectedThisSession = false
+        AlarmAutomationState.resetDrivingState()
+        AlarmLockReminder.onRadioDisconnected(appContext, prefs)
         if (!prefs.bridgeAutoPark) return
         val loc = ParkingTracker.getBestLastLocation(appContext) ?: return
         val repo = prefsRepoRef ?: return
@@ -496,7 +499,11 @@ object SppClientManager {
             return
         }
         val command = current.alarmCommands[action.wire] ?: action.defaultByte
-        AlarmBleAdvertiser.send(appContext, current.alarmAuthCodeHex, command, current.alarmBurstMs, action.label, ::complete)
+        if (action == AlarmAction.LOCK) {
+            AlarmAutomationState.onLockCommandSent()
+            AlarmLockReminder.cancel(appContext)
+        }
+        AlarmBleAdvertiser.send(appContext, current.alarmAuthCodeHex, command, current.alarmBurstMs, action.label, silent = false, done = ::complete)
     }
 
     fun startAlarmStudyHold() {
@@ -708,6 +715,7 @@ object SppClientManager {
 
             _connectionState.value = ConnectionState.Connected(resolvedName, address)
             wasConnectedThisSession = true
+            AlarmLockReminder.cancel(appContext)
             appendLog(LogDirection.SYS, "Conectado por SPP a $resolvedName ($address)")
             publishAlarmReady()
             startPhoneStateLoop(token)
@@ -1010,6 +1018,8 @@ object SppClientManager {
                     } else {
                         prev.fuelLiters
                     }
+                    val speedKmh = obj.optInt("speedKmh", prev.speedKmh).coerceAtLeast(0)
+                    AlarmAutomationState.onSpeedUpdate(speedKmh)
                     _status.value = RadioStatus(
                         vol = vol,
                         maxVol = maxVol,
@@ -1026,6 +1036,7 @@ object SppClientManager {
                         fuelLiters = fuel,
                         rangeKm = obj.optInt("rangeKm", prev.rangeKm),
                         version = obj.optString("version", prev.version),
+                        speedKmh = speedKmh,
                         hasReceivedStatus = true
                     )
                 }

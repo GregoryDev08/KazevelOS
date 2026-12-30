@@ -23,6 +23,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
 
     <uses-feature
         android:name="android.hardware.bluetooth"
@@ -95,6 +97,40 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_my_car_info" />
         </receiver>
+
+        <!-- Automatización local de la alarma BLE (aproximación 0xE0 y agitación 0xD0) -->
+        <service
+            android:name=".data.AlarmProximityService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+
+        <!-- Recordatorio inteligente al desconectarse del radio -->
+        <receiver
+            android:name=".data.AlarmReminderReceiver"
+            android:exported="false" />
+
+        <!-- Mosaicos nativos para la barra rápida de Android / Samsung One UI -->
+        <service
+            android:name=".data.AlarmLockTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_lock"
+            android:label="Cerrar Auto"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".data.AlarmUnlockTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_unlock"
+            android:label="Abrir Auto"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

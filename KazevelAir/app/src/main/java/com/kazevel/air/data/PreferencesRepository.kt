@@ -30,6 +30,16 @@ class PreferencesRepository(private val context: Context) {
         val ALARM_AUTH = stringPreferencesKey("alarm_auth_hex")
         val ALARM_BURST = intPreferencesKey("alarm_burst_ms")
         val ALARM_REMOTE = booleanPreferencesKey("alarm_from_radio")
+        val ALARM_PROX_ENABLED = booleanPreferencesKey("alarm_prox_enabled")
+        val ALARM_PROX_INTERVAL_SEC = intPreferencesKey("alarm_prox_interval_sec")
+        val ALARM_SHAKE_ENABLED = booleanPreferencesKey("alarm_shake_enabled")
+        val ALARM_SHAKE_SENS = intPreferencesKey("alarm_shake_sens")
+        val ALARM_SHAKE_COOLDOWN_SEC = intPreferencesKey("alarm_shake_cooldown_sec")
+        val ALARM_SHAKE_SCREEN_ONLY = booleanPreferencesKey("alarm_shake_screen_only")
+        val ALARM_DISCONNECT_REMINDER = booleanPreferencesKey("alarm_disconnect_reminder")
+        val ALARM_DISCONNECT_DELAY_SEC = intPreferencesKey("alarm_disconnect_delay_sec")
+        val ALARM_PAUSE_DRIVING = booleanPreferencesKey("alarm_pause_driving")
+        val ALARM_BIOMETRIC = booleanPreferencesKey("alarm_biometric")
         fun command(name: String) = intPreferencesKey("alarm_command_" + name)
         val BRIDGE_NOTIFS = booleanPreferencesKey("bridge_notifs")
         val BRIDGE_PRIVACY = booleanPreferencesKey("bridge_privacy")
@@ -61,6 +71,16 @@ class PreferencesRepository(private val context: Context) {
                 alarmBurstMs = (prefs[Keys.ALARM_BURST] ?: 350).coerceIn(300, 5000),
                 alarmFromRadio = prefs[Keys.ALARM_REMOTE] ?: true,
                 alarmCommands = AlarmAction.defaults.mapValues { (name, default) -> prefs[Keys.command(name)] ?: default },
+                alarmProximityEnabled = prefs[Keys.ALARM_PROX_ENABLED] ?: false,
+                alarmProximityIntervalSec = (prefs[Keys.ALARM_PROX_INTERVAL_SEC] ?: 2).coerceIn(1, 5),
+                alarmShakeEnabled = prefs[Keys.ALARM_SHAKE_ENABLED] ?: false,
+                alarmShakeSensitivity = (prefs[Keys.ALARM_SHAKE_SENS] ?: 1).coerceIn(0, 2),
+                alarmShakeCooldownSec = (prefs[Keys.ALARM_SHAKE_COOLDOWN_SEC] ?: 3).coerceIn(2, 10),
+                alarmShakeScreenOnOnly = prefs[Keys.ALARM_SHAKE_SCREEN_ONLY] ?: true,
+                alarmDisconnectReminder = prefs[Keys.ALARM_DISCONNECT_REMINDER] ?: true,
+                alarmDisconnectDelaySec = (prefs[Keys.ALARM_DISCONNECT_DELAY_SEC] ?: 60).coerceIn(30, 180),
+                alarmPauseWhileDriving = prefs[Keys.ALARM_PAUSE_DRIVING] ?: true,
+                alarmBiometricLock = prefs[Keys.ALARM_BIOMETRIC] ?: false,
                 bridgeNotifications = prefs[Keys.BRIDGE_NOTIFS] ?: true,
                 bridgePrivacyMode = prefs[Keys.BRIDGE_PRIVACY] ?: false,
                 bridgeAllowFindPhone = prefs[Keys.BRIDGE_FIND_PHONE] ?: true,
@@ -166,6 +186,32 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setBtAlarmEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.BT_ALARM_ENABLED] = enabled }
+    }
+
+    suspend fun setAlarmAutomation(
+        proximityEnabled: Boolean? = null,
+        proximityIntervalSec: Int? = null,
+        shakeEnabled: Boolean? = null,
+        shakeSensitivity: Int? = null,
+        shakeCooldownSec: Int? = null,
+        shakeScreenOnOnly: Boolean? = null,
+        disconnectReminder: Boolean? = null,
+        disconnectDelaySec: Int? = null,
+        pauseWhileDriving: Boolean? = null,
+        biometricLock: Boolean? = null
+    ) {
+        context.dataStore.edit { prefs ->
+            proximityEnabled?.let { prefs[Keys.ALARM_PROX_ENABLED] = it }
+            proximityIntervalSec?.let { prefs[Keys.ALARM_PROX_INTERVAL_SEC] = it.coerceIn(1, 5) }
+            shakeEnabled?.let { prefs[Keys.ALARM_SHAKE_ENABLED] = it }
+            shakeSensitivity?.let { prefs[Keys.ALARM_SHAKE_SENS] = it.coerceIn(0, 2) }
+            shakeCooldownSec?.let { prefs[Keys.ALARM_SHAKE_COOLDOWN_SEC] = it.coerceIn(2, 10) }
+            shakeScreenOnOnly?.let { prefs[Keys.ALARM_SHAKE_SCREEN_ONLY] = it }
+            disconnectReminder?.let { prefs[Keys.ALARM_DISCONNECT_REMINDER] = it }
+            disconnectDelaySec?.let { prefs[Keys.ALARM_DISCONNECT_DELAY_SEC] = it.coerceIn(30, 180) }
+            pauseWhileDriving?.let { prefs[Keys.ALARM_PAUSE_DRIVING] = it }
+            biometricLock?.let { prefs[Keys.ALARM_BIOMETRIC] = it }
+        }
     }
 
     suspend fun setFavoriteContactsJson(json: String) {

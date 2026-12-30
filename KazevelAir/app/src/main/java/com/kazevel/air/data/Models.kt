@@ -28,6 +28,7 @@ data class RadioStatus(
     val fuelLiters: Float = 0f,
     val rangeKm: Int = 0,
     val version: String = "",
+    val speedKmh: Int = 0,
     val hasReceivedStatus: Boolean = false
 )
 
@@ -62,6 +63,17 @@ data class UserPreferences(
     val alarmBurstMs: Int = 350,
     val alarmFromRadio: Boolean = true,
     val alarmCommands: Map<String, Int> = AlarmAction.defaults,
+    // Automatización y seguridad de la alarma BLE (todas opcionales / seguras por defecto)
+    val alarmProximityEnabled: Boolean = false,
+    val alarmProximityIntervalSec: Int = 2,
+    val alarmShakeEnabled: Boolean = false,
+    val alarmShakeSensitivity: Int = 1, // 0 = baja, 1 = media, 2 = alta
+    val alarmShakeCooldownSec: Int = 3,
+    val alarmShakeScreenOnOnly: Boolean = true,
+    val alarmDisconnectReminder: Boolean = true,
+    val alarmDisconnectDelaySec: Int = 60,
+    val alarmPauseWhileDriving: Boolean = true,
+    val alarmBiometricLock: Boolean = false,
     // Puente Celular <-> Radio
     val bridgeNotifications: Boolean = true,
     val bridgePrivacyMode: Boolean = false,

@@ -48,11 +48,15 @@ object AlarmBleAdvertiser {
         val resetData: ByteArray,
         val durationMs: Int,
         val holdMode: Boolean,
+        val silent: Boolean,
         val done: (Boolean, String) -> Unit
     )
 
     private val _txState = MutableStateFlow<AlarmTxState>(AlarmTxState.Idle)
     val txState: StateFlow<AlarmTxState> = _txState.asStateFlow()
+
+    val isBusy: Boolean
+        get() = active != null || pending != null
 
     private var seq = 0L
     private var active: Request? = null
@@ -96,9 +100,10 @@ object AlarmBleAdvertiser {
         command: Int,
         durationMs: Int,
         label: String = "Alarma",
+        silent: Boolean = false,
         done: (Boolean, String) -> Unit
     ) {
-        enqueue(context, auth, command, durationMs, label, holdMode = false, done = done)
+        enqueue(context, auth, command, durationMs, label, holdMode = false, silent = silent, done = done)
     }
 
     /**
@@ -113,7 +118,7 @@ object AlarmBleAdvertiser {
         label: String,
         done: (Boolean, String) -> Unit
     ) {
-        enqueue(context, auth, command, minDurationMs, label, holdMode = true, done = done)
+        enqueue(context, auth, command, minDurationMs, label, holdMode = true, silent = false, done = done)
     }
 
     fun stopHold(context: Context) {
@@ -138,13 +143,18 @@ object AlarmBleAdvertiser {
         durationMs: Int,
         label: String,
         holdMode: Boolean,
+        silent: Boolean,
         done: (Boolean, String) -> Unit
     ) {
         val app = context.applicationContext
         handler.post {
+            if (silent && active != null) {
+                done(false, "Ocupado")
+                return@post
+            }
             val reason = unavailableReason(app)
             if (reason != null) {
-                setTransientState(AlarmTxState.Error(reason), 2500L)
+                if (!silent) setTransientState(AlarmTxState.Error(reason), 2500L)
                 done(false, reason)
                 return@post
             }
@@ -155,7 +165,7 @@ object AlarmBleAdvertiser {
                 rstData = AlarmPayloadEncoder.encodeReset(auth)
             } catch (_: IllegalArgumentException) {
                 val msg = "Código de autorización inválido"
-                setTransientState(AlarmTxState.Error(msg), 2500L)
+                if (!silent) setTransientState(AlarmTxState.Error(msg), 2500L)
                 done(false, msg)
                 return@post
             }
@@ -166,6 +176,7 @@ object AlarmBleAdvertiser {
                 resetData = rstData,
                 durationMs = durationMs.coerceIn(300, 5000),
                 holdMode = holdMode,
+                silent = silent,
                 done = done
             )
             if (active != null) {
@@ -201,8 +212,10 @@ object AlarmBleAdvertiser {
         phaseReset = false
         holdStartedAtMs = 0L
         holdReleaseRequested = false
-        clearStateTimer()
-        _txState.value = AlarmTxState.Sending(request.label)
+        if (!request.silent) {
+            clearStateTimer()
+            _txState.value = AlarmTxState.Sending(request.label)
+        }
 
         val cb = object : AdvertiseCallback() {
             override fun onStartSuccess(settingsInEffect: AdvertiseSettings) {
@@ -335,10 +348,12 @@ object AlarmBleAdvertiser {
         holdReleaseRequested = false
 
         if (request != null) {
-            setTransientState(
-                if (ok) AlarmTxState.Sent(request.label) else AlarmTxState.Error(reason),
-                if (ok) 1800L else 2800L
-            )
+            if (!request.silent) {
+                setTransientState(
+                    if (ok) AlarmTxState.Sent(request.label) else AlarmTxState.Error(reason),
+                    if (ok) 1800L else 2800L
+                )
+            }
             request.done(ok, reason)
         }
         drain(context)

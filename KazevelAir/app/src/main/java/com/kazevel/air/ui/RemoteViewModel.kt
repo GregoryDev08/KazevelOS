@@ -193,6 +193,38 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
 
     fun sendAlarm(action: com.kazevel.air.data.AlarmAction) = SppClientManager.sendAlarm(action)
 
+    fun saveAlarmAutomation(
+        proximityEnabled: Boolean? = null,
+        proximityIntervalSec: Int? = null,
+        shakeEnabled: Boolean? = null,
+        shakeSensitivity: Int? = null,
+        shakeCooldownSec: Int? = null,
+        shakeScreenOnOnly: Boolean? = null,
+        disconnectReminder: Boolean? = null,
+        disconnectDelaySec: Int? = null,
+        pauseWhileDriving: Boolean? = null,
+        biometricLock: Boolean? = null
+    ) {
+        viewModelScope.launch {
+            prefsRepo.setAlarmAutomation(
+                proximityEnabled = proximityEnabled,
+                proximityIntervalSec = proximityIntervalSec,
+                shakeEnabled = shakeEnabled,
+                shakeSensitivity = shakeSensitivity,
+                shakeCooldownSec = shakeCooldownSec,
+                shakeScreenOnOnly = shakeScreenOnOnly,
+                disconnectReminder = disconnectReminder,
+                disconnectDelaySec = disconnectDelaySec,
+                pauseWhileDriving = pauseWhileDriving,
+                biometricLock = biometricLock
+            )
+        }
+    }
+
+    fun emitMessage(message: String) {
+        _snackbarEvents.tryEmit(message)
+    }
+
     fun startAlarmStudyHold() = SppClientManager.startAlarmStudyHold()
 
     fun stopAlarmStudyHold() = SppClientManager.stopAlarmStudyHold()

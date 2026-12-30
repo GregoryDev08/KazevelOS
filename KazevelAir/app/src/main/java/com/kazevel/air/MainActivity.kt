@@ -89,6 +89,27 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIncomingShareIntent(intent: Intent?) {
+        val pendingAlarm = intent?.getStringExtra("pending_alarm_action")
+        if (!pendingAlarm.isNullOrBlank()) {
+            intent.removeExtra("pending_alarm_action")
+            val action = com.kazevel.air.data.AlarmAction.fromWire(pendingAlarm)
+            if (action != null) {
+                val prefs = viewModel.preferences.value
+                if (prefs.alarmBiometricLock &&
+                    (action == com.kazevel.air.data.AlarmAction.UNLOCK || action == com.kazevel.air.data.AlarmAction.TRUNK)
+                ) {
+                    com.kazevel.air.data.BiometricAuthHelper.authenticate(
+                        activity = this,
+                        title = "${action.label} vehículo",
+                        subtitle = "Confirma tu identidad para ejecutar esta acción.",
+                        onSuccess = { viewModel.sendAlarm(action) },
+                        onFailure = { msg -> viewModel.emitMessage(msg) }
+                    )
+                } else {
+                    viewModel.sendAlarm(action)
+                }
+            }
+        }
         val place = com.kazevel.air.data.ParkingTracker.parseSharedIntent(intent) ?: return
         viewModel.sendSharedPlaceToRadio(place)
     }
@@ -275,7 +296,22 @@ private fun KazevelAirRoot(viewModel: RemoteViewModel) {
                     onEnableBluetooth = enableBluetooth,
                     onOpenConnectionTab = { selectedTabIndex = RemoteTab.CONNECTION.ordinal },
                     onToggleConnection = viewModel::toggleConnection,
-                    onAlarm = viewModel::sendAlarm,
+                    onAlarm = { action ->
+                        val act = context as? android.app.Activity
+                        val needsBio = preferences.alarmBiometricLock &&
+                            (action == com.kazevel.air.data.AlarmAction.UNLOCK || action == com.kazevel.air.data.AlarmAction.TRUNK)
+                        if (needsBio && act != null) {
+                            com.kazevel.air.data.BiometricAuthHelper.authenticate(
+                                activity = act,
+                                title = "${action.label} vehículo",
+                                subtitle = "Confirma tu identidad para continuar.",
+                                onSuccess = { viewModel.sendAlarm(action) },
+                                onFailure = { msg -> viewModel.emitMessage(msg) }
+                            )
+                        } else {
+                            viewModel.sendAlarm(action)
+                        }
+                    },
                     alarmTxState = alarmTxState,
                     isFindPhoneRinging = isFindPhoneRinging,
                     onStopFindPhone = viewModel::stopFindPhone,
@@ -330,6 +366,7 @@ private fun KazevelAirRoot(viewModel: RemoteViewModel) {
                     onClearLogs = viewModel::clearLogs,
                     onToggleBtAlarm = viewModel::setBtAlarmEnabled,
                     onSaveAlarm = viewModel::saveAlarm,
+                    onSaveAlarmAutomation = viewModel::saveAlarmAutomation,
                     alarmTxState = alarmTxState,
                     onStartStudyHold = viewModel::startAlarmStudyHold,
                     onStopStudyHold = viewModel::stopAlarmStudyHold,

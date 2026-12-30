@@ -326,6 +326,18 @@ fun AlarmSettings(
     txState: AlarmTxState,
     onToggleEnabled: (Boolean) -> Unit,
     onSave: (String, Int, Map<String, Int>, Boolean) -> Unit,
+    onSaveAutomation: (
+        proximityEnabled: Boolean?,
+        proximityIntervalSec: Int?,
+        shakeEnabled: Boolean?,
+        shakeSensitivity: Int?,
+        shakeCooldownSec: Int?,
+        shakeScreenOnOnly: Boolean?,
+        disconnectReminder: Boolean?,
+        disconnectDelaySec: Int?,
+        pauseWhileDriving: Boolean?,
+        biometricLock: Boolean?
+    ) -> Unit = { _, _, _, _, _, _, _, _, _, _ -> },
     onRequestPermissions: () -> Unit,
     onStartStudyHold: () -> Unit,
     onStopStudyHold: () -> Unit,
@@ -335,6 +347,7 @@ fun AlarmSettings(
     val haptic = LocalHapticFeedback.current
     var editing by remember { mutableStateOf(false) }
     var holdingStudy by remember { mutableStateOf(false) }
+    var showAutoSection by remember { mutableStateOf(false) }
 
     val codeDisplay = preferences.alarmAuthCodeHex.ifBlank { "Sin código" }
     val hasValidCode = preferences.alarmAuthCodeHex.matches(Regex("[0-9a-fA-F]{10}"))
@@ -548,7 +561,20 @@ fun AlarmSettings(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             OutlinedButton(
-                onClick = { editing = true },
+                onClick = {
+                    val act = context as? android.app.Activity
+                    if (preferences.alarmBiometricLock && act != null) {
+                        com.kazevel.air.data.BiometricAuthHelper.authenticate(
+                            activity = act,
+                            title = "Ajustes de alarma",
+                            subtitle = "Confirma tu identidad para ver o editar el código.",
+                            onSuccess = { editing = true },
+                            onFailure = { msg -> Toast.makeText(context, msg, Toast.LENGTH_SHORT).show() }
+                        )
+                    } else {
+                        editing = true
+                    }
+                },
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.dp, KazevelColors.BorderStrong)
@@ -574,6 +600,121 @@ fun AlarmSettings(
                 Text("Permisos BLE", fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
+
+        Spacer(modifier = Modifier.height(10.dp))
+        HorizontalDivider(color = KazevelColors.BorderSubtle)
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { showAutoSection = !showAutoSection }
+                .padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Automatización y seguridad",
+                color = KazevelColors.Cyan,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Icon(
+                imageVector = if (showAutoSection) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                contentDescription = null,
+                tint = KazevelColors.Cyan
+            )
+        }
+
+        AnimatedVisibility(visible = showAutoSection) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                AlarmAutoSwitch(
+                    title = "Apertura por aproximación (0xE0)",
+                    subtitle = "Emite presencia periódica para que el módulo del carro desbloquee al acercarte.",
+                    checked = preferences.alarmProximityEnabled,
+                    onCheckedChange = { onSaveAutomation(it, null, null, null, null, null, null, null, null, null) }
+                )
+                if (preferences.alarmProximityEnabled) {
+                    ChipOptionRow(
+                        label = "Intervalo:",
+                        options = listOf(1 to "1 s", 2 to "2 s", 3 to "3 s"),
+                        selected = preferences.alarmProximityIntervalSec,
+                        onSelect = { onSaveAutomation(null, it, null, null, null, null, null, null, null, null) }
+                    )
+                }
+
+                AlarmAutoSwitch(
+                    title = "Control por agitación (0xD0)",
+                    subtitle = "Sacude el teléfono dos veces rápido para enviar la señal de agitación.",
+                    checked = preferences.alarmShakeEnabled,
+                    onCheckedChange = { onSaveAutomation(null, null, it, null, null, null, null, null, null, null) }
+                )
+                if (preferences.alarmShakeEnabled) {
+                    ChipOptionRow(
+                        label = "Sensibilidad:",
+                        options = listOf(0 to "Baja", 1 to "Media", 2 to "Alta"),
+                        selected = preferences.alarmShakeSensitivity,
+                        onSelect = { onSaveAutomation(null, null, null, it, null, null, null, null, null, null) }
+                    )
+                    ChipOptionRow(
+                        label = "Cooldown:",
+                        options = listOf(2 to "2 s", 3 to "3 s", 5 to "5 s"),
+                        selected = preferences.alarmShakeCooldownSec,
+                        onSelect = { onSaveAutomation(null, null, null, null, it, null, null, null, null, null) }
+                    )
+                    AlarmAutoSwitch(
+                        title = "Solo con pantalla encendida",
+                        subtitle = "Evita disparos falsos cuando caminas con el celular en el bolsillo.",
+                        checked = preferences.alarmShakeScreenOnOnly,
+                        onCheckedChange = { onSaveAutomation(null, null, null, null, null, it, null, null, null, null) }
+                    )
+                }
+
+                AlarmAutoSwitch(
+                    title = "Pausar en movimiento (> 5 km/h)",
+                    subtitle = "Detiene aproximación y agitación automáticamente mientras manejas.",
+                    checked = preferences.alarmPauseWhileDriving,
+                    onCheckedChange = { onSaveAutomation(null, null, null, null, null, null, null, null, it, null) }
+                )
+
+                AlarmAutoSwitch(
+                    title = "Recordatorio al bajarme del carro",
+                    subtitle = "Avisa si te desconectas del radio sin haber pulsado Cerrar.",
+                    checked = preferences.alarmDisconnectReminder,
+                    onCheckedChange = { onSaveAutomation(null, null, null, null, null, null, it, null, null, null) }
+                )
+                if (preferences.alarmDisconnectReminder) {
+                    ChipOptionRow(
+                        label = "Esperar:",
+                        options = listOf(30 to "30 s", 60 to "60 s", 120 to "2 min"),
+                        selected = preferences.alarmDisconnectDelaySec,
+                        onSelect = { onSaveAutomation(null, null, null, null, null, null, null, it, null, null) }
+                    )
+                }
+
+                AlarmAutoSwitch(
+                    title = "Bloqueo biométrico (Huella / PIN)",
+                    subtitle = "Pide huella o PIN antes de Abrir, Maletero o editar el código.",
+                    checked = preferences.alarmBiometricLock,
+                    onCheckedChange = { onSaveAutomation(null, null, null, null, null, null, null, null, null, it) }
+                )
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = KazevelColors.BgDeep.copy(alpha = 0.7f),
+                    border = BorderStroke(1.dp, KazevelColors.BorderSubtle)
+                ) {
+                    Text(
+                        text = "Tip Samsung / Android: desliza la barra rápida dos veces → Editar botones y agrega \"Abrir Auto\" y \"Cerrar Auto\" junto a Wi-Fi y Bluetooth.",
+                        color = KazevelColors.TextSecondary,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+            }
+        }
     }
 
     if (editing) {
@@ -586,6 +727,69 @@ fun AlarmSettings(
                 editing = false
             }
         )
+    }
+}
+
+@Composable
+private fun AlarmAutoSwitch(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, color = KazevelColors.TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = KazevelColors.TextMuted, fontSize = 11.sp, lineHeight = 14.sp)
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color(0xFF041016),
+                checkedTrackColor = KazevelColors.Emerald
+            )
+        )
+    }
+}
+
+@Composable
+private fun ChipOptionRow(
+    label: String,
+    options: List<Pair<Int, String>>,
+    selected: Int,
+    onSelect: (Int) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(label, color = KazevelColors.TextSecondary, fontSize = 11.5.sp, modifier = Modifier.width(78.dp))
+        options.forEach { (value, text) ->
+            val isSel = selected == value
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = if (isSel) KazevelColors.CyanDim else KazevelColors.BgDeep,
+                border = BorderStroke(1.dp, if (isSel) KazevelColors.Cyan else KazevelColors.BorderSubtle),
+                onClick = { onSelect(value) },
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(modifier = Modifier.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = text,
+                        color = if (isSel) KazevelColors.Cyan else KazevelColors.TextSecondary,
+                        fontSize = 11.5.sp,
+                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
+                    )
+                }
+            }
+        }
     }
 }
 
