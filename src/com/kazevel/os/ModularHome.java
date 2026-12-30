@@ -170,6 +170,7 @@ final class ModularHome extends FrameLayout implements ThemeOverlay,
             rebuildGrid();
         }));
         editBar.addView(makeChip("Listo", GREEN, v -> setEditMode(false)));
+        editBar.setVisibility(GONE);
 
         LayoutParams editLp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
@@ -641,6 +642,7 @@ final class ModularHome extends FrameLayout implements ThemeOverlay,
         ll.setPadding(px(10), px(8), px(10), px(8));
 
         tvClock = makeTxt(lastTime, compact ? 28f : 34f, true, fgPrimary);
+        tvClock.setGravity(Gravity.CENTER);
         tvClock.setFontFeatureSettings("tnum");
         tvClock.setIncludeFontPadding(false);
         ll.addView(tvClock);
@@ -669,11 +671,14 @@ final class ModularHome extends FrameLayout implements ThemeOverlay,
         ll.setPadding(px(10), px(8), px(10), px(8));
 
         tvSpeed = makeTxt("0", compact ? 32f : 40f, true, fgPrimary);
+        tvSpeed.setGravity(Gravity.CENTER);
         tvSpeed.setFontFeatureSettings("tnum");
         tvSpeed.setIncludeFontPadding(false);
         ll.addView(tvSpeed);
 
-        ll.addView(makeTxt("km/h", 11.5f, true, accentColor));
+        TextView unit = makeTxt("km/h", 11.5f, true, accentColor);
+        unit.setGravity(Gravity.CENTER);
+        ll.addView(unit);
 
         tvFuelOdo = makeTxt("", compact ? 10.5f : 11.5f, false, fgSecondary);
         tvFuelOdo.setGravity(Gravity.CENTER);
@@ -1023,11 +1028,11 @@ final class ModularHome extends FrameLayout implements ThemeOverlay,
     private TextView makeChip(String label, int color, OnClickListener l) {
         TextView tv = new TextView(a);
         tv.setText(label);
-        tv.setTextColor(lightMode && color == 0xFF475569 ? Color.WHITE : (lightMode ? 0xFF0F172A : Color.WHITE));
+        tv.setTextColor(lightMode ? 0xFF0F172A : Color.WHITE);
         tv.setTextSize(11f);
         tv.setTypeface(Typeface.DEFAULT_BOLD);
         tv.setPadding(px(9), px(4), px(9), px(4));
-        tv.setBackground(SakuraDialog.pill((color & 0x00FFFFFF) | (lightMode ? 0x30000000 : 0x44000000),
+        tv.setBackground(SakuraDialog.pill((color & 0x00FFFFFF) | (lightMode ? 0x28000000 : 0x44000000),
                 color, px(12), px(1)));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
