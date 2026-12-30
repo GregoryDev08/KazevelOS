@@ -1024,6 +1024,51 @@ final class LauncherPrefs {
         p.edit().putBoolean("external_amp_cached", on).apply();
     }
 
+    /** Control - [N] + de volumen en el dock inferior (opcional, desactivado por defecto). */
+    boolean dockVolumeEnabled() {
+        return p.getBoolean("dock_volume_on", false);
+    }
+
+    void setDockVolumeEnabled(boolean on) {
+        p.edit().putBoolean("dock_volume_on", on).apply();
+    }
+
+    /** Estilo del velocimetro deslizable guardado por tema (null = usa el estilo por defecto del tema). */
+    String gaugeStyle(String themeId) {
+        return p.getString("gauge_style_" + themeId, null);
+    }
+
+    void setGaugeStyle(String themeId, String styleId) {
+        p.edit().putString("gauge_style_" + themeId, styleId).apply();
+    }
+
+    boolean speedUnitMph() {
+        return p.getBoolean("speed_unit_mph", false);
+    }
+
+    void setSpeedUnitMph(boolean mph) {
+        p.edit().putBoolean("speed_unit_mph", mph).apply();
+    }
+
+    int gaugeMaxKmh() {
+        int m = p.getInt("gauge_max_kmh", 200);
+        return (m == 160 || m == 240) ? m : 200;
+    }
+
+    void setGaugeMaxKmh(int maxKmh) {
+        int v = (maxKmh == 160 || maxKmh == 240) ? maxKmh : 200;
+        p.edit().putInt("gauge_max_kmh", v).apply();
+    }
+
+    /** Atmosfera de la carretera animada: ev_dark, synthwave_80s o day_pearl. */
+    String roadAtmosphere() {
+        return p.getString("road_atmosphere", "ev_dark");
+    }
+
+    void setRoadAtmosphere(String atm) {
+        p.edit().putString("road_atmosphere", atm).apply();
+    }
+
     String stockRadio() {
         return p.getString("radio_stock", "");
     }

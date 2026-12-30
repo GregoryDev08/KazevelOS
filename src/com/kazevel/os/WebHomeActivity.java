@@ -105,7 +105,6 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
     private LocationManager lm;
     private LightsMonitor lights;
     private MiniMap miniMap;
-    private CabinPage cabin;
     private Banner banner;
     private ThemeOverlay overlay; // estilo alterno (Luxury / Split-Drive): capa que cubre la pantalla clasica
     private String overlayStyle;
@@ -177,7 +176,6 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
         setClicks();
 
         miniMap = new MiniMap(this, mapContainer);
-        cabin = CabinPage.attach(this, mapContainer, mapTouch);
 
         // Odometro: 184530 km la primera vez; luego solo suma incrementos relativos del servicio.
         if (!Odometer.isConfigured(this)) Odometer.setCurrentKm(this, LauncherPrefs.DEFAULT_ODOMETER);
@@ -1316,7 +1314,6 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
 
     // ---------- Velocimetro, combustible, odometro ----------
 
-    private GestureDetector driveSwipe;
     private boolean touchInMediaZone;
     private boolean mediaSwiped;
     private float mediaDownX;
@@ -1333,8 +1330,7 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
     }
 
     /**
-     * - Deslizar horizontalmente sobre el reproductor (en cualquiera de los 8 temas): siguiente / anterior cancion.
-     * - Deslizar hacia la izquierda fuera del reproductor: abre la pantalla de conduccion.
+     * Deslizar horizontalmente sobre el reproductor (en cualquiera de los temas): siguiente / anterior cancion.
      */
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
@@ -1377,24 +1373,6 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
             return true;
         }
 
-        if (driveSwipe == null) {
-            driveSwipe = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
-                @Override
-                public boolean onFling(MotionEvent a, MotionEvent e, float vx, float vy) {
-                    if (a == null || e == null) return false;
-                    float dx = e.getX() - a.getX();
-                    float d = getResources().getDisplayMetrics().density;
-                    if (dx < -120 * d && Math.abs(dx) > 2 * Math.abs(e.getY() - a.getY())) {
-                        startActivity(new Intent(WebHomeActivity.this, DriveActivity.class));
-                        return true;
-                    }
-                    return false;
-                }
-            });
-        }
-        if (!touchInMediaZone && !mediaSwiped) {
-            driveSwipe.onTouchEvent(ev);
-        }
         boolean handled = super.dispatchTouchEvent(ev);
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
             touchInMediaZone = false;
@@ -1408,7 +1386,6 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
         lastSpeed = kmhValue;
         speed.setText(String.valueOf(kmhValue));
         if (overlay != null) overlay.setSpeed(kmhValue);
-        if (cabin != null) cabin.setSpeed(kmhValue);
         float f = Math.min(Math.max(kmhValue, 0f), MAX_SPEED_KMH) / MAX_SPEED_KMH;
         needle.animate().rotation(NEEDLE_MIN_DEG + f * (NEEDLE_MAX_DEG - NEEDLE_MIN_DEG)).setDuration(250).start();
     }

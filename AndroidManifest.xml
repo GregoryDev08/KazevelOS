@@ -92,13 +92,6 @@
         </receiver>
 
         <activity
-            android:name=".DriveActivity"
-            android:label="Conducción Kazevel"
-            android:launchMode="singleTop"
-            android:screenOrientation="sensorLandscape"
-            android:configChanges="orientation|screenSize|keyboardHidden|keyboard" />
-
-        <activity
             android:name=".BtMusicActivity"
             android:label="Bluetooth Kazevel"
             android:launchMode="singleTask"
