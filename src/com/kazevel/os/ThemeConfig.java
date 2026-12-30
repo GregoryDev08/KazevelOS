@@ -7,9 +7,11 @@ package com.kazevel.os;
 final class ThemeConfig {
 
     static final String STYLE_CLASSIC = "gresoft_classic";
+    static final String STYLE_SOUND_STAGE = "sound_stage_pro";
+    static final String STYLE_HIGHWAY = "highway_motion";
     static final String STYLE_LUXURY = "luxury_oem_minimalist";
     static final String STYLE_SPLIT = "split_drive_pro";
-    static final String STYLE_RETRO = "retro_80s_synthwave";
+    static final String STYLE_RETRO = "retro_80s_synthwave"; // migrado -> Highway Motion (Synthwave 80s)
     static final String STYLE_CYBER = "cyber_motorsport_hud";
     static final String STYLE_BENTO = "bento_amoled_pure_black";
     static final String STYLE_OVERLAND = "overland_tactical_4x4";
@@ -50,14 +52,16 @@ final class ThemeConfig {
     }
 
     static final StyleInfo[] AVAILABLE_STYLES = {
+            new StyleInfo(STYLE_SOUND_STAGE, "Sound Stage Pro (Car Audio)",
+                    "Edición Car Audio: espectro en vivo, botón AMP ON/OFF real, Loudness, volumen MCU, EQ directo y velocímetro SPL."),
+            new StyleInfo(STYLE_HIGHWAY, "Highway Motion (EV / 80s)",
+                    "Carretera animada reactiva a la velocidad GPS con 3 atmósferas (EV Dark, Synthwave 80s y Day Pearl)."),
             new StyleInfo(STYLE_CLASSIC, "Kazevel OS (Clásico)",
                     "Panel automotriz proporcional con reloj, minimapa, onda musical y diales neon."),
             new StyleInfo(STYLE_LUXURY, "Luxury OEM Minimalist",
                     "Estilo claro perlado tipo Porsche / Mercedes: dock lateral, estado del vehículo y tarjetas Bento."),
             new StyleInfo(STYLE_SPLIT, "Split-Drive Pro 70/30",
                     "Modo oscuro grafito: mapa grande a la izquierda y columna de telemetría, multimedia y accesos a la derecha."),
-            new StyleInfo(STYLE_RETRO, "Retro 80s Synthwave",
-                    "Tablero digital ochentero: display de 7 segmentos, espectro de audio, cassette y teclas con LED neón."),
             new StyleInfo(STYLE_CYBER, "Cyber-Motorsport HUD",
                     "Cabina de competición: barra LED de velocidad GPS, HUD central, hexágonos de telemetría real e interruptores."),
             new StyleInfo(STYLE_BENTO, "Bento AMOLED Pure Black",
@@ -67,7 +71,7 @@ final class ThemeConfig {
             new StyleInfo(STYLE_JDM, "JDM Midnight Street",
                     "Autopista nocturna japonesa con 3 relojes analógicos estilo Defi: velocidad, combustible y rendimiento."),
             new StyleInfo(STYLE_MODULAR, "Modular Adaptive Glass (Beta)",
-                    "9.º tema adaptable a cualquier pantalla con módulos movibles/redimensionables y base multiventana para Waze/Maps.")
+                    "Tema adaptable a cualquier pantalla con módulos movibles/redimensionables y base multiventana para Waze/Maps.")
     };
 
     final String styleId;
@@ -132,10 +136,19 @@ final class ThemeConfig {
     }
 
     static StyleInfo findStyle(String id) {
+        if (STYLE_RETRO.equals(id)) id = STYLE_HIGHWAY;
         for (StyleInfo s : AVAILABLE_STYLES) {
             if (s.id.equals(id)) return s;
         }
         return AVAILABLE_STYLES[0];
+    }
+
+    boolean isSoundStage() {
+        return STYLE_SOUND_STAGE.equals(styleId);
+    }
+
+    boolean isHighway() {
+        return STYLE_HIGHWAY.equals(styleId);
     }
 
     boolean isRetro() {

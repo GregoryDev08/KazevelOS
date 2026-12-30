@@ -161,6 +161,7 @@ final class HighwayRoadView extends View {
         float roadHalfTop = w * 0.045f;
 
         // Cielo
+        pFill.setAlpha(255);
         pFill.setShader(skyShader);
         c.drawRect(0, 0, w, hzY + 2f, pFill);
         pFill.setShader(null);
@@ -172,15 +173,11 @@ final class HighwayRoadView extends View {
             drawEvGlow(c, w, cx, hzY);
         }
 
-        // Asfalto en perspectiva
-        path.reset();
-        path.moveTo(0, h);
-        path.lineTo(w, h);
-        path.lineTo(w, hzY);
-        path.lineTo(0, hzY);
-        path.close();
+        // Asfalto en perspectiva (restaura alpha=255 despues de los brillos del horizonte)
+        pFill.setColor(0xFF0E1729);
+        pFill.setAlpha(255);
         pFill.setShader(roadShader);
-        c.drawPath(path, pFill);
+        c.drawRect(0, hzY, w, h, pFill);
         pFill.setShader(null);
 
         // Rejilla horizontal retro solo en Synthwave 80s
@@ -374,51 +371,99 @@ final class HighwayRoadView extends View {
             return;
         }
 
-        // Silueta deportiva vista trasera (ligera, sin assets)
-        int bodyCol = atmosphere == Atmosphere.SYNTHWAVE_80S ? 0xFF2D1B4E
-                : (atmosphere == Atmosphere.DAY_PEARL ? 0xFFE2E8F0 : 0xFF1E293B);
-        int glassCol = atmosphere == Atmosphere.DAY_PEARL ? 0xFF334155 : 0xFF0A0F1C;
+        // Silueta deportiva vista trasera estilizada (sin assets pesados)
+        int bodyDark = atmosphere == Atmosphere.SYNTHWAVE_80S ? 0xFF1F1238
+                : (atmosphere == Atmosphere.DAY_PEARL ? 0xFFCBD5E1 : 0xFF151F30);
+        int bodyLight = atmosphere == Atmosphere.SYNTHWAVE_80S ? 0xFF3E226E
+                : (atmosphere == Atmosphere.DAY_PEARL ? 0xFFF1F5F9 : 0xFF2B3B55);
+        int glassCol = atmosphere == Atmosphere.DAY_PEARL ? 0xFF1E293B : 0xFF070C17;
         int tailCol = atmosphere == Atmosphere.SYNTHWAVE_80S ? 0xFFFF2E93 : 0xFFEF4444;
+        int trimCol = atmosphere == Atmosphere.SYNTHWAVE_80S ? 0xFF22D3EE
+                : (atmosphere == Atmosphere.DAY_PEARL ? 0xFF64748B : 0xFF38BDF8);
 
-        // Ruedas
-        pFill.setColor(0xFF0B0F17);
-        float ww = carW * 0.16f, wh = carH * 0.28f;
-        carRect.set(left + carW * 0.04f, top + carH * 0.68f, left + carW * 0.04f + ww, top + carH * 0.68f + wh);
+        // Ruedas traseras anchas
+        pFill.setAlpha(255);
+        pFill.setColor(0xFF090D14);
+        float ww = carW * 0.145f, wh = carH * 0.30f;
+        carRect.set(left + carW * 0.045f, top + carH * 0.66f, left + carW * 0.045f + ww, top + carH * 0.66f + wh);
+        c.drawRoundRect(carRect, carH * 0.05f, carH * 0.05f, pFill);
+        carRect.set(left + carW * 0.955f - ww, top + carH * 0.66f, left + carW * 0.955f, top + carH * 0.66f + wh);
+        c.drawRoundRect(carRect, carH * 0.05f, carH * 0.05f, pFill);
+
+        // Espejos laterales
+        pFill.setColor(bodyLight);
+        carRect.set(left + carW * 0.06f, top + carH * 0.30f, left + carW * 0.18f, top + carH * 0.38f);
         c.drawRoundRect(carRect, 6f, 6f, pFill);
-        carRect.set(left + carW * 0.96f - ww, top + carH * 0.68f, left + carW * 0.96f, top + carH * 0.68f + wh);
+        carRect.set(left + carW * 0.82f, top + carH * 0.30f, left + carW * 0.94f, top + carH * 0.38f);
         c.drawRoundRect(carRect, 6f, 6f, pFill);
 
-        // Carroceria baja
-        pFill.setColor(bodyCol);
-        carRect.set(left, top + carH * 0.36f, left + carW, top + carH * 0.88f);
-        c.drawRoundRect(carRect, carH * 0.18f, carH * 0.18f, pFill);
-
-        // Cabina / techo
+        // Cabina / hombros traseros en trapecio suave
         path.reset();
-        path.moveTo(left + carW * 0.14f, top + carH * 0.42f);
-        path.lineTo(left + carW * 0.24f, top + carH * 0.08f);
-        path.lineTo(left + carW * 0.76f, top + carH * 0.08f);
-        path.lineTo(left + carW * 0.86f, top + carH * 0.42f);
+        path.moveTo(left + carW * 0.12f, top + carH * 0.44f);
+        path.lineTo(left + carW * 0.25f, top + carH * 0.08f);
+        path.lineTo(left + carW * 0.75f, top + carH * 0.08f);
+        path.lineTo(left + carW * 0.88f, top + carH * 0.44f);
         path.close();
+        pFill.setShader(new LinearGradient(cx, top + carH * 0.08f, cx, top + carH * 0.45f,
+                bodyLight, bodyDark, Shader.TileMode.CLAMP));
         c.drawPath(path, pFill);
+        pFill.setShader(null);
 
-        // Luneta trasera
+        // Luneta trasera curva con reflejo sutil
+        path.reset();
+        path.moveTo(left + carW * 0.19f, top + carH * 0.40f);
+        path.lineTo(left + carW * 0.28f, top + carH * 0.13f);
+        path.lineTo(left + carW * 0.72f, top + carH * 0.13f);
+        path.lineTo(left + carW * 0.81f, top + carH * 0.40f);
+        path.close();
         pFill.setColor(glassCol);
-        path.reset();
-        path.moveTo(left + carW * 0.20f, top + carH * 0.39f);
-        path.lineTo(left + carW * 0.28f, top + carH * 0.14f);
-        path.lineTo(left + carW * 0.72f, top + carH * 0.14f);
-        path.lineTo(left + carW * 0.80f, top + carH * 0.39f);
-        path.close();
         c.drawPath(path, pFill);
 
-        // Luz trasera LED continua + halo
-        pFill.setColor(withAlpha(tailCol, Math.round(120 + 100 * intensity)));
-        carRect.set(left + carW * 0.05f, top + carH * 0.48f, left + carW * 0.95f, top + carH * 0.62f);
-        c.drawRoundRect(carRect, 8f, 8f, pFill);
+        // Brillo fino en borde del techo
+        pLine.setStrokeWidth(Math.max(1.5f, carH * 0.015f));
+        pLine.setColor(withAlpha(trimCol, 150));
+        c.drawLine(left + carW * 0.29f, top + carH * 0.13f, left + carW * 0.71f, top + carH * 0.13f, pLine);
+
+        // Carroceria inferior / guardabarros
+        path.reset();
+        path.moveTo(left + carW * 0.06f, top + carH * 0.42f);
+        path.lineTo(left + carW * 0.94f, top + carH * 0.42f);
+        path.lineTo(left + carW * 0.98f, top + carH * 0.72f);
+        path.lineTo(left + carW * 0.92f, top + carH * 0.86f);
+        path.lineTo(left + carW * 0.08f, top + carH * 0.86f);
+        path.lineTo(left + carW * 0.02f, top + carH * 0.72f);
+        path.close();
+        pFill.setShader(new LinearGradient(cx, top + carH * 0.42f, cx, top + carH * 0.86f,
+                bodyLight, bodyDark, Shader.TileMode.CLAMP));
+        c.drawPath(path, pFill);
+        pFill.setShader(null);
+
+        // Difusor trasero
+        pFill.setColor(0xFF0A0F18);
+        carRect.set(left + carW * 0.18f, top + carH * 0.76f, left + carW * 0.82f, top + carH * 0.86f);
+        c.drawRoundRect(carRect, carH * 0.04f, carH * 0.04f, pFill);
+
+        // Placa trasera discreta
+        pFill.setColor(atmosphere == Atmosphere.DAY_PEARL ? 0xFFFFFFFF : 0x33FFFFFF);
+        carRect.set(cx - carW * 0.14f, top + carH * 0.62f, cx + carW * 0.14f, top + carH * 0.70f);
+        c.drawRoundRect(carRect, 4f, 4f, pFill);
+
+        // Faros traseros LED continuos + glow suave
+        pFill.setColor(withAlpha(tailCol, Math.round(90 + 110 * intensity)));
+        carRect.set(left + carW * 0.05f, top + carH * 0.47f, left + carW * 0.95f, top + carH * 0.57f);
+        c.drawRoundRect(carRect, 10f, 10f, pFill);
         pFill.setColor(tailCol);
-        carRect.set(left + carW * 0.08f, top + carH * 0.51f, left + carW * 0.92f, top + carH * 0.57f);
+        carRect.set(left + carW * 0.07f, top + carH * 0.50f, left + carW * 0.30f, top + carH * 0.545f);
         c.drawRoundRect(carRect, 6f, 6f, pFill);
+        carRect.set(left + carW * 0.70f, top + carH * 0.50f, left + carW * 0.93f, top + carH * 0.545f);
+        c.drawRoundRect(carRect, 6f, 6f, pFill);
+        carRect.set(left + carW * 0.25f, top + carH * 0.515f, left + carW * 0.75f, top + carH * 0.532f);
+        c.drawRoundRect(carRect, 4f, 4f, pFill);
+
+        // Escape doble cromado
+        pFill.setColor(withAlpha(trimCol, 190));
+        c.drawCircle(left + carW * 0.26f, top + carH * 0.81f, carH * 0.025f, pFill);
+        c.drawCircle(left + carW * 0.74f, top + carH * 0.81f, carH * 0.025f, pFill);
     }
 
     private static int withAlpha(int color, int a) {

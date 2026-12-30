@@ -578,9 +578,11 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
 
     /** Muestra, cambia u oculta la capa del estilo elegido en Ajustes (sin reiniciar la actividad). */
     private void syncStyle() {
-        String want = themeCfg.isLuxury() ? ThemeConfig.STYLE_LUXURY
+        String want = themeCfg.isSoundStage() ? ThemeConfig.STYLE_SOUND_STAGE
+                : themeCfg.isHighway() ? ThemeConfig.STYLE_HIGHWAY
+                : themeCfg.isRetro() ? ThemeConfig.STYLE_HIGHWAY // fusionado -> Highway Motion (Synthwave 80s)
+                : themeCfg.isLuxury() ? ThemeConfig.STYLE_LUXURY
                 : themeCfg.isSplit() ? ThemeConfig.STYLE_SPLIT
-                : themeCfg.isRetro() ? ThemeConfig.STYLE_RETRO
                 : themeCfg.isCyber() ? ThemeConfig.STYLE_CYBER
                 : themeCfg.isBento() ? ThemeConfig.STYLE_BENTO
                 : themeCfg.isOverland() ? ThemeConfig.STYLE_OVERLAND
@@ -613,14 +615,15 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
             applyTopStatusBarState(prefs.topBarMode() != LauncherPrefs.TOPBAR_OFF, TopStatusBar.reservedHeightPx(this));
             return;
         }
-        if (ThemeConfig.STYLE_SPLIT.equals(want)) {
+        if (ThemeConfig.STYLE_SOUND_STAGE.equals(want)) {
+            overlay = new SoundStageHome(this);
+        } else if (ThemeConfig.STYLE_HIGHWAY.equals(want)) {
+            overlay = new HighwayMotionHome(this,
+                    themeCfg.isRetro() ? HighwayRoadView.Atmosphere.SYNTHWAVE_80S : null);
+        } else if (ThemeConfig.STYLE_SPLIT.equals(want)) {
             detachFromParent(mapContainer);
             detachFromParent(mapArrow);
             overlay = new SplitDriveHome(this, miniMap, mapContainer, mapArrow);
-        } else if (ThemeConfig.STYLE_RETRO.equals(want)) {
-            detachFromParent(mapContainer);
-            detachFromParent(mapArrow);
-            overlay = new RetroSynthHome(this, miniMap, mapContainer, mapArrow);
         } else if (ThemeConfig.STYLE_CYBER.equals(want)) {
             detachFromParent(mapContainer);
             detachFromParent(mapArrow);
@@ -701,7 +704,10 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
             rootGroup.addView(alarmWidget);
         }
         alarmWidget.applyTheme(styleKey);
-        boolean hideExternalAlarm = ThemeConfig.STYLE_MODULAR.equals(styleKey) || !prefs.btAlarmEnabled();
+        boolean hideExternalAlarm = ThemeConfig.STYLE_MODULAR.equals(styleKey)
+                || ThemeConfig.STYLE_SOUND_STAGE.equals(styleKey)
+                || ThemeConfig.STYLE_HIGHWAY.equals(styleKey)
+                || !prefs.btAlarmEnabled();
         if (hideExternalAlarm) alarmWidget.setVisibility(View.GONE);
         else alarmWidget.syncVisibility();
         alarmWidget.bringToFront();
@@ -987,6 +993,11 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
     }
 
     /** Vuelve a cargar el auto tras cambiar la variante o el modo automatico por fecha. */
+    /** Voltaje real de bateria reportado por MCU/hardware (10.0-16.0 V), o null si no existe. */
+    Float batteryVoltage() {
+        return lights != null ? lights.voltage() : null;
+    }
+
     void refreshCar() {
         carKey = null;
         if (overlay != null) overlay.invalidateCar();

@@ -100,7 +100,10 @@ final class AlarmHomeWidget extends LinearLayout implements SppRemoteService.Ala
     }
 
     void syncVisibility() {
-        boolean show = activity.prefs.btAlarmEnabled() && activity.prefs.showAlarmButtons();
+        boolean suppressed = ThemeConfig.STYLE_MODULAR.equals(styleKey)
+                || ThemeConfig.STYLE_SOUND_STAGE.equals(styleKey)
+                || ThemeConfig.STYLE_HIGHWAY.equals(styleKey);
+        boolean show = !suppressed && activity.prefs.btAlarmEnabled() && activity.prefs.showAlarmButtons();
         setVisibility(show ? VISIBLE : GONE);
         if (show) bringToFront();
     }
