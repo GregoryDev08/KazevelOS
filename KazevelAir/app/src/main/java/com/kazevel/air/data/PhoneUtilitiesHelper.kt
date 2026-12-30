@@ -56,32 +56,12 @@ object PhoneUtilitiesHelper {
 
     @Suppress("DEPRECATION")
     fun answerCall(context: Context): Pair<Boolean, String> {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false to "Requiere Android 8+"
-        return try {
-            val tm = context.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
-                ?: return false to "Sin servicio telefónico"
-            tm.acceptRingingCall()
-            true to "Llamada contestada"
-        } catch (e: SecurityException) {
-            false to "Falta permiso de teléfono en el celular"
-        } catch (e: Exception) {
-            false to "No se pudo contestar"
-        }
+        return false to "No disponible en la edición segura (Play Protect)"
     }
 
     @Suppress("DEPRECATION")
     fun endCall(context: Context): Pair<Boolean, String> {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false to "Requiere Android 9+"
-        return try {
-            val tm = context.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
-                ?: return false to "Sin servicio telefónico"
-            val ok = tm.endCall()
-            ok to if (ok) "Llamada finalizada" else "Sin llamada activa"
-        } catch (e: SecurityException) {
-            false to "Falta permiso de teléfono en el celular"
-        } catch (e: Exception) {
-            false to "No se pudo colgar"
-        }
+        return false to "No disponible en la edición segura (Play Protect)"
     }
 
     fun dialNumber(context: Context, number: String): Pair<Boolean, String> {

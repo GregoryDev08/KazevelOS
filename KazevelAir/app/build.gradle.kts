@@ -1,8 +1,13 @@
+import java.io.File
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+val kazevelKeystorePath = System.getenv("KEYSTORE") ?: "../../keys/kazevel.keystore"
+val kazevelKeystoreFile = File(projectDir, kazevelKeystorePath)
 
 android {
     namespace = "com.kazevel.air"
@@ -12,17 +17,31 @@ android {
         applicationId = "com.kazevel.air"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
 
         vectorDrawables {
             useSupportLibrary = true
         }
     }
 
+    signingConfigs {
+        if (kazevelKeystoreFile.exists()) {
+            create("kazevelRelease") {
+                storeFile = kazevelKeystoreFile
+                storePassword = System.getenv("KEYSTORE_PASS") ?: "kazevel2026"
+                keyAlias = System.getenv("KEY_ALIAS") ?: "kazevel"
+                keyPassword = System.getenv("KEYSTORE_PASS") ?: "kazevel2026"
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            isDebuggable = false
+            signingConfig = signingConfigs.findByName("kazevelRelease")
+                ?: signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

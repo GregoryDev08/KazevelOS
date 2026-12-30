@@ -8,11 +8,11 @@
   <p><strong>La cabina deportiva digital para tu vehículo y su compañero inalámbrico en tu celular</strong></p>
 
   <p>
-    <a href="https://github.com/GregoryDev08/KazevelOS/releases/tag/v10.0">
-      <img src="https://img.shields.io/badge/Kazevel_OS-v10.0-FF2A54?style=for-the-badge&labelColor=070B14" alt="Kazevel OS v10.0" />
+    <a href="https://github.com/GregoryDev08/KazevelOS/releases/tag/v10.1">
+      <img src="https://img.shields.io/badge/Kazevel_OS-v10.1-FF2A54?style=for-the-badge&labelColor=070B14" alt="Kazevel OS v10.1" />
     </a>
-    <a href="https://github.com/GregoryDev08/KazevelOS/releases/tag/air-v1.0.0">
-      <img src="https://img.shields.io/badge/Kazevel_Air-v1.0.0-00E5FF?style=for-the-badge&labelColor=060A12" alt="Kazevel Air v1.0.0" />
+    <a href="https://github.com/GregoryDev08/KazevelOS/releases/tag/air-v1.0.1">
+      <img src="https://img.shields.io/badge/Kazevel_Air-v1.0.1-00E5FF?style=for-the-badge&labelColor=060A12" alt="Kazevel Air v1.0.1" />
     </a>
     <img src="https://img.shields.io/badge/Plataforma-Android-10B981?style=for-the-badge&labelColor=070B14" alt="Android" />
   </p>
@@ -68,7 +68,7 @@
 | | Función | Descripción |
 |---|---|---|
 | 🎛️ | **Control remoto del radio** | Ajusta el volumen con un dial táctil, cambia de pista o fuente de audio, sintoniza FM/AM y abre aplicaciones del radio desde tu teléfono. |
-| 🔔 | **Puente de notificaciones** | Elige qué apps quieres ver en la pantalla del radio, activa el modo privacidad para ocultar el texto de los mensajes y envía respuestas rápidas. |
+| 🔔 | **Puente inteligente y seguro** | Envía estado de batería/red, encuentra tu celular y protege tu privacidad (sin pedir permisos invasivos de lectura de notificaciones, SMS ni llamadas). |
 | 📍 | **Auto estacionado y destinos** | Guarda automáticamente dónde estacionaste al desconectar el Bluetooth y envía ubicaciones desde Google Maps, Waze o WhatsApp directo al radio. |
 | 💾 | **Respaldo y datos del vehículo** | Guarda una copia de la información de tu auto y actualiza fácilmente el odómetro o el combustible desde el celular. |
 | 🧰 | **Utilidades rápidas** | Encuentra tu celular haciéndolo sonar desde el radio, controla la linterna o el modo No Molestar y envía notas rápidas para leer en pantalla. |
@@ -81,8 +81,8 @@
 
 | Aplicación | Versión | Dónde instalarla | Descarga oficial |
 |---|---|---|---|
-| <img src="brand/kazevel_os_logo.png" width="24" align="absmiddle" /> **Kazevel OS** | `v10.0` | Radio Android del vehículo | [⬇ Descargar APK](https://github.com/GregoryDev08/KazevelOS/releases/tag/v10.0) |
-| <img src="brand/kazevel_air_logo.png" width="24" align="absmiddle" /> **Kazevel Air** | `v1.0.0` | Celular Android | [⬇ Descargar APK](https://github.com/GregoryDev08/KazevelOS/releases/tag/air-v1.0.0) |
+| <img src="brand/kazevel_os_logo.png" width="24" align="absmiddle" /> **Kazevel OS** | `v10.1` | Radio Android del vehículo | [⬇ Descargar APK](https://github.com/GregoryDev08/KazevelOS/releases/tag/v10.1) |
+| <img src="brand/kazevel_air_logo.png" width="24" align="absmiddle" /> **Kazevel Air** | `v1.0.1` | Celular Android | [⬇ Descargar APK](https://github.com/GregoryDev08/KazevelOS/releases/tag/air-v1.0.1) |
 
 **Requisitos básicos:**
 - Radio Android compatible y celular Android con Bluetooth.

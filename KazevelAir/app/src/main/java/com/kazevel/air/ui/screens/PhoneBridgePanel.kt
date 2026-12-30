@@ -222,59 +222,22 @@ fun PhoneBridgeSettings(
                 )
             }
             StatusPill(
-                label = if (notifAccessGranted) "Acceso OK" else "Permiso",
-                accent = if (notifAccessGranted) KazevelColors.Emerald else KazevelColors.Amber,
+                label = "Seguro",
+                accent = KazevelColors.Emerald,
                 showDot = true
             )
         }
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        BridgeSwitchRow(
-            title = "Notificaciones en el radio",
-            subtitle = "Envía WhatsApp, Telegram, SMS y apps elegidas por Bluetooth.",
-            checked = preferences.bridgeNotifications,
-            onCheckedChange = onToggleNotifications
+        Text(
+            text = "Para evitar bloqueos de Google Play Protect en Android 14/15+, esta edición no solicita acceso de lectura a notificaciones, SMS ni llamadas.",
+            color = KazevelColors.TextMuted,
+            fontSize = 11.5.sp,
+            lineHeight = 16.sp
         )
 
-        Spacer(modifier = Modifier.height(6.dp))
-
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = {
-                    runCatching {
-                        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                    }
-                },
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (notifAccessGranted) KazevelColors.Emerald.copy(alpha = 0.16f) else KazevelColors.Amber.copy(alpha = 0.2f),
-                    contentColor = if (notifAccessGranted) KazevelColors.Emerald else KazevelColors.Amber
-                )
-            ) {
-                Text(if (notifAccessGranted) "Acceso activo" else "Dar acceso notif.", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
-            OutlinedButton(
-                onClick = { pickingApps = true },
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, KazevelColors.BorderStrong)
-            ) {
-                Text("Apps (${preferences.bridgeAllowedApps.size})", color = KazevelColors.TextPrimary, fontSize = 12.sp)
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        BridgeSwitchRow(
-            title = "Modo privacidad",
-            subtitle = "Oculta el texto de los mensajes en la pantalla del radio.",
-            checked = preferences.bridgePrivacyMode,
-            onCheckedChange = onTogglePrivacy
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         BridgeSwitchRow(
             title = "Permitir \"Buscar mi celular\"",
