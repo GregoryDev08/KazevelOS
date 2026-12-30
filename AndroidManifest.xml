@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.kazevel.os"
-    android:versionCode="15"
-    android:versionName="10.1">
+    android:versionCode="16"
+    android:versionName="10.2">
 
     <uses-permission android:name="android.permission.REORDER_TASKS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -20,24 +20,38 @@
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
+    <!-- Compatible con radios Android, tablets y celulares montados en el vehículo -->
+    <supports-screens
+        android:smallScreens="true"
+        android:normalScreens="true"
+        android:largeScreens="true"
+        android:xlargeScreens="true"
+        android:anyDensity="true" />
+
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
     <application
         android:name=".KazevelApp"
+        android:allowBackup="false"
         android:label="Kazevel OS"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:extractNativeLibs="true"
         android:theme="@style/LauncherTheme">
 
-        <!-- Pantalla de inicio nativa (unica con HOME + DEFAULT). Se puede fijar con
-             adb shell cmd package set-home-activity com.kazevel.os/.WebHomeActivity -->
+        <!-- Pantalla de inicio nativa (HOME + DEFAULT). Por defecto horizontal (sensorLandscape);
+             el usuario puede activar orientación adaptable (horizontal/vertical) desde Ajustes. -->
         <activity
             android:name=".WebHomeActivity"
             android:label="Kazevel OS"
             android:launchMode="singleTask"
+            android:screenOrientation="sensorLandscape"
             android:stateNotNeeded="true"
             android:excludeFromRecents="true"
             android:windowSoftInputMode="adjustPan"
-            android:configChanges="orientation|screenSize|keyboardHidden|locale">
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|locale">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
@@ -111,27 +125,9 @@
             android:name=".SppRemoteService"
             android:exported="false" />
 
-        <service
-            android:name=".NavAccessibilityService"
-            android:label="Kazevel Barra Superior (Atrás / Recientes)"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/nav_accessibility" />
-        </service>
-
-        <service
-            android:name=".MediaListener"
-            android:label="Kazevel OS"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
+        <!-- Nota: NavAccessibilityService y MediaListener se omiten en la edición pública segura
+             para evitar el bloqueo de Protección avanzada contra fraudes de Google Play Protect
+             al instalar Kazevel OS en celulares y tablets Android 14/15/16. -->
 
         <provider
             android:name=".ApkFileProvider"

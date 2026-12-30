@@ -458,13 +458,38 @@ final class SettingsDialog {
         bOut.setOnClickListener(v -> { a.prefs.setTopBarMode(LauncherPrefs.TOPBAR_OUTSIDE); paintBar.run(); TopStatusBar.update(a); });
         paintBar.run();
 
-        boolean accOk = NavAccessibilityService.isEnabledInSettings(a) || NavAccessibilityService.isRunning();
-        fullBtn(cBar, accOk ? "Accesibilidad activa (Atrás / Recientes / Split listos)"
-                : "Activar botones Atrás y Recientes (Accesibilidad)", accOk ? GREEN : AMBER, v -> {
-            try {
-                a.startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-            } catch (RuntimeException ignored) { }
+        // Tarjeta de Orientación de pantalla (Horizontal fija por defecto o Adaptable H/V para tablets/celulares)
+        LinearLayout cOri = card("Orientación de pantalla (Radio / Tablet / Celular)",
+                "Por defecto Kazevel OS abre siempre en horizontal. Activa 'Adaptable' si usas tu celular o tablet en vertical.");
+        LinearLayout rOri = row(cOri);
+        final Button bLand = pillBtn("Horizontal (fija)", GREEN, null);
+        final Button bAuto = pillBtn("Adaptable (H / V)", BLUE, null);
+        addWeighted(rOri, bLand);
+        addWeighted(rOri, bAuto);
+        final Runnable paintOri = () -> {
+            boolean lockLand = a.prefs.forceLandscape();
+            setBtnSelected(bLand, lockLand, GREEN);
+            setBtnSelected(bAuto, !lockLand, BLUE);
+        };
+        bLand.setOnClickListener(v -> {
+            a.prefs.setForceLandscape(true);
+            a.applyOrientation();
+            paintOri.run();
         });
+        bAuto.setOnClickListener(v -> {
+            a.prefs.setForceLandscape(false);
+            a.applyOrientation();
+            paintOri.run();
+            if (!ThemeConfig.STYLE_MODULAR.equals(a.prefs.themeStyle())) {
+                Toast.makeText(a, "Tip: el tema Modular Adaptive Glass se adapta mejor en vertical", Toast.LENGTH_SHORT).show();
+            }
+        });
+        paintOri.run();
+
+        // Nota de compatibilidad Play Protect
+        TextView safeNote = txt("Edición segura: compatible con Google Play Protect en celulares y tablets Android 14/15+.", 12f, false, MUTED);
+        safeNote.setPadding(0, px(6), 0, 0);
+        cBar.addView(safeNote);
 
         // Tarjeta de diagnóstico y modo Multiventana (base estilo StradaOS)
         LinearLayout cMulti = card("Multiventana y Diagnóstico (Beta)",

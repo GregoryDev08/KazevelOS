@@ -985,6 +985,15 @@ final class LauncherPrefs {
         p.edit().putBoolean("spp_remote_on", on).apply();
     }
 
+    /** Orientación: true = horizontal fija (por defecto en autos/radios), false = adaptable (horizontal o vertical). */
+    boolean forceLandscape() {
+        return p.getBoolean("force_landscape", true);
+    }
+
+    void setForceLandscape(boolean on) {
+        p.edit().putBoolean("force_landscape", on).apply();
+    }
+
     // ---------- Barra superior universal y HUD rotativo de volumen ----------
 
     static final int TOPBAR_OFF = 0;

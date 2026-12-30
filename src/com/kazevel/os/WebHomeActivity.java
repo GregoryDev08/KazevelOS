@@ -162,6 +162,7 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN);
         setContentView(R.layout.activity_web_home);
         prefs = new LauncherPrefs(this);
+        applyOrientation();
         prefs.ensureDefaultShortcuts(this);
         themeCfg = ThemeConfig.forPrefs(prefs);
         UiPalette.apply(themeCfg.styleId);
@@ -479,7 +480,30 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
         if (overlay != null) overlay.refresh();
     }
 
+    void applyOrientation() {
+        int desired = prefs.forceLandscape()
+                ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR;
+        if (getRequestedOrientation() != desired) {
+            setRequestedOrientation(desired);
+        }
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (root != null) {
+            root.post(() -> {
+                root.requestLayout();
+                TopStatusBar.update(this);
+                syncStyle();
+                applyTheme();
+            });
+        }
+    }
+
     void reloadPackAndTheme() {
+        applyOrientation();
         themeCfg = ThemeConfig.forPrefs(prefs);
         UiPalette.apply(themeCfg.styleId);
         bgNight = null;
