@@ -1,11 +1,14 @@
 #!/bin/sh
 # Compila el APK de Kazevel OS sin Gradle y opcionalmente lo instala por ADB.
 #
-#   sh build.sh            -> build/KazevelOS.apk (produccion: armeabi-v7a + arm64-v8a)
+#   sh build.sh            -> build/KazevelOS.apk y build/KazevelOS-full.apk (edicion Full)
+#   EDITION=safe sh build.sh -> build/KazevelOS-safe.apk (sin Accesibilidad/NotifListener/RECORD_AUDIO)
+#   EDITION=both sh build.sh -> compila ambas ediciones: build/KazevelOS-full.apk y build/KazevelOS-safe.apk
 #   DEV_X86=1 sh build.sh  -> incluye tambien lib/x86_64/ para probar en emulador x86_64
 #   sh build.sh install    -> compila e instala con `adb install -r` (RADIO=<ip>:5555 para Wi-Fi)
 #
 # Variables opcionales:
+#   EDITION                           full (por defecto), safe o both
 #   DEV_X86                           1 para incluir librerias nativas x86_64 en el APK (por defecto 0)
 #   ANDROID_HOME / ANDROID_SDK_ROOT   Ruta del Android SDK
 #   ANDROID_PLATFORM                  Plataforma de compilacion (por defecto android-33)
@@ -17,7 +20,19 @@ cd "$(dirname "$0")"
 
 MIN_SDK=21
 TARGET_SDK=28
+EDITION=${EDITION:-full}
 APK_NAME=KazevelOS.apk
+
+if [ "$EDITION" = "both" ]; then
+    EDITION=full sh "$0"
+    EDITION=safe sh "$0"
+    exit 0
+fi
+
+case "$EDITION" in
+    full|safe) ;;
+    *) echo "error: EDITION invalida '$EDITION' (usa full, safe o both)" >&2; exit 1 ;;
+esac
 
 die() { echo "error: $*" >&2; exit 1; }
 
@@ -188,7 +203,19 @@ for j in libs/*.jar; do
 done
 
 # ---------- Compilacion ----------
-rm -rf build && mkdir -p build/gen build/classes build/dex build/native/lib
+rm -rf build && mkdir -p build/gen build/classes build/dex build/native/lib build/out
+
+MANIFEST_FILE=AndroidManifest.xml
+if [ "$EDITION" = "safe" ]; then
+    MANIFEST_FILE=build/AndroidManifest.safe.xml
+    python -c 'import re
+src = open("AndroidManifest.xml", "r", encoding="utf-8").read()
+src = re.sub(r"\s*<uses-permission\s+android:name=\"android\.permission\.(REQUEST_INSTALL_PACKAGES|RECORD_AUDIO)\"\s*/>", "", src)
+src = re.sub(r"\s*<service\s+android:name=\"\.(NavAccessibilityService|MediaListener)\".*?</service>", "", src, flags=re.DOTALL)
+open("'"$MANIFEST_FILE"'", "w", encoding="utf-8").write(src)
+print("Manifiesto Safe generado (sin Accesibilidad, MediaListener, RECORD_AUDIO ni REQUEST_INSTALL_PACKAGES)")
+' || die "No se pudo generar el manifiesto Safe."
+fi
 
 # Prepara assets/ reescribiendo "jar:" -> "assets:" en los temas de Mapsforge
 ASSET_ARGS=""
@@ -206,7 +233,7 @@ if [ -d assets ]; then
 fi
 
 "$BT/aapt2$EXE" compile --dir res -o build/res.zip
-"$BT/aapt2$EXE" link -I "$JAR" --manifest AndroidManifest.xml \
+"$BT/aapt2$EXE" link -I "$JAR" --manifest "$MANIFEST_FILE" \
     --min-sdk-version $MIN_SDK --target-sdk-version $TARGET_SDK \
     $ASSET_ARGS \
     --java build/gen -o build/unsigned.apk build/res.zip
@@ -246,19 +273,25 @@ with zipfile.ZipFile(src, "r") as zin, zipfile.ZipFile(tmp, "w") as zout:
 os.replace(tmp, src)
 ' "$DEV_X86"
 
+OUT_EDITION="build/KazevelOS-$EDITION.apk"
 "$BT/zipalign$EXE" -p -f 4 build/unsigned.apk build/aligned.apk
 "$BT/apksigner$BAT" sign --ks "$KEYSTORE" --ks-pass "pass:$KEYSTORE_PASS" --ks-key-alias "$KEY_ALIAS" \
-    --out "build/$APK_NAME" build/aligned.apk
+    --out "$OUT_EDITION" build/aligned.apk
+mkdir -p dist
+cp -f "$OUT_EDITION" "dist/KazevelOS-$EDITION.apk"
+if [ "$EDITION" = "full" ]; then
+    cp -f "$OUT_EDITION" "build/$APK_NAME"
+fi
 
-echo "APK: build/$APK_NAME"
+echo "APK ($EDITION): $OUT_EDITION (copiado en dist/KazevelOS-$EDITION.apk)"
 
 if [ "$1" = "install" ]; then
     ADB=$SDK/platform-tools/adb$EXE
     [ -x "$ADB" ] || die "adb no encontrado. Instalalo con: sdkmanager \"platform-tools\""
     if [ -n "$RADIO" ]; then
         "$ADB" connect "$RADIO" >/dev/null 2>&1 || true
-        "$ADB" -s "$RADIO" install -r "build/$APK_NAME"
+        "$ADB" -s "$RADIO" install -r "$OUT_EDITION"
     else
-        "$ADB" install -r "build/$APK_NAME"
+        "$ADB" install -r "$OUT_EDITION"
     fi
 fi

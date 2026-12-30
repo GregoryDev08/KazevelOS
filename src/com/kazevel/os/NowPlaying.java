@@ -285,7 +285,7 @@ final class NowPlaying {
         return isPlaying(cand) && !isPlaying(cur) ? cand : cur;
     }
 
-    private void refreshSessions() {
+    void refreshSessions() {
         List<MediaController> list = null;
         try {
             list = sessions.getActiveSessions(notificationListener);

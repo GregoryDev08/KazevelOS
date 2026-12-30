@@ -486,13 +486,19 @@ final class SettingsDialog {
         });
         paintOri.run();
 
-        // Nota de compatibilidad Play Protect
-        TextView safeNote = txt("Edición segura: compatible con Google Play Protect en celulares y tablets Android 14/15+.", 12f, false, MUTED);
+        // Nota de edición actual (Full vs Safe)
+        boolean isSafe = EditionCapabilities.isSafeEdition(a);
+        TextView safeNote = txt(
+                "Edición instalada: " + EditionCapabilities.editionLabel(a)
+                        + (isSafe
+                        ? " · Sin Accesibilidad ni lectura de notificaciones (máxima compatibilidad con Play Protect)."
+                        : " · Incluye música externa, maniobras Waze/Maps, Atrás/Recientes y Pantalla Dividida."),
+                12f, false, isSafe ? AMBER : GREEN);
         safeNote.setPadding(0, px(6), 0, 0);
         cBar.addView(safeNote);
 
-        // Tarjeta de diagnóstico y modo Multiventana (base estilo StradaOS)
-        LinearLayout cMulti = card("Multiventana y Diagnóstico (Beta)",
+        // Tarjeta de diagnóstico y modo Multiventana (disponible en TODOS los temas)
+        LinearLayout cMulti = card("Multiventana y Ventana Sobrepuesta (Todos los temas)",
                 FreeformHost.capabilitySummary(a, a.prefs.freeformMode()));
         LinearLayout rMulti = row(cMulti);
         final Button mAuto = pillBtn("Automático", GREEN, null);
@@ -507,11 +513,26 @@ final class SettingsDialog {
             setBtnSelected(mOff, fm == FreeformHost.MODE_OFF, BLUE);
             setBtnSelected(mForce, fm == FreeformHost.MODE_FORCE_FREEFORM, AMBER);
         };
-        mAuto.setOnClickListener(v -> { a.prefs.setFreeformMode(FreeformHost.MODE_AUTO); paintMulti.run(); });
-        mOff.setOnClickListener(v -> { a.prefs.setFreeformMode(FreeformHost.MODE_OFF); paintMulti.run(); });
-        mForce.setOnClickListener(v -> { a.prefs.setFreeformMode(FreeformHost.MODE_FORCE_FREEFORM); paintMulti.run(); });
+        mAuto.setOnClickListener(v -> { a.prefs.setFreeformMode(FreeformHost.MODE_AUTO); paintMulti.run(); a.syncThemeWindow(); });
+        mOff.setOnClickListener(v -> { a.prefs.setFreeformMode(FreeformHost.MODE_OFF); paintMulti.run(); a.syncThemeWindow(); });
+        mForce.setOnClickListener(v -> { a.prefs.setFreeformMode(FreeformHost.MODE_FORCE_FREEFORM); paintMulti.run(); a.syncThemeWindow(); });
         paintMulti.run();
-        fullBtn(cMulti, "Probar 9.º tema: Modular Adaptive Glass", UiPalette.accent, v -> {
+        LinearLayout rMultiExtra = row(cMulti);
+        addWeighted(rMultiExtra, pillBtn("Reintentar ventanas fallidas", BLUE, v -> {
+            FreeformHost.clearFailures(a);
+            Toast.makeText(a, "Historial de ventanas libres reiniciado", Toast.LENGTH_SHORT).show();
+        }));
+        if (EditionCapabilities.hasAccessibility(a)) {
+            boolean accOn = NavAccessibilityService.isRunning();
+            addWeighted(rMultiExtra, pillBtn(accOn ? "Accesibilidad: ON" : "Activar Accesibilidad",
+                    accOn ? GREEN : AMBER, v -> {
+                        dialog.dismiss();
+                        try {
+                            a.startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                        } catch (Exception ignored) { }
+                    }));
+        }
+        fullBtn(cMulti, "Abrir tema Modular Adaptive Glass", UiPalette.accent, v -> {
             a.prefs.setThemeStyle(ThemeConfig.STYLE_MODULAR);
             a.reloadPackAndTheme();
             dialog.dismiss();
@@ -1458,15 +1479,21 @@ final class SettingsDialog {
             cs.addView(item, lpIt);
         }
 
-        boolean notifOk = isNotificationListenerEnabled();
-        LinearLayout c2 = card("Permiso de reproductor multimedia",
-                "Muestra carátulas y controla Spotify u otras apps desde el inicio.");
-        c2.addView(badge(notifOk ? "Estado: CONCEDIDO" : "Estado: PENDIENTE DE ACTIVAR",
-                notifOk ? GREEN : RED));
-        fullBtn(c2, "Configurar acceso a notificaciones", notifOk ? GREEN : AMBER, v -> {
-            dialog.dismiss();
-            a.openNotificationListenerSettings();
-        });
+        if (EditionCapabilities.hasNotifListener(a)) {
+            boolean notifOk = isNotificationListenerEnabled();
+            LinearLayout c2 = card("Permiso de reproductor multimedia y navegación",
+                    "Muestra carátulas, controla Spotify/YouTube Music y lee la próxima maniobra de Waze o Google Maps.");
+            c2.addView(badge(notifOk ? "Estado: CONCEDIDO" : "Estado: PENDIENTE DE ACTIVAR",
+                    notifOk ? GREEN : RED));
+            fullBtn(c2, "Configurar acceso a notificaciones", notifOk ? GREEN : AMBER, v -> {
+                dialog.dismiss();
+                a.openNotificationListenerSettings();
+            });
+        } else {
+            LinearLayout c2 = card("Permiso de reproductor multimedia (Edición Safe)",
+                    "La edición Safe omite el acceso a notificaciones para evitar bloqueos estrictos de Play Protect. Instala Kazevel OS Full para carátulas externas y maniobras Waze/Maps.");
+            c2.addView(badge("Edición Safe · No incluido", AMBER));
+        }
 
         // Control Remoto Bluetooth SPP (volumen MCU y apps desde el celular)
         LinearLayout cSpp = card("Control Remoto Bluetooth (SPP)",

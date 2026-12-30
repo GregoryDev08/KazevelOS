@@ -34,3 +34,5 @@ KazevelAir/build/
 KazevelAir/.gradle/
 KazevelAir/.kotlin/
 KazevelAir/app/build/
+
+dist/

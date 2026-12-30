@@ -782,12 +782,20 @@ final class TopStatusBar implements PhoneBridgeStore.Listener {
     }
 
     private void doBack() {
+        if (!EditionCapabilities.hasAccessibility(ctx)) {
+            Toast.makeText(ctx, "Función Atrás disponible en Kazevel OS Full", Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (!NavAccessibilityService.back()) {
             Toast.makeText(ctx, "Activa Accesibilidad de Kazevel OS para usar Atrás", Toast.LENGTH_SHORT).show();
         }
     }
 
     private void doRecents() {
+        if (!EditionCapabilities.hasAccessibility(ctx)) {
+            Toast.makeText(ctx, "Función Recientes disponible en Kazevel OS Full", Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (!NavAccessibilityService.recents()) {
             Toast.makeText(ctx, "Activa Accesibilidad de Kazevel OS para usar Recientes", Toast.LENGTH_SHORT).show();
         }
