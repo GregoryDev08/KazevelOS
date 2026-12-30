@@ -18,10 +18,10 @@
   </p>
 
   <p>
-    <a href="https://gregorydev08.github.io/KazevelOS/"><strong>🌐 Portal Oficial</strong></a> &nbsp;·&nbsp;
-    <a href="https://github.com/GregoryDev08/KazevelOS/releases/tag/v10.0"><strong>⬇ Descargar Kazevel OS</strong></a> &nbsp;·&nbsp;
-    <a href="https://github.com/GregoryDev08/KazevelOS/releases/tag/air-v1.0.0"><strong>⬇ Descargar Kazevel Air</strong></a> &nbsp;·&nbsp;
-    <a href="https://wa.me/593999773926"><strong>💬 Soporte</strong></a>
+    <a href="https://kazevel-web.vercel.app"><strong>🌐 Portal Oficial</strong></a> &nbsp;·&nbsp;
+    <a href="https://kazevel-web.vercel.app/descargas"><strong>⬇ Descargas</strong></a> &nbsp;·&nbsp;
+    <a href="https://kazevel-web.vercel.app/planes"><strong>✨ Planes</strong></a> &nbsp;·&nbsp;
+    <a href="https://kazevel-web.vercel.app/soporte"><strong>💬 Soporte</strong></a>
   </p>
 
 </div>
@@ -99,7 +99,7 @@
 - **Desarrollador:** GreSoft Automotive · Latacunga, Ecuador
 - **WhatsApp:** [+593 99 977 3926](https://wa.me/593999773926)
 - **Correo:** [gtipan393@gmail.com](mailto:gtipan393@gmail.com)
-- **Portal oficial:** [gregorydev08.github.io/KazevelOS](https://gregorydev08.github.io/KazevelOS/)
+- **Portal oficial:** [kazevel-web.vercel.app](https://kazevel-web.vercel.app)
 
 ---
 
