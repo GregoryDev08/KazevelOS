@@ -781,6 +781,7 @@ public class SppRemoteService extends Service implements NowPlaying.Listener {
             o.put("odoKm", Odometer.currentKm(this));
             o.put("fuelLiters", Math.round(prefs.liters() * 10f) / 10f);
             o.put("rangeKm", prefs.estimatedRangeKm());
+            o.put("speedKmh", Odometer.lastSpeedKmh());
             o.put("version", RemoteManager.currentVersionName(this));
         } catch (Exception e) {
             Log.w(TAG, "Error armando status SPP", e);

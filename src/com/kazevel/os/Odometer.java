@@ -38,6 +38,11 @@ public class Odometer extends Service implements LocationListener {
     private static final float FLUSH_METERS = 10f;
     private static final long FLUSH_EVERY_MS = 3000;
     private static final long STALE_FIX_MS = 6000;
+    private static volatile int currentSpeedKmh;
+
+    static int lastSpeedKmh() {
+        return currentSpeedKmh;
+    }
 
     private LocationManager lm;
     private Location last;          // ultimo fix aceptado para el odometro
@@ -94,6 +99,7 @@ public class Odometer extends Service implements LocationListener {
         // SCV: siempre, con la velocidad real (GPS o distancia/tiempo), antes de cualquier filtro del odometro.
         float kmhNow = SpeedVolume.speedKmh(l, lastAny);
         lastAny = l;
+        currentSpeedKmh = kmhNow < 3f ? 0 : Math.round(kmhNow);
         SpeedVolume.get(this).onSpeed(kmhNow < 3f ? 0f : kmhNow);
 
         if (!l.hasAccuracy() || l.getAccuracy() > MAX_ACCURACY_M) return;
