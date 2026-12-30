@@ -88,14 +88,14 @@ final class AlarmHomeWidget extends LinearLayout implements SppRemoteService.Ala
     }
 
     void attach() {
-        SppRemoteService.setAlarmStateListener(this);
+        SppRemoteService.addAlarmStateListener(this);
         applyTheme(activity.prefs.themeStyle());
         updateAvailability(SppRemoteService.alarmReady());
         syncVisibility();
     }
 
     void detach() {
-        SppRemoteService.setAlarmStateListener(null);
+        SppRemoteService.removeAlarmStateListener(this);
         handler.removeCallbacksAndMessages(null);
     }
 

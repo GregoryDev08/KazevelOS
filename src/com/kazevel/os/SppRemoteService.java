@@ -55,7 +55,8 @@ public class SppRemoteService extends Service implements NowPlaying.Listener {
 
     private static volatile boolean alarmReady;
     private static volatile String alarmReason = "Alarma Bluetooth desactivada";
-    private static volatile AlarmStateListener alarmStateListener;
+    private static final java.util.concurrent.CopyOnWriteArrayList<AlarmStateListener> alarmStateListeners =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
     private static volatile CallStateListener callStateListener;
 
     interface CallStateListener {
@@ -68,8 +69,20 @@ public class SppRemoteService extends Service implements NowPlaying.Listener {
     private static final java.util.concurrent.ExecutorService alarmTx =
             java.util.concurrent.Executors.newSingleThreadExecutor();
 
+    static void addAlarmStateListener(AlarmStateListener listener) {
+        if (listener != null && !alarmStateListeners.contains(listener)) {
+            alarmStateListeners.add(listener);
+        }
+    }
+
+    static void removeAlarmStateListener(AlarmStateListener listener) {
+        if (listener != null) alarmStateListeners.remove(listener);
+    }
+
+    /** Compatibilidad: reemplaza únicamente el listener de tipo legado si se llama directamente. */
     static void setAlarmStateListener(AlarmStateListener listener) {
-        alarmStateListener = listener;
+        if (listener == null) return;
+        addAlarmStateListener(listener);
     }
 
     static String alarmStatusReason() {
@@ -168,8 +181,11 @@ public class SppRemoteService extends Service implements NowPlaying.Listener {
         final boolean ready = alarmReady();
         final String reason = alarmStatusReason();
         main.post(() -> {
-            AlarmStateListener l = alarmStateListener;
-            if (l != null) l.onAlarmStateChanged(ready, reason);
+            for (AlarmStateListener l : alarmStateListeners) {
+                try {
+                    l.onAlarmStateChanged(ready, reason);
+                } catch (Throwable ignored) { }
+            }
         });
     }
 
