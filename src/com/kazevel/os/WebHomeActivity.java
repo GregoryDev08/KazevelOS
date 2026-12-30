@@ -160,6 +160,7 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        FullscreenHelper.apply(this);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN);
         setContentView(R.layout.activity_web_home);
         prefs = new LauncherPrefs(this);
@@ -1632,6 +1633,7 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
     @Override
     protected void onResume() {
         super.onResume();
+        FullscreenHelper.apply(this);
         nowPlaying.addListener(this);
         resumed = true;
         if (pendingPromptAt != 0 && SystemClock.elapsedRealtime() - pendingPromptAt < 120_000) {
@@ -1789,6 +1791,12 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
             themeWindow = null;
         }
         if (miniMap != null) miniMap.onDestroy();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) FullscreenHelper.apply(this);
     }
 
     @Override

@@ -30,9 +30,22 @@ public abstract class DashActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        FullscreenHelper.apply(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         prefs = new LauncherPrefs(this);
         UiPalette.apply(prefs.themeStyle());
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        FullscreenHelper.apply(this);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) FullscreenHelper.apply(this);
     }
 
     /** Pagina vertical sobre el arte de fondo. {@code overArt} permite meter una capa entre fondo y contenido. */

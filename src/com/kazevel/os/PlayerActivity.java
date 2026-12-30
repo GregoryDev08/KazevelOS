@@ -78,6 +78,7 @@ public class PlayerActivity extends Activity implements LocalPlayer.Listener {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        FullscreenHelper.apply(this);
         UiPalette.apply(new LauncherPrefs(this).themeStyle());
         player = LocalPlayer.get(this);
         setContentView(root = build());
@@ -98,10 +99,17 @@ public class PlayerActivity extends Activity implements LocalPlayer.Listener {
     @Override
     protected void onResume() {
         super.onResume();
+        FullscreenHelper.apply(this);
         player.addListener(this);
         rebuild();
         onPlayerChanged();
         handler.post(tick);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) FullscreenHelper.apply(this);
     }
 
     @Override

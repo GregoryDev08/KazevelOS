@@ -57,6 +57,7 @@ public class MapActivity extends Activity implements NavState.Listener, Location
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        FullscreenHelper.apply(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         prefs = new LauncherPrefs(this);
         UiPalette.apply(prefs.themeStyle());
@@ -70,11 +71,18 @@ public class MapActivity extends Activity implements NavState.Listener, Location
     @Override
     protected void onResume() {
         super.onResume();
+        FullscreenHelper.apply(this);
         nav.addListener(this);
         map.onResume();
         startGps();
         showTab(tab);
         onNavChanged();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) FullscreenHelper.apply(this);
     }
 
     @Override

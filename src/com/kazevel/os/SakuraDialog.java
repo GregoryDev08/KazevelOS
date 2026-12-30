@@ -226,7 +226,14 @@ final class SakuraDialog {
     }
 
     void show() {
-        if (!act.isFinishing()) dialog.show();
+        if (act.isFinishing()) return;
+        Window w = dialog.getWindow();
+        if (w != null) w.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+        dialog.show();
+        if (w != null) {
+            FullscreenHelper.apply(w);
+            w.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+        }
     }
 
     void dismiss() {
