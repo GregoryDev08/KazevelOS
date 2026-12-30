@@ -17,11 +17,27 @@ android {
         applicationId = "com.kazevel.air"
         minSdk = 24
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
 
         vectorDrawables {
             useSupportLibrary = true
+        }
+    }
+
+    flavorDimensions += "edition"
+    productFlavors {
+        create("full") {
+            dimension = "edition"
+            buildConfigField("String", "EDITION", "\"full\"")
+            buildConfigField("boolean", "HAS_NOTIF_LISTENER", "true")
+            buildConfigField("boolean", "HAS_CALL_BRIDGE", "true")
+        }
+        create("safe") {
+            dimension = "edition"
+            buildConfigField("String", "EDITION", "\"safe\"")
+            buildConfigField("boolean", "HAS_NOTIF_LISTENER", "false")
+            buildConfigField("boolean", "HAS_CALL_BRIDGE", "false")
         }
     }
 

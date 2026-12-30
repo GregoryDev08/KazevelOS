@@ -95,6 +95,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        com.kazevel.air.data.PhoneNotificationListener.rebindIfNeeded(this)
         viewModel.onResumeCheck()
     }
 

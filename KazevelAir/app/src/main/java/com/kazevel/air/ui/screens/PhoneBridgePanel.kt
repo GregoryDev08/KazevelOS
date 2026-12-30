@@ -1,7 +1,14 @@
 package com.kazevel.air.ui.screens
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import com.kazevel.air.BuildConfig
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -197,8 +204,32 @@ fun PhoneBridgeSettings(
     onRequestLocationPermission: () -> Unit
 ) {
     val context = LocalContext.current
-    val notifAccessGranted = remember(preferences.bridgeNotifications) {
-        PhoneNotificationListener.isPermissionGranted(context)
+    val hasNotifListenerFeature = BuildConfig.HAS_NOTIF_LISTENER
+    val hasCallBridgeFeature = BuildConfig.HAS_CALL_BRIDGE
+    var notifAccessGranted by remember {
+        mutableStateOf(PhoneNotificationListener.isPermissionGranted(context))
+    }
+    var callPermsGranted by remember {
+        mutableStateOf(
+            hasCallBridgeFeature &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) ==
+                PackageManager.PERMISSION_GRANTED &&
+                (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.ANSWER_PHONE_CALLS) ==
+                    PackageManager.PERMISSION_GRANTED)
+        )
+    }
+    val callPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        val phoneOk = results[Manifest.permission.READ_PHONE_STATE] == true ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) ==
+            PackageManager.PERMISSION_GRANTED
+        val ansOk = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            results[Manifest.permission.ANSWER_PHONE_CALLS] == true ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ANSWER_PHONE_CALLS) ==
+            PackageManager.PERMISSION_GRANTED
+        callPermsGranted = phoneOk && ansOk
     }
     val locGranted = remember(preferences.bridgeAutoPark) {
         ParkingTracker.hasLocationPermission(context)
@@ -222,22 +253,110 @@ fun PhoneBridgeSettings(
                 )
             }
             StatusPill(
-                label = "Seguro",
-                accent = KazevelColors.Emerald,
+                label = if (hasNotifListenerFeature) {
+                    if (notifAccessGranted) "Full" else "Permiso"
+                } else "Safe",
+                accent = if (!hasNotifListenerFeature || notifAccessGranted) {
+                    KazevelColors.Emerald
+                } else KazevelColors.Amber,
                 showDot = true
             )
         }
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        Text(
-            text = "Para evitar bloqueos de Google Play Protect en Android 14/15+, esta edición no solicita acceso de lectura a notificaciones, SMS ni llamadas.",
-            color = KazevelColors.TextMuted,
-            fontSize = 11.5.sp,
-            lineHeight = 16.sp
-        )
+        if (hasNotifListenerFeature) {
+            BridgeSwitchRow(
+                title = "Reenviar notificaciones al radio",
+                subtitle = "WhatsApp, Telegram, SMS y Gmail con lectura en voz alta y respuestas rápidas.",
+                checked = preferences.bridgeNotifications,
+                onCheckedChange = { enabled ->
+                    onToggleNotifications(enabled)
+                    notifAccessGranted = PhoneNotificationListener.isPermissionGranted(context)
+                    if (enabled && !notifAccessGranted) {
+                        runCatching {
+                            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        }
+                    }
+                }
+            )
 
-        Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
+
+            BridgeSwitchRow(
+                title = "Modo privacidad en el radio",
+                subtitle = "Muestra solo el remitente o app, ocultando el texto del mensaje.",
+                checked = preferences.bridgePrivacyMode,
+                onCheckedChange = onTogglePrivacy
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { pickingApps = true },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, KazevelColors.BorderStrong)
+                ) {
+                    Text(
+                        "Apps (${preferences.bridgeAllowedApps.size})",
+                        color = KazevelColors.TextPrimary,
+                        fontSize = 12.sp
+                    )
+                }
+                if (!notifAccessGranted) {
+                    Button(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = KazevelColors.Amber.copy(alpha = 0.2f),
+                            contentColor = KazevelColors.Amber
+                        )
+                    ) {
+                        Text("Activar acceso", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            if (hasCallBridgeFeature && !callPermsGranted) {
+                Spacer(modifier = Modifier.height(6.dp))
+                OutlinedButton(
+                    onClick = {
+                        val perms = mutableListOf(Manifest.permission.READ_PHONE_STATE)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            perms.add(Manifest.permission.ANSWER_PHONE_CALLS)
+                        }
+                        callPermLauncher.launch(perms.toTypedArray())
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, KazevelColors.Emerald.copy(alpha = 0.5f))
+                ) {
+                    Text(
+                        "Activar banner y control de llamadas en el radio",
+                        color = KazevelColors.Emerald,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+        } else {
+            Text(
+                text = "Edición Safe (Play Protect): no solicita permisos de notificaciones ni llamadas. Para ver mensajes y contestar llamadas en el radio, instala Kazevel Air Full.",
+                color = KazevelColors.TextMuted,
+                fontSize = 11.5.sp,
+                lineHeight = 16.sp
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+        }
 
         BridgeSwitchRow(
             title = "Permitir \"Buscar mi celular\"",

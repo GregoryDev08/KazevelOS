@@ -6,13 +6,19 @@ import android.app.RemoteInput
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import com.kazevel.air.BuildConfig
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 data class AllowedNotifApp(
     val pkg: String,
@@ -64,17 +70,42 @@ class PhoneNotificationListener : NotificationListenerService() {
 
         @Volatile
         private var instance: PhoneNotificationListener? = null
+        private val rebindAsked = AtomicBoolean(false)
+        private val lastRebindAt = AtomicLong(0L)
+
+        val isConnected: Boolean get() = instance != null
 
         @Volatile
         var prefsSnapshot: UserPreferences = UserPreferences()
 
         fun isPermissionGranted(context: Context): Boolean {
+            if (!BuildConfig.HAS_NOTIF_LISTENER) return false
             val flat = Settings.Secure.getString(
                 context.contentResolver,
                 "enabled_notification_listeners"
             ) ?: return false
             val target = ComponentName(context, PhoneNotificationListener::class.java).flattenToString()
             return flat.split(':').any { it.equals(target, ignoreCase = true) }
+        }
+
+        fun rebindIfNeeded(context: Context) {
+            if (!BuildConfig.HAS_NOTIF_LISTENER || isConnected || !isPermissionGranted(context)) return
+            if (!rebindAsked.compareAndSet(false, true)) return
+            val app = context.applicationContext
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (!isConnected) requestRebindSafe(app)
+            }, 5_000L)
+        }
+
+        private fun requestRebindSafe(context: Context) {
+            if (!BuildConfig.HAS_NOTIF_LISTENER || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
+            val now = SystemClock.elapsedRealtime()
+            val prev = lastRebindAt.get()
+            if (prev != 0L && now - prev < 60_000L) return
+            if (!lastRebindAt.compareAndSet(prev, now)) return
+            runCatching {
+                requestRebind(ComponentName(context, PhoneNotificationListener::class.java))
+            }
         }
 
         fun sendQuickReply(context: Context, key: String, text: String): Pair<Boolean, String> {
@@ -114,6 +145,7 @@ class PhoneNotificationListener : NotificationListenerService() {
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
         if (instance === this) instance = null
+        requestRebindSafe(this)
     }
 
     override fun onDestroy() {

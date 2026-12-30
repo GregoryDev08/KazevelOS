@@ -1,13 +1,18 @@
 package com.kazevel.air.data
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.net.Uri
 import android.os.Build
 import android.telecom.TelecomManager
+import androidx.core.content.ContextCompat
+import com.kazevel.air.BuildConfig
 import org.json.JSONObject
 
 /**
@@ -54,14 +59,52 @@ object PhoneUtilitiesHelper {
         }
     }
 
+    @SuppressLint("MissingPermission")
     @Suppress("DEPRECATION")
     fun answerCall(context: Context): Pair<Boolean, String> {
-        return false to "No disponible en la edición segura (Play Protect)"
+        if (!BuildConfig.HAS_CALL_BRIDGE) {
+            return false to "Disponible en Kazevel Air Full"
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return false to "Requiere Android 8.0 o superior"
+        }
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ANSWER_PHONE_CALLS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            return false to "Concede el permiso de llamadas en Kazevel Air Full"
+        }
+        val tm = context.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
+            ?: return false to "Servicio de llamadas no disponible"
+        return try {
+            tm.acceptRingingCall()
+            true to "Contestando llamada…"
+        } catch (e: Exception) {
+            false to "No se pudo contestar: ${e.message ?: "error"}"
+        }
     }
 
+    @SuppressLint("MissingPermission")
     @Suppress("DEPRECATION")
     fun endCall(context: Context): Pair<Boolean, String> {
-        return false to "No disponible en la edición segura (Play Protect)"
+        if (!BuildConfig.HAS_CALL_BRIDGE) {
+            return false to "Disponible en Kazevel Air Full"
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            return false to "Requiere Android 9.0 o superior"
+        }
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ANSWER_PHONE_CALLS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            return false to "Concede el permiso de llamadas en Kazevel Air Full"
+        }
+        val tm = context.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
+            ?: return false to "Servicio de llamadas no disponible"
+        return try {
+            if (tm.endCall()) true to "Llamada finalizada"
+            else false to "No hay llamada activa"
+        } catch (e: Exception) {
+            false to "No se pudo colgar: ${e.message ?: "error"}"
+        }
     }
 
     fun dialNumber(context: Context, number: String): Pair<Boolean, String> {
