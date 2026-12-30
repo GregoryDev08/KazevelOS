@@ -41,6 +41,13 @@ final class ThemeWindowController implements FreeformHost.HostCallbacks {
     private boolean enabled;
     private boolean active;
 
+    private final View.OnLayoutChangeListener anchorLayoutListener =
+            (v, l, t, r, b, ol, ot, or, ob) -> {
+                if (l != ol || t != ot || r != or || b != ob) {
+                    scheduleReposition();
+                }
+            };
+
     private final Runnable repositionTask = new Runnable() {
         @Override
         public void run() {
@@ -83,7 +90,14 @@ final class ThemeWindowController implements FreeformHost.HostCallbacks {
     }
 
     void attach(ViewGroup root, View anchor, boolean shouldEnable, String styleId) {
+        if (this.anchorView != null && this.anchorView != anchor) {
+            this.anchorView.removeOnLayoutChangeListener(anchorLayoutListener);
+        }
         this.anchorView = anchor;
+        if (this.anchorView != null) {
+            this.anchorView.removeOnLayoutChangeListener(anchorLayoutListener);
+            this.anchorView.addOnLayoutChangeListener(anchorLayoutListener);
+        }
         this.enabled = shouldEnable && anchor != null
                 && a.prefs.freeformMode() != FreeformHost.MODE_OFF;
 
@@ -131,7 +145,8 @@ final class ThemeWindowController implements FreeformHost.HostCallbacks {
     }
 
     private void positionChip() {
-        if (!enabled || anchorView == null || anchorView.getWidth() <= 0 || chip.getParent() == null) {
+        if (!enabled || anchorView == null || anchorView.getWidth() < 80 || anchorView.getHeight() < 50
+                || chip.getParent() == null) {
             return;
         }
         View parent = (View) chip.getParent();
@@ -142,11 +157,12 @@ final class ThemeWindowController implements FreeformHost.HostCallbacks {
 
         int relX = aLoc[0] - pLoc[0];
         int relY = aLoc[1] - pLoc[1];
-        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) chip.getLayoutParams();
         int estW = chip.getWidth() > 0 ? chip.getWidth() : px(72);
-        lp.leftMargin = Math.max(px(6), relX + anchorView.getWidth() - estW - px(8));
-        lp.topMargin = Math.max(px(6), relY + px(8));
-        chip.setLayoutParams(lp);
+        // Usa setX/setY porque PctLayout coloca los hijos sin tag en (0,0) e ignora margins.
+        float targetX = Math.max(relX + px(6), relX + anchorView.getWidth() - estW - px(8));
+        float targetY = Math.max(px(4), relY + px(8));
+        chip.setX(targetX);
+        chip.setY(targetY);
         chip.bringToFront();
     }
 
@@ -202,6 +218,10 @@ final class ThemeWindowController implements FreeformHost.HostCallbacks {
     }
 
     void destroy() {
+        if (anchorView != null) {
+            anchorView.removeOnLayoutChangeListener(anchorLayoutListener);
+            anchorView = null;
+        }
         handler.removeCallbacksAndMessages(null);
         freeform.destroy();
     }

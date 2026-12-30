@@ -358,17 +358,24 @@ public class SppRemoteService extends Service implements NowPlaying.Listener {
                 continue;
             }
             try {
-                serverSocket = adapter.listenUsingRfcommWithServiceRecord(SERVICE_NAME, SPP_UUID);
+                BluetoothServerSocket localServer = adapter.listenUsingRfcommWithServiceRecord(SERVICE_NAME, SPP_UUID);
+                serverSocket = localServer;
+                if (localServer == null) {
+                    sleepQuiet(3000);
+                    continue;
+                }
                 updateStatus("Esperando conexión SPP (" + SERVICE_NAME + ")", "");
                 while (alive) {
-                    BluetoothSocket sock = serverSocket.accept();
+                    BluetoothServerSocket srv = serverSocket;
+                    if (srv == null) break;
+                    BluetoothSocket sock = srv.accept();
                     handleClient(sock);
                 }
             } catch (SecurityException se) {
                 updateStatus("Permiso Bluetooth denegado", "");
                 Log.w(TAG, "Permiso BT denegado en acceptLoop", se);
                 return;
-            } catch (IOException e) {
+            } catch (IOException | NullPointerException e) {
                 if (alive) {
                     updateStatus("Canal SPP no disponible en este hardware: " + e.getMessage(), "");
                     Log.w(TAG, "listen/accept fallo", e);

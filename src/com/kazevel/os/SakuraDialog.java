@@ -88,7 +88,7 @@ final class SakuraDialog {
         Window w = dialog.getWindow();
         if (w != null) {
             w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN);
+            w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
             w.setLayout((int) (dm.widthPixels * widthFraction), WindowManager.LayoutParams.WRAP_CONTENT);
             w.setDimAmount(0.65f);
         }
