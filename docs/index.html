@@ -4,42 +4,182 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Kazevel OS &amp; Air · GreSoft Automotive</title>
-  <meta http-equiv="refresh" content="0; url=./panel/" />
+  <link rel="icon" type="image/png" href="./assets/kazevel_os_logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
   <style>
+    :root {
+      --bg: #060a12;
+      --surface: rgba(13, 20, 34, 0.84);
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --crimson: #ff2a54;
+      --cyan: #00e5ff;
+      --emerald: #10b981;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      margin: 0;
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(255, 42, 84, 0.16), transparent 42%),
+        radial-gradient(circle at 85% 20%, rgba(0, 229, 255, 0.14), transparent 42%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.55;
       min-height: 100vh;
-      display: grid;
-      place-items: center;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: #070b14;
-      color: #f8fafc;
     }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 20px 64px; }
+    header {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding-bottom: 22px; border-bottom: 1px solid var(--border); flex-wrap: wrap;
+    }
+    .nav-brand { display: flex; align-items: center; gap: 12px; }
+    .nav-brand img { width: 42px; height: 42px; border-radius: 10px; border: 1px solid rgba(255, 42, 84, 0.4); }
+    .nav-brand strong { font-size: 1.15rem; letter-spacing: 0.04em; }
+    .nav-brand span { display: block; font-size: 0.72rem; color: var(--muted); font-family: "JetBrains Mono", monospace; }
+    .nav-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 10px 18px; border-radius: 11px; text-decoration: none; font-weight: 700;
+      font-size: 0.88rem; transition: transform .15s, opacity .15s, border-color .2s;
+      border: 1px solid transparent;
+    }
+    .btn:hover { transform: translateY(-1px); opacity: 0.94; }
+    .btn-cyan { background: var(--cyan); color: #041016; }
+    .btn-crimson { background: rgba(255, 42, 84, 0.16); color: #ff8aa2; border-color: rgba(255, 42, 84, 0.5); }
+    .btn-ghost { background: var(--surface); color: var(--text); border-color: var(--border); }
+
+    .hero { text-align: center; padding: 48px 0 28px; }
+    .kicker {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 14px; border-radius: 999px;
+      font-family: "JetBrains Mono", monospace; font-size: 0.72rem; font-weight: 700;
+      letter-spacing: 0.08em; color: var(--cyan);
+      background: rgba(0, 229, 255, 0.1); border: 1px solid rgba(0, 229, 255, 0.3);
+      margin-bottom: 18px;
+    }
+    h1 { font-size: clamp(2rem, 4.5vw, 3.3rem); font-weight: 800; letter-spacing: -0.02em; }
+    .grad-os { color: #ff6b8a; }
+    .grad-air { color: #5ceeff; }
+    .hero p { max-width: 720px; margin: 14px auto 26px; color: var(--muted); font-size: 1.05rem; }
+    .cta-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 34px; }
+
+    .hero-img {
+      width: 100%; border-radius: 20px; border: 1px solid var(--border);
+      box-shadow: 0 24px 60px rgba(0,0,0,0.55); display: block;
+    }
+
+    .brand-banner {
+      width: 100%; margin-top: 28px; border-radius: 20px;
+      border: 1px solid var(--border); display: block;
+    }
+
+    .section-title { text-align: center; margin: 54px 0 22px; }
+    .section-title h2 { font-size: 1.65rem; font-weight: 800; }
+    .section-title p { color: var(--muted); margin-top: 4px; font-size: 0.95rem; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
     .card {
-      text-align: center;
-      padding: 28px 32px;
-      border-radius: 18px;
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid rgba(56, 189, 248, 0.25);
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      padding: 24px; backdrop-filter: blur(12px);
     }
-    a {
-      display: inline-block;
-      margin-top: 14px;
-      padding: 10px 18px;
-      border-radius: 10px;
-      background: #00e5ff;
-      color: #060a12;
-      font-weight: 700;
-      text-decoration: none;
+    .card.os { border-top: 3px solid var(--crimson); }
+    .card.air { border-top: 3px solid var(--cyan); }
+    .card-head { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+    .card-head img { width: 54px; height: 54px; border-radius: 14px; border: 1px solid var(--border); }
+    .card-head h3 { font-size: 1.25rem; font-weight: 800; }
+    .card-head small { color: var(--muted); font-family: "JetBrains Mono", monospace; font-size: 0.74rem; }
+    .feat-list { list-style: none; display: grid; gap: 9px; font-size: 0.9rem; color: #dbeafe; }
+    .feat-list li strong { color: #fff; }
+
+    footer {
+      margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--border);
+      text-align: center; color: var(--muted); font-size: 0.84rem;
     }
+    footer strong { color: #f8fafc; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>Kazevel OS &amp; Air</h1>
-    <p>Redirigiendo al Centro de Control OTA · GreSoft Automotive</p>
-    <a href="./panel/">Abrir Panel</a>
+  <div class="wrap">
+    <header>
+      <div class="nav-brand">
+        <img src="./assets/kazevel_os_logo.png" alt="Kazevel OS" />
+        <div>
+          <strong>KAZEVEL</strong>
+          <span>by GreSoft Automotive</span>
+        </div>
+      </div>
+      <div class="nav-actions">
+        <a class="btn btn-ghost" href="https://github.com/GregoryDev08/KazevelOS" target="_blank" rel="noopener">GitHub</a>
+        <a class="btn btn-cyan" href="./panel/">Centro de Control OTA →</a>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div class="kicker">ECOSISTEMA AUTOMOTRIZ · IDENTIDAD UNIFICADA</div>
+      <h1><span class="grad-os">Kazevel OS</span> &amp; <span class="grad-air">Kazevel Air</span></h1>
+      <p>
+        Nacido de la fusión entre <em>Kaze</em> (風, viento) y <em>Vel</em> (velocidad).
+        Una cabina deportiva digital para tu radio Android conectada de forma inalámbrica
+        con tu teléfono para notificaciones, control de audio, viajes, modo Valet y alarma BLE opcional.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-cyan" href="./panel/">Abrir Panel OTA</a>
+        <a class="btn btn-crimson" href="https://github.com/GregoryDev08/KazevelOS/releases/tag/v10.0" target="_blank" rel="noopener">⬇ Kazevel OS v10.0</a>
+        <a class="btn btn-ghost" href="https://github.com/GregoryDev08/KazevelOS/releases/tag/air-v1.0.0" target="_blank" rel="noopener">⬇ Kazevel Air v1.0.0</a>
+      </div>
+      <img class="hero-img" src="./assets/kazevel_ecosystem_hero.webp" alt="Ecosistema Kazevel OS y Kazevel Air" />
+      <img class="brand-banner" src="./assets/kazevel_identity_banner.png" alt="Sistema de Identidad Unificado Kazevel" />
+    </section>
+
+    <div class="section-title">
+      <h2>Dos piezas, una sola arquitectura</h2>
+      <p>Diseñadas con la misma geometría 3D en titanio cepillado y código de color funcional</p>
+    </div>
+
+    <div class="grid-2">
+      <article class="card os">
+        <div class="card-head">
+          <img src="./assets/kazevel_os_logo.png" alt="Kazevel OS" />
+          <div>
+            <h3>Kazevel OS</h3>
+            <small>com.kazevel.os · Carmesí #FF2A54 · Universal 28.99 MB</small>
+          </div>
+        </div>
+        <ul class="feat-list">
+          <li><strong>9 temas visuales</strong> incluyendo <em>Modular Adaptive Glass</em> con drag &amp; drop, día/noche y acento personalizable.</li>
+          <li><strong>Multiventana real:</strong> <code>FreeformHost</code> (API 28+) y fallback a Pantalla Dividida (API 24–27).</li>
+          <li><strong>Barra Liquid Glass:</strong> navegación cómoda e indicadores dinámicos (USB, campana, batería del móvil, BT, Wi-Fi, GPS).</li>
+          <li><strong>Reloj y herramientas:</strong> hora local HH:mm:ss, cronómetro con vueltas y temporizador.</li>
+          <li><strong>Viajes, Modo Valet y Mantenimiento:</strong> historial GPS, PIN de 4 dígitos y recordatorios por voz + notificación.</li>
+          <li><strong>Voces neurales ligeras:</strong> descarga automática al conectar a internet + actualizaciones OTA.</li>
+        </ul>
+      </article>
+
+      <article class="card air">
+        <div class="card-head">
+          <img src="./assets/kazevel_air_logo.png" alt="Kazevel Air" />
+          <div>
+            <h3>Kazevel Air</h3>
+            <small>com.kazevel.air · Cian #00E5FF · Kotlin / Compose</small>
+          </div>
+        </div>
+        <ul class="feat-list">
+          <li><strong>Control inalámbrico SPP:</strong> volumen MCU, fuentes, reproducción, FM/AM y lanzamiento de apps.</li>
+          <li><strong>Puente de notificaciones y llamadas:</strong> lectura en voz alta, respuestas rápidas y favoritos.</li>
+          <li><strong>Estacionamiento automático:</strong> guarda la ubicación GPS al desconectar Bluetooth + compartir destinos desde Maps/Waze.</li>
+          <li><strong>Respaldo y telemetría remota:</strong> edita odómetro/combustible y sincroniza copias desde tu celular.</li>
+          <li><strong>Widgets de pantalla de inicio:</strong> <em>MyCarWidget</em> (odómetro, gasolina, parking) y <em>AlarmCompactWidget</em>.</li>
+          <li><strong>Alarma vehicular BLE opcional:</strong> desactivada por defecto, compatible con módulos <em>Car-Alarm</em> (<code>0xFFF0</code>).</li>
+        </ul>
+      </article>
+    </div>
+
+    <footer>
+      <p><strong>Kazevel OS &amp; Kazevel Air</strong> · Desarrollado por <strong>GreSoft Automotive</strong> · Latacunga, Ecuador</p>
+    </footer>
   </div>
-  <script>location.replace("./panel/");</script>
 </body>
 </html>

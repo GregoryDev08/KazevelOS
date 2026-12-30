@@ -1,13 +1,13 @@
 /* ============================================================================
-   GreSoft Automotive · Centro de Control OTA y Flota
-   Estilos separados para despliegue limpio en GitHub Pages
+   Kazevel OS & Air · Centro de Control OTA · GreSoft Automotive
+   Identidad unificada: Obsidiana + Carmesí (#FF2A54) + Cian Eléctrico (#00E5FF)
    ============================================================================ */
 
 :root {
-  --bg-base: #090d16;
-  --bg-surface: #111827;
-  --bg-elevated: #182234;
-  --bg-hover: #1f2b42;
+  --bg-base: #060a12;
+  --bg-surface: #0d1422;
+  --bg-elevated: #141f33;
+  --bg-hover: #1b2842;
   --border-subtle: rgba(148, 163, 184, 0.14);
   --border-strong: rgba(148, 163, 184, 0.28);
 
@@ -15,14 +15,14 @@
   --text-secondary: #94a3b8;
   --text-muted: #64748b;
 
-  --accent-emerald: #10b981;
-  --accent-emerald-soft: rgba(16, 185, 129, 0.14);
+  --accent-emerald: #00e5ff;
+  --accent-emerald-soft: rgba(0, 229, 255, 0.14);
   --accent-sky: #38bdf8;
   --accent-sky-soft: rgba(56, 189, 248, 0.14);
   --accent-amber: #f59e0b;
   --accent-amber-soft: rgba(245, 158, 11, 0.15);
-  --accent-rose: #f43f5e;
-  --accent-rose-soft: rgba(244, 63, 94, 0.15);
+  --accent-rose: #ff2a54;
+  --accent-rose-soft: rgba(255, 42, 84, 0.15);
   --accent-purple: #a855f7;
   --accent-purple-soft: rgba(168, 85, 247, 0.15);
 
@@ -75,10 +75,37 @@ code {
 
 .login-bg-glow {
   position: absolute;
-  width: 560px;
-  height: 560px;
-  background: radial-gradient(circle, rgba(16, 185, 129, 0.16) 0%, rgba(56, 189, 248, 0.06) 45%, transparent 70%);
+  width: 680px;
+  height: 680px;
+  background:
+    radial-gradient(circle at 30% 45%, rgba(255, 42, 84, 0.18) 0%, transparent 50%),
+    radial-gradient(circle at 70% 55%, rgba(0, 229, 255, 0.16) 0%, transparent 50%);
   pointer-events: none;
+}
+
+.login-dual-logos {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.login-logo {
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
+  object-fit: cover;
+  background: #070b14;
+}
+
+.login-logo.os {
+  border: 1.5px solid rgba(255, 42, 84, 0.55);
+  box-shadow: 0 0 18px rgba(255, 42, 84, 0.25);
+}
+
+.login-logo.air {
+  border: 1.5px solid rgba(0, 229, 255, 0.55);
+  box-shadow: 0 0 18px rgba(0, 229, 255, 0.25);
 }
 
 .login-card {
@@ -364,17 +391,17 @@ textarea:focus,
 }
 
 .logo-mark {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, var(--accent-emerald), var(--accent-sky));
-  color: #041311;
-  font-family: "JetBrains Mono", monospace;
-  font-weight: 700;
-  font-size: 1.05rem;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  background: #070b14;
+  border: 1px solid rgba(255, 42, 84, 0.45);
+  box-shadow: 0 0 14px rgba(255, 42, 84, 0.22);
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .brand-logo {
