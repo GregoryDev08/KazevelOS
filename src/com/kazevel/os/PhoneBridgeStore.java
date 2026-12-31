@@ -32,10 +32,13 @@ final class PhoneBridgeStore {
         final String name;
         final long phoneTimeMs;
         final String tzId;
+        final boolean torchOn;
+        final boolean dndOn;
+        final String ringerMode;
         final long receivedAtMs;
 
         PhoneState(int battery, boolean charging, String net, String operator, String name,
-                   long phoneTimeMs, String tzId) {
+                   long phoneTimeMs, String tzId, boolean torchOn, boolean dndOn, String ringerMode) {
             this.battery = battery;
             this.charging = charging;
             this.net = net == null ? "" : net;
@@ -43,7 +46,28 @@ final class PhoneBridgeStore {
             this.name = (name == null || name.isEmpty()) ? "Celular" : name;
             this.phoneTimeMs = phoneTimeMs;
             this.tzId = tzId == null ? "" : tzId;
+            this.torchOn = torchOn;
+            this.dndOn = dndOn;
+            this.ringerMode = (ringerMode == null || ringerMode.isEmpty()) ? "NORMAL" : ringerMode;
             this.receivedAtMs = System.currentTimeMillis();
+        }
+    }
+
+    static final class CallInfo {
+        final String state; // RINGING, OFFHOOK, IDLE
+        final String number;
+        final String name;
+        final long updatedMs;
+
+        CallInfo(String state, String number, String name) {
+            this.state = state == null ? "IDLE" : state;
+            this.number = number == null ? "" : number;
+            this.name = name == null ? "" : name;
+            this.updatedMs = System.currentTimeMillis();
+        }
+
+        boolean isActive() {
+            return "RINGING".equalsIgnoreCase(state) || "OFFHOOK".equalsIgnoreCase(state);
         }
     }
 
@@ -80,6 +104,7 @@ final class PhoneBridgeStore {
     private static final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
     private static final List<PhoneNotif> notifs = new ArrayList<>();
     private static volatile PhoneState state;
+    private static volatile CallInfo activeCall;
     private static volatile boolean findingPhone;
 
     private PhoneBridgeStore() { }
@@ -94,6 +119,20 @@ final class PhoneBridgeStore {
 
     static PhoneState state() {
         return state;
+    }
+
+    static CallInfo activeCall() {
+        CallInfo c = activeCall;
+        return (c != null && c.isActive()) ? c : null;
+    }
+
+    static void handleCallState(String callState, String number, String name) {
+        if ("IDLE".equalsIgnoreCase(callState) || callState == null || callState.isEmpty()) {
+            activeCall = null;
+        } else {
+            activeCall = new CallInfo(callState.toUpperCase(java.util.Locale.ROOT), number, name);
+        }
+        notifyState();
     }
 
     static boolean isFindingPhone() {
@@ -135,6 +174,7 @@ final class PhoneBridgeStore {
 
     static void clearOnDisconnect() {
         state = null;
+        activeCall = null;
         findingPhone = false;
         notifyState();
     }
@@ -147,7 +187,10 @@ final class PhoneBridgeStore {
                 obj.optString("operator", ""),
                 obj.optString("name", "Celular"),
                 obj.optLong("phoneTimeMs", 0L),
-                obj.optString("tzId", "")
+                obj.optString("tzId", ""),
+                obj.optBoolean("torchOn", false),
+                obj.optBoolean("dndOn", false),
+                obj.optString("ringerMode", "NORMAL")
         );
         notifyState();
     }

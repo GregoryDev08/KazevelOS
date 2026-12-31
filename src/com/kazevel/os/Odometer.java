@@ -60,6 +60,7 @@ public class Odometer extends Service implements LocationListener {
             if (lastFixAt != 0 && SystemClock.elapsedRealtime() - lastFixAt > STALE_FIX_MS) {
                 SpeedVolume.get(Odometer.this).onSpeed(0f);
             }
+            TripHistoryStore.checkTimeout(Odometer.this);
             if (pendingMeters > 0 && SystemClock.elapsedRealtime() - lastFlushAt > FLUSH_EVERY_MS) flush();
             handler.postDelayed(this, 2000);
         }
@@ -101,6 +102,7 @@ public class Odometer extends Service implements LocationListener {
         lastAny = l;
         currentSpeedKmh = kmhNow < 3f ? 0 : Math.round(kmhNow);
         SpeedVolume.get(this).onSpeed(kmhNow < 3f ? 0f : kmhNow);
+        TripHistoryStore.onLocation(this, l, kmhNow < 3f ? 0f : kmhNow);
 
         if (!l.hasAccuracy() || l.getAccuracy() > MAX_ACCURACY_M) return;
         if (last != null) {
@@ -141,6 +143,7 @@ public class Odometer extends Service implements LocationListener {
     public void onDestroy() {
         super.onDestroy();
         handler.removeCallbacksAndMessages(null);
+        TripHistoryStore.finishCurrent(this);
         flush();
         lm.removeUpdates(this);
         registered = false;

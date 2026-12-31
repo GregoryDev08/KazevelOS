@@ -3,6 +3,7 @@ package com.kazevel.os;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.location.Location;
+import android.os.SystemClock;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -14,17 +15,21 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Registra automáticamente el historial de viajes usando GPS:
- * - Un viaje inicia cuando la velocidad supera 8 km/h.
- * - Finaliza si el vehículo permanece detenido > 3 minutos o al cerrar la app en pausa larga.
- * - Guarda los últimos 40 viajes localmente y los sincroniza como respaldo con Kazevel Air.
+ * Registra automáticamente el historial de viajes usando GPS real (Doppler + respaldo por cuerda):
+ * - Inicia al superar 6 km/h.
+ * - Acumula distancia con precisión 1 Hz (sin perder desplazamientos cortos en ciudad).
+ * - Finaliza tras 2 min detenido, al desconectar Bluetooth SPP o al cerrar el servicio.
+ * - Guarda los últimos 40 viajes y expone la última coordenada GPS válida para estacionamiento.
  */
 final class TripHistoryStore {
 
     private static final String PREF = "trip_history";
     private static final int MAX_TRIPS = 40;
-    private static final float START_SPEED_KMH = 8f;
-    private static final long STOP_TIMEOUT_MS = 3L * 60_000L;
+    private static final float START_SPEED_KMH = 6f;
+    private static final float MIN_MOVING_MS = 1.0f;
+    private static final float MAX_ACCURACY_M = 45f;
+    private static final long STOP_TIMEOUT_MS = 2L * 60_000L;
+    private static final long DEDUPE_MS = 400L;
 
     static final class Trip {
         final long startMs;
@@ -75,22 +80,43 @@ final class TripHistoryStore {
     private static boolean active;
     private static long startMs;
     private static long lastMoveMs;
+    private static long lastFixWallMs;
+    private static long lastFixElapsedMs;
     private static float distKm;
     private static float maxSpeed;
     private static Location lastLoc;
     private static double sLat, sLon, eLat, eLon;
+    private static volatile double lastValidLat = Double.NaN;
+    private static volatile double lastValidLon = Double.NaN;
 
     private TripHistoryStore() { }
 
+    static double lastValidLat() { return lastValidLat; }
+    static double lastValidLon() { return lastValidLon; }
+    static boolean hasLastValidLocation() { return !Double.isNaN(lastValidLat) && !Double.isNaN(lastValidLon); }
+
     static synchronized void onLocation(Context ctx, Location l, float speedKmh) {
         if (l == null) return;
-        long now = System.currentTimeMillis();
+        if (l.hasAccuracy() && l.getAccuracy() > MAX_ACCURACY_M) return;
+
+        long nowWall = System.currentTimeMillis();
+        long nowElapsed = SystemClock.elapsedRealtime();
+
+        // Deduplicar si Odometer y WebHomeActivity envían el mismo fix GPS
+        if (lastFixElapsedMs > 0L && (nowElapsed - lastFixElapsedMs) < DEDUPE_MS) {
+            return;
+        }
+        lastFixElapsedMs = nowElapsed;
+        lastFixWallMs = nowWall;
+
+        lastValidLat = l.getLatitude();
+        lastValidLon = l.getLongitude();
 
         if (!active) {
             if (speedKmh >= START_SPEED_KMH) {
                 active = true;
-                startMs = now;
-                lastMoveMs = now;
+                startMs = nowWall;
+                lastMoveMs = nowWall;
                 distKm = 0f;
                 maxSpeed = speedKmh;
                 lastLoc = l;
@@ -103,9 +129,22 @@ final class TripHistoryStore {
         }
 
         if (lastLoc != null) {
-            float deltaM = lastLoc.distanceTo(l);
-            if (deltaM > 3f && deltaM < 1500f) {
-                distKm += deltaM / 1000f;
+            float dt = (l.getElapsedRealtimeNanos() - lastLoc.getElapsedRealtimeNanos()) / 1e9f;
+            if (dt <= 0f) dt = Math.max(0.5f, (l.getTime() - lastLoc.getTime()) / 1000f);
+            float straight = lastLoc.distanceTo(l);
+            float meters = 0f;
+            boolean moving;
+            if (l.hasSpeed() && dt <= 5f) {
+                moving = l.getSpeed() >= MIN_MOVING_MS;
+                meters = moving ? (l.getSpeed() * dt) : 0f;
+            } else {
+                float v = straight / Math.max(dt, 0.5f);
+                moving = v >= 1.2f;
+                meters = moving ? straight : 0f;
+            }
+            // Ignorar saltos imposibles (> 200 km/h)
+            if (moving && (meters / Math.max(dt, 0.5f)) * 3.6f < 200f && meters > 0.3f) {
+                distKm += meters / 1000f;
                 eLat = l.getLatitude();
                 eLon = l.getLongitude();
             }
@@ -117,8 +156,16 @@ final class TripHistoryStore {
         ValetManager.checkTelemetry(ctx, distKm, speedKmh);
 
         if (speedKmh >= 4f) {
-            lastMoveMs = now;
-        } else if (now - lastMoveMs >= STOP_TIMEOUT_MS) {
+            lastMoveMs = nowWall;
+        } else if (nowWall - lastMoveMs >= STOP_TIMEOUT_MS) {
+            finishCurrent(ctx);
+        }
+    }
+
+    static synchronized void checkTimeout(Context ctx) {
+        if (!active) return;
+        long now = System.currentTimeMillis();
+        if (now - Math.max(lastMoveMs, lastFixWallMs) >= STOP_TIMEOUT_MS) {
             finishCurrent(ctx);
         }
     }
@@ -126,13 +173,17 @@ final class TripHistoryStore {
     static synchronized void finishCurrent(Context ctx) {
         if (!active) return;
         active = false;
-        if (distKm >= 0.25f) {
-            Trip t = new Trip(startMs, System.currentTimeMillis(), distKm, maxSpeed, sLat, sLon, eLat, eLon);
+        long endMs = System.currentTimeMillis();
+        if (distKm >= 0.10f) {
+            Trip t = new Trip(startMs, endMs, distKm, maxSpeed, sLat, sLon, eLat, eLon);
             saveTrip(ctx, t);
-            // Notificar resumen al celular por SPP si está conectado
+            // Notificar resumen al celular por SPP (incluye campos planos + objeto trip para compatibilidad)
             try {
                 JSONObject ev = new JSONObject()
                         .put("type", "trip_summary")
+                        .put("distanceKm", Math.round(t.distanceKm * 100f) / 100f)
+                        .put("durationMin", t.durationMin())
+                        .put("maxSpeedKmh", Math.round(t.maxSpeedKmh))
                         .put("trip", t.toJson());
                 SppRemoteService.sendBridgeJson(ev);
             } catch (Exception ignored) { }
@@ -184,7 +235,7 @@ final class TripHistoryStore {
 
     static String formatTripLine(Trip t) {
         SimpleDateFormat fmt = new SimpleDateFormat("dd/MM HH:mm", Locale.getDefault());
-        return String.format(Locale.US, "%s  ·  %.1f km  ·  %d min  ·  Máx %.0f km/h",
+        return String.format(Locale.US, "%s  ·  %.2f km  ·  %d min  ·  Máx %.0f km/h",
                 fmt.format(new Date(t.startMs)), t.distanceKm, t.durationMin(), t.maxSpeedKmh);
     }
 }

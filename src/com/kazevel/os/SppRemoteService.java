@@ -132,6 +132,15 @@ public class SppRemoteService extends Service implements NowPlaying.Listener {
         return sendBridgeCommand(obj);
     }
 
+    static void sendObdAlert(String title, String message) {
+        try {
+            sendBridgeCommand(new JSONObject()
+                    .put("type", "obd_alert")
+                    .put("title", title)
+                    .put("message", message));
+        } catch (Exception ignored) { }
+    }
+
     static boolean sendQuickReply(String notifId, String text) {
         try {
             JSONObject json = new JSONObject()
@@ -468,6 +477,7 @@ public class SppRemoteService extends Service implements NowPlaying.Listener {
                     final String st = obj.optString("state", "idle");
                     final String num = obj.optString("number", "");
                     final String nm = obj.optString("name", "");
+                    PhoneBridgeStore.handleCallState(st, num, nm);
                     main.post(() -> {
                         CallStateListener l = callStateListener;
                         if (l != null) l.onCallState(st, num, nm);
@@ -519,6 +529,26 @@ public class SppRemoteService extends Service implements NowPlaying.Listener {
                 }
                 if ("restore_backup".equals(type)) {
                     applyBackupJson(obj);
+                    return;
+                }
+                if ("fuel_fill".equals(type)) {
+                    LauncherPrefs lp = new LauncherPrefs(getApplicationContext());
+                    float usd = (float) obj.optDouble("usd", 0.0);
+                    float liters = (float) obj.optDouble("liters", 0.0);
+                    int odoKm = obj.optInt("odoKm", Odometer.currentKm(getApplicationContext()));
+                    boolean fullTank = obj.optBoolean("fullTank", true);
+                    if (liters > 0f) {
+                        if (odoKm > Odometer.currentKm(getApplicationContext())) {
+                            Odometer.setCurrentKm(getApplicationContext(), odoKm);
+                            lp.setSeenGps(0f);
+                        }
+                        float nextL = Math.min(lp.tankCapacity(), lp.liters() + liters);
+                        lp.setLiters(nextL);
+                        FuelIntelligence.Stats st = FuelIntelligence.recordFillAndLearn(
+                                getApplicationContext(), lp, usd, liters, odoKm, fullTank);
+                        alarmToast("Carga registrada · " + FuelIntelligence.formatSummary(st));
+                        sendStatusAsync();
+                    }
                     return;
                 }
                 if ("speak_tts".equals(type)) {
@@ -667,6 +697,98 @@ public class SppRemoteService extends Service implements NowPlaying.Listener {
                     }
                     break;
                 }
+                case "set_theme": {
+                    String style = args.optString("val", "").trim();
+                    if (!style.isEmpty()) {
+                        prefs.setThemeStyle(style);
+                        Intent i = new Intent(SppRemoteService.this, WebHomeActivity.class)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                        i.putExtra("reload_theme", true);
+                        startActivity(i);
+                    }
+                    break;
+                }
+                case "set_theme_mode": {
+                    String mode = args.optString("val", LauncherPrefs.THEME_AUTO).trim();
+                    prefs.setThemeMode(mode);
+                    Intent i = new Intent(SppRemoteService.this, WebHomeActivity.class)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                    i.putExtra("reload_theme", true);
+                    startActivity(i);
+                    break;
+                }
+                case "set_garage_car": {
+                    String carId = args.optString("val", "").trim();
+                    if (!carId.isEmpty()) {
+                        prefs.setUseCustomCarPhoto(false);
+                        prefs.setGarageCarId(carId);
+                        Intent i = new Intent(SppRemoteService.this, WebHomeActivity.class)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                        i.putExtra("reload_car", true);
+                        startActivity(i);
+                    }
+                    break;
+                }
+                case "set_screen_dim": {
+                    if (args.has("dim")) prefs.setScreenDimPct(args.optInt("dim", 0));
+                    if (args.has("bright")) prefs.setScreenBrightnessPct(args.optInt("bright", -1));
+                    Intent i = new Intent(SppRemoteService.this, WebHomeActivity.class)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                    i.putExtra("reload_display", true);
+                    startActivity(i);
+                    break;
+                }
+                case "radio_recents": {
+                    NavAccessibilityService.recents();
+                    break;
+                }
+                case "open_url": {
+                    String url = args.optString("url", args.optString("val", "")).trim();
+                    if (url.startsWith("http://") || url.startsWith("https://") || url.startsWith("geo:")) {
+                        try {
+                            startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                            alarmToast("Abriendo enlace del celular");
+                        } catch (Exception ignored) { }
+                    }
+                    break;
+                }
+                case "nav_kazevel": {
+                    double lat = args.optDouble("lat", Double.NaN);
+                    double lon = args.optDouble("lon", Double.NaN);
+                    String label = args.optString("label", "").trim();
+                    String query = args.optString("query", "").trim();
+                    Intent i = new Intent(SppRemoteService.this, MapActivity.class)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                    i.putExtra(MapActivity.EXTRA_AUTO_START, true);
+                    if (!Double.isNaN(lat) && !Double.isNaN(lon)) {
+                        i.putExtra(MapActivity.EXTRA_DEST_LAT, lat);
+                        i.putExtra(MapActivity.EXTRA_DEST_LON, lon);
+                        i.putExtra(MapActivity.EXTRA_DEST_NAME, label.isEmpty() ? "Destino" : label);
+                    } else if (!query.isEmpty()) {
+                        i.putExtra(MapActivity.EXTRA_SEARCH_QUERY, query);
+                    } else if (!label.isEmpty()) {
+                        i.putExtra(MapActivity.EXTRA_SEARCH_QUERY, label);
+                    }
+                    startActivity(i);
+                    alarmToast("Ruta enviada a Kazevel Navegador");
+                    break;
+                }
+                case "nav_stop": {
+                    NavState.get(SppRemoteService.this).stop();
+                    alarmToast("Navegación detenida");
+                    break;
+                }
+                case "nav_save_place": {
+                    String name = args.optString("name", "").trim();
+                    double lat = args.optDouble("lat", Double.NaN);
+                    double lon = args.optDouble("lon", Double.NaN);
+                    if (!name.isEmpty() && !Double.isNaN(lat) && !Double.isNaN(lon)) {
+                        NavState.get(SppRemoteService.this).addSaved(new NavState.Place(name, lat, lon));
+                        alarmToast("Lugar guardado: " + name);
+                    }
+                    break;
+                }
                 case "home": {
                     Intent i = new Intent(SppRemoteService.this, WebHomeActivity.class)
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -786,10 +908,44 @@ public class SppRemoteService extends Service implements NowPlaying.Listener {
             RadioBridge rb = RadioBridge.get(this);
             o.put("radio", rb.ready() ? rb.describe() : "");
             o.put("vehicle", prefs.vehicleName());
+            o.put("garageCarId", prefs.garageCarId());
             o.put("odoKm", Odometer.currentKm(this));
             o.put("fuelLiters", Math.round(prefs.liters() * 10f) / 10f);
+            o.put("tankCapacity", Math.round(prefs.tankCapacity() * 10f) / 10f);
+            o.put("tripKm", Math.round(prefs.trip() * 100f) / 100f);
             o.put("rangeKm", prefs.estimatedRangeKm());
+            FuelIntelligence.Stats fi = FuelIntelligence.analyze(this, prefs);
+            o.put("fuelKmPerL", Math.round(fi.learnedKmPerL * 100f) / 100.0);
+            o.put("fuelConfidence", fi.confidencePct);
+            o.put("fuelTrend", fi.trend);
+            ObdScanner.Snapshot obd = ObdScanner.snapshot();
+            o.put("obdConnected", obd.connected);
+            if (obd.connected) {
+                o.put("obdRpm", obd.rpm);
+                o.put("obdCoolantC", obd.coolantC);
+                o.put("obdVoltageV", Math.round(obd.voltageV * 10f) / 10.0);
+                o.put("obdLoadPct", obd.engineLoadPct);
+                o.put("obdDtcCount", obd.dtcCodes != null ? obd.dtcCodes.size() : 0);
+            }
             o.put("speedKmh", Odometer.lastSpeedKmh());
+            o.put("themeStyle", prefs.themeStyle());
+            o.put("themeMode", prefs.themeMode());
+            o.put("deviceId", prefs.deviceId(this));
+            if (TripHistoryStore.hasLastValidLocation()) {
+                o.put("lat", TripHistoryStore.lastValidLat());
+                o.put("lon", TripHistoryStore.lastValidLon());
+            }
+            NavState ns = NavState.get(this);
+            NavState.Place navDest = ns.destination();
+            o.put("navActive", navDest != null);
+            if (navDest != null) {
+                o.put("navDest", navDest.name);
+                o.put("navStep", ns.instruction());
+                o.put("navEta", ns.etaClock());
+                o.put("navSummary", ns.summary());
+                o.put("navDestLat", navDest.lat);
+                o.put("navDestLon", navDest.lon);
+            }
             o.put("version", RemoteManager.currentVersionName(this));
         } catch (Exception e) {
             Log.w(TAG, "Error armando status SPP", e);
@@ -821,6 +977,7 @@ public class SppRemoteService extends Service implements NowPlaying.Listener {
                         .put("tripKm", Math.round(lp.trip() * 10f) / 10f)
                         .put("tankLiters", lp.tankCapacity())
                         .put("trips", TripHistoryStore.toJsonArray(this))
+                        .put("fuelLog", new JSONArray(lp.fuelLogJson()))
                         .put("timestamp", System.currentTimeMillis());
                 sendJsonLine(backup);
             } catch (Exception ignored) { }
@@ -843,14 +1000,45 @@ public class SppRemoteService extends Service implements NowPlaying.Listener {
 
     private void openSharedLocation(double lat, double lon, String label) {
         try {
-            android.net.Uri uri;
-            if (!Double.isNaN(lat) && !Double.isNaN(lon)) {
-                uri = android.net.Uri.parse("geo:" + lat + "," + lon + "?q=" + lat + "," + lon
-                        + "(" + android.net.Uri.encode(label) + ")");
-            } else {
-                uri = android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(label));
+            LauncherPrefs lp = new LauncherPrefs(this);
+            if (LauncherPrefs.NAV_KAZEVEL.equals(lp.navApp())
+                    || LauncherPrefs.TARGET_MAP.equals(lp.shortcutTarget(LauncherPrefs.SHORTCUT_NAV))) {
+                Intent i = new Intent(this, MapActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                i.putExtra(MapActivity.EXTRA_AUTO_START, true);
+                if (!Double.isNaN(lat) && !Double.isNaN(lon)) {
+                    i.putExtra(MapActivity.EXTRA_DEST_LAT, lat);
+                    i.putExtra(MapActivity.EXTRA_DEST_LON, lon);
+                    i.putExtra(MapActivity.EXTRA_DEST_NAME, label);
+                } else {
+                    i.putExtra(MapActivity.EXTRA_SEARCH_QUERY, label);
+                }
+                startActivity(i);
+                alarmToast("Abriendo ruta en Kazevel Navegador");
+                return;
             }
-            Intent nav = new Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            Intent nav = null;
+            if (LauncherPrefs.NAV_WAZE.equals(lp.navApp())) {
+                try {
+                    getPackageManager().getPackageInfo(LauncherPrefs.PKG_WAZE, 0);
+                    String wazeUrl = (!Double.isNaN(lat) && !Double.isNaN(lon))
+                            ? ("https://waze.com/ul?ll=" + lat + "," + lon + "&navigate=yes")
+                            : ("https://waze.com/ul?q=" + android.net.Uri.encode(label) + "&navigate=yes");
+                    nav = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(wazeUrl))
+                            .setPackage(LauncherPrefs.PKG_WAZE)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                } catch (Exception ignored) { }
+            }
+            if (nav == null) {
+                android.net.Uri uri;
+                if (!Double.isNaN(lat) && !Double.isNaN(lon)) {
+                    uri = android.net.Uri.parse("geo:" + lat + "," + lon + "?q=" + lat + "," + lon
+                            + "(" + android.net.Uri.encode(label) + ")");
+                } else {
+                    uri = android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(label));
+                }
+                nav = new Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            }
             startActivity(nav);
             alarmToast("Destino recibido: " + label);
         } catch (RuntimeException e) {
@@ -869,6 +1057,7 @@ public class SppRemoteService extends Service implements NowPlaying.Listener {
             activeClient = null;
         }
         PhoneBridgeStore.clearOnDisconnect();
+        TripHistoryStore.finishCurrent(this);
         notifyAlarmState();
     }
 
