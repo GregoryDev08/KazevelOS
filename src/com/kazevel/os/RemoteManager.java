@@ -533,10 +533,19 @@ final class RemoteManager {
                 if (!dir.isDirectory() && !dir.mkdirs()) {
                     throw new Exception("No se pudo crear carpeta OTA");
                 }
-                File apkFile = new File(dir, "update.apk");
-                partFile = new File(dir, "update.apk.part");
-                if (partFile.exists()) //noinspection ResultOfMethodCallIgnored
-                    partFile.delete();
+                String apkName = "kazevel_v" + otaCode + ".apk";
+                File apkFile = new File(dir, apkName);
+                partFile = new File(dir, apkName + ".part");
+                File[] oldFiles = dir.listFiles();
+                if (oldFiles != null) {
+                    for (File old : oldFiles) {
+                        String nm = old.getName().toLowerCase(Locale.ROOT);
+                        if (nm.endsWith(".apk") || nm.endsWith(".part")) {
+                            //noinspection ResultOfMethodCallIgnored
+                            old.delete();
+                        }
+                    }
+                }
 
                 conn = openFollowingRedirects(apkUrl, 90000);
                 long totalBytes = parseContentLength(conn);
@@ -672,7 +681,7 @@ final class RemoteManager {
         List<File> roots = new ArrayList<>();
         File ext = Environment.getExternalStorageDirectory();
         roots.add(new File(ext, "Download"));
-        roots.add(new File(ext, "CarLauncher"));
+        roots.add(new File(ext, "KazevelOS"));
         roots.add(ext);
 
         File storage = new File("/storage");
@@ -682,7 +691,7 @@ final class RemoteManager {
                 String n = m.getName();
                 if ("emulated".equals(n) || "self".equals(n)) continue;
                 roots.add(m);
-                roots.add(new File(m, "CarLauncher"));
+                roots.add(new File(m, "KazevelOS"));
             }
         }
 

@@ -31,7 +31,7 @@ public final class ApkFileProvider extends ContentProvider {
         String rel = uri.getPath();
         while (rel.startsWith("/")) rel = rel.substring(1);
         if (rel.contains("..")) throw new FileNotFoundException("Ruta invalida");
-        File base = new File(Environment.getExternalStorageDirectory(), "CarLauncher");
+        File base = RemoteManager.baseDir();
         File target = new File(base, rel);
         if (!target.exists() || !target.isFile()) {
             throw new FileNotFoundException("No existe: " + target.getAbsolutePath());
