@@ -1,6 +1,7 @@
 package com.kazevel.os;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
@@ -22,18 +23,114 @@ import android.view.MotionEvent;
 import android.view.View;
 
 /**
- * Componentes graficos tuning en Canvas puro (cero bitmaps pesados, 60 FPS en AC8227L):
- *  - PanelDrawable: paneles biselados / en angulo con neon + remaches estilo amplificador.
- *  - BackdropView: fibra de carbono forjada o malla hexagonal + destellos neon diagonales.
- *  - SubwooferView: cono 3D con aro LED dual reactivo al volumen (fondo del velocimetro).
- *  - GainKnobView: perilla cromada interactiva con arco LED segmentado para volumen MCU.
- *  - MatrixSpectrumView: matriz LED VU verde/ambar/rojo o cian/magenta/ambar.
+ * Componentes graficos tuning para Sound Stage Pro (Open Show y SPL Carbon):
+ *  - PanelDrawable: paneles biselados/angulados (usado en modo vertical).
+ *  - MetalButtonDrawable: botones 3D metalicos biselados con reflejo superior y glow neon.
+ *  - GainKnobView: perilla cromada 3D real (ss_knob_chrome.webp) con arco de 24 LEDs y toque/arrastre.
+ *  - MatrixSpectrumView: matriz LED VU con bloom suave, peak-hold y animacion reactiva real.
+ *  - MiniLedBarView: indicador LED de 8 barras para SALIDA REMOTA (SPL Carbon).
  */
 final class TuningDrawables {
 
     private TuningDrawables() { }
 
-    // ---------- 1. Panel biselado / angulado con brillo neon y remaches ----------
+    // ---------- 1. Boton 3D metalico biselado/inclinado con glow neon ----------
+    static final class MetalButtonDrawable extends Drawable {
+        private final boolean slanted;
+        private final int topFill;
+        private final int botFill;
+        private final int strokeStart;
+        private final int strokeEnd;
+        private final int glowColor;
+        private final float radiusPx;
+        private final float glowAlpha;
+
+        private final Paint pFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pSpec = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+        private final RectF rf = new RectF();
+
+        MetalButtonDrawable(boolean slanted, int topFill, int botFill,
+                            int strokeStart, int strokeEnd, int glowColor,
+                            float radiusPx, float glowAlpha) {
+            this.slanted = slanted;
+            this.topFill = topFill;
+            this.botFill = botFill;
+            this.strokeStart = strokeStart;
+            this.strokeEnd = strokeEnd;
+            this.glowColor = glowColor;
+            this.radiusPx = radiusPx;
+            this.glowAlpha = glowAlpha;
+            pStroke.setStyle(Paint.Style.STROKE);
+            pGlow.setStyle(Paint.Style.STROKE);
+            pGlow.setStrokeJoin(Paint.Join.ROUND);
+            pSpec.setStyle(Paint.Style.STROKE);
+            pSpec.setColor(0x55FFFFFF);
+            pSpec.setStrokeWidth(1.2f);
+        }
+
+        private void build(Rect b) {
+            float ins = 3.5f;
+            float l = b.left + ins, t = b.top + ins, r = b.right - ins, bt = b.bottom - ins;
+            float h = Math.max(1f, bt - t);
+            path.reset();
+            if (slanted) {
+                float sk = Math.min(h * 0.28f, 11f);
+                path.moveTo(l + sk, t);
+                path.lineTo(r, t);
+                path.lineTo(r - sk, bt);
+                path.lineTo(l, bt);
+                path.close();
+            } else {
+                rf.set(l, t, r, bt);
+                float rad = Math.min(radiusPx, h * 0.45f);
+                path.addRoundRect(rf, rad, rad, Path.Direction.CW);
+            }
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            Rect b = getBounds();
+            if (b.width() <= 4 || b.height() <= 4) return;
+            build(b);
+
+            if (glowAlpha > 0f && Color.alpha(glowColor) > 0) {
+                pGlow.setColor(glowColor);
+                pGlow.setStrokeWidth(7f);
+                pGlow.setAlpha(Math.round(glowAlpha * 55));
+                canvas.drawPath(path, pGlow);
+                pGlow.setStrokeWidth(3.6f);
+                pGlow.setAlpha(Math.round(glowAlpha * 115));
+                canvas.drawPath(path, pGlow);
+            }
+
+            pFill.setShader(new LinearGradient(b.left, b.top, b.left, b.bottom,
+                    topFill, botFill, Shader.TileMode.CLAMP));
+            pFill.setAlpha(255);
+            canvas.drawPath(path, pFill);
+            pFill.setShader(null);
+
+            Shader ss = new LinearGradient(b.left, b.top, b.right, b.bottom,
+                    strokeStart, strokeEnd, Shader.TileMode.CLAMP);
+            pStroke.setShader(ss);
+            pStroke.setStrokeWidth(1.8f);
+            pStroke.setAlpha(240);
+            canvas.drawPath(path, pStroke);
+            pStroke.setShader(null);
+
+            // Brillo superior metalico
+            float ins = Math.max(8f, Math.min(b.width() * 0.16f, 16f));
+            canvas.drawLine(b.left + ins, b.top + 5f, b.right - ins, b.top + 5f, pSpec);
+        }
+
+        @Override public void setAlpha(int alpha) { }
+        @Override public void setColorFilter(ColorFilter cf) { }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    // ---------- 2. Panel biselado/angulado (fallback vertical) ----------
     static final class PanelDrawable extends Drawable {
         private final boolean carbonStyle;
         private final boolean angled;
@@ -48,7 +145,6 @@ final class TuningDrawables {
         private final Paint pStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint pGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path();
-        private final RectF rf = new RectF();
 
         PanelDrawable(boolean carbonStyle, boolean angled, boolean showRivets,
                       int fillTop, int fillBot, int glowA, int glowB, float cutPx) {
@@ -60,7 +156,6 @@ final class TuningDrawables {
             this.glowA = glowA;
             this.glowB = glowB;
             this.cut = cutPx;
-
             pStroke.setStyle(Paint.Style.STROKE);
             pGlow.setStyle(Paint.Style.STROKE);
             pGlow.setStrokeJoin(Paint.Join.ROUND);
@@ -71,7 +166,6 @@ final class TuningDrawables {
             float c = Math.min(cut, Math.min(r - l, bt - t) * 0.24f);
             path.reset();
             if (angled && !carbonStyle) {
-                // Panel diagonal/asimetrico estilo Open Show Tuning
                 float sk = c * 0.72f;
                 path.moveTo(l + sk + c * 0.5f, t);
                 path.lineTo(r - c * 0.35f, t);
@@ -83,7 +177,6 @@ final class TuningDrawables {
                 path.lineTo(l + sk * 0.85f, t + c * 0.55f);
                 path.close();
             } else {
-                // Panel octogonal biselado estilo rack de amplificador
                 path.moveTo(l + c, t);
                 path.lineTo(r - c, t);
                 path.lineTo(r, t + c);
@@ -102,7 +195,6 @@ final class TuningDrawables {
             if (b.width() <= 0 || b.height() <= 0) return;
             buildPath(b);
 
-            // Glow exterior neon multicapa
             Shader gs = new LinearGradient(b.left, b.top, b.right, b.bottom, glowA, glowB, Shader.TileMode.CLAMP);
             pGlow.setShader(gs);
             pGlow.setStrokeWidth(7f);
@@ -113,25 +205,18 @@ final class TuningDrawables {
             canvas.drawPath(path, pGlow);
             pGlow.setShader(null);
 
-            // Relleno metalico cepillado / oscuro
             pFill.setAlpha(255);
             pFill.setShader(new LinearGradient(b.left, b.top, b.right, b.bottom,
                     fillTop, fillBot, Shader.TileMode.CLAMP));
             canvas.drawPath(path, pFill);
             pFill.setShader(null);
 
-            // Borde biselado brillante
             pStroke.setShader(gs);
             pStroke.setStrokeWidth(1.9f);
             pStroke.setAlpha(235);
             canvas.drawPath(path, pStroke);
             pStroke.setShader(null);
 
-            // Reflejo diagonal cristalino sutil en la esquina superior
-            pFill.setColor(0x11FFFFFF);
-            canvas.drawLine(b.left + cut + 8, b.top + 8, b.right - cut - 8, b.top + 8, pStroke);
-
-            // Remaches hexagonales tipo amplificador SPL en las 4 esquinas
             if (showRivets && b.width() > 60 && b.height() > 60) {
                 float off = Math.max(10f, cut * 0.85f);
                 drawRivet(canvas, b.left + off, b.top + off);
@@ -155,96 +240,17 @@ final class TuningDrawables {
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
-    // ---------- 2. Fondo tuning (fibra de carbono o destellos neon + malla) ----------
-    static final class BackdropView extends View {
-        private boolean carbon;
+    // ---------- 3. Mini indicador LED de 8 barras (SALIDA REMOTA) ----------
+    static final class MiniLedBarView extends View {
+        private boolean on;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private int wCache, hCache;
-        private boolean carbonCache;
-        private Shader baseShader;
+        private final RectF rf = new RectF();
 
-        BackdropView(Context c) { super(c); }
+        MiniLedBarView(Context c) { super(c); }
 
-        void setCarbon(boolean carbon) {
-            if (this.carbon == carbon && baseShader != null) return;
-            this.carbon = carbon;
-            baseShader = null;
-            invalidate();
-        }
-
-        @Override
-        protected void onDraw(Canvas c) {
-            int w = getWidth(), h = getHeight();
-            if (w <= 0 || h <= 0) return;
-            if (baseShader == null || w != wCache || h != hCache || carbon != carbonCache) {
-                wCache = w;
-                hCache = h;
-                carbonCache = carbon;
-                baseShader = carbon
-                        ? new LinearGradient(0, 0, w, h, new int[]{0xFF0A0B0F, 0xFF141114, 0xFF090B0E}, null, Shader.TileMode.CLAMP)
-                        : new LinearGradient(0, 0, w, h, new int[]{0xFF060A14, 0xFF10132A, 0xFF070C18}, null, Shader.TileMode.CLAMP);
-            }
-            p.setShader(baseShader);
-            p.setAlpha(255);
-            c.drawRect(0, 0, w, h, p);
-            p.setShader(null);
-
-            if (carbon) {
-                // Textura diagonal fibra de carbono ligera
-                p.setColor(0x16FFFFFF);
-                p.setStrokeWidth(3f);
-                int step = 16;
-                for (int x = -h; x < w + h; x += step) {
-                    c.drawLine(x, 0, x + h * 0.45f, h, p);
-                }
-                // Fugas de luz neon rojo + verde lima
-                drawGlowSpot(c, w * 0.08f, h * 0.45f, w * 0.28f, 0x38FF1E42);
-                drawGlowSpot(c, w * 0.92f, h * 0.50f, w * 0.28f, 0x2E39FF14);
-                drawGlowSpot(c, w * 0.50f, h * 0.10f, w * 0.30f, 0x28FF1E42);
-            } else {
-                // Malla diagonal sutil + destellos de luz Open Show cian/magenta
-                p.setColor(0x0D22D3EE);
-                p.setStrokeWidth(1.2f);
-                int step = 28;
-                for (int x = -h; x < w + h; x += step) {
-                    c.drawLine(x, 0, x + h * 0.55f, h, p);
-                }
-                drawGlowSpot(c, w * 0.12f, h * 0.72f, w * 0.30f, 0x3500F0FF);
-                drawGlowSpot(c, w * 0.88f, h * 0.28f, w * 0.30f, 0x35FF007A);
-                // Lineas rapidas neon en esquinas
-                p.setStrokeWidth(3.5f);
-                p.setColor(0x8800F0FF);
-                c.drawLine(0, h * 0.70f, w * 0.16f, h * 0.50f, p);
-                p.setColor(0x88FF007A);
-                c.drawLine(w * 0.84f, h * 0.48f, w, h * 0.26f, p);
-            }
-        }
-
-        private void drawGlowSpot(Canvas c, float cx, float cy, float r, int color) {
-            p.setShader(new RadialGradient(cx, cy, Math.max(1f, r), color, 0x00000000, Shader.TileMode.CLAMP));
-            p.setAlpha(255);
-            c.drawCircle(cx, cy, r, p);
-            p.setShader(null);
-        }
-    }
-
-    // ---------- 3. Subwoofer 3D de fondo para el velocimetro ----------
-    static final class SubwooferView extends View {
-        private boolean carbon;
-        private float energy;
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-
-        SubwooferView(Context c) { super(c); }
-
-        void setCarbon(boolean carbon) {
-            this.carbon = carbon;
-            invalidate();
-        }
-
-        void setEnergy(float e01) {
-            float cl = Math.max(0f, Math.min(1f, e01));
-            if (Math.abs(cl - energy) > 0.02f) {
-                energy = cl;
+        void setActive(boolean on) {
+            if (this.on != on) {
+                this.on = on;
                 invalidate();
             }
         }
@@ -253,69 +259,29 @@ final class TuningDrawables {
         protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
             if (w <= 0 || h <= 0) return;
-            float cx = w / 2f, cy = h / 2f;
-            float r = Math.min(w, h) * 0.44f;
-
-            // Halo LED externo
-            int haloA = carbon ? 0xFFFF1E42 : 0xFF00F0FF;
-            int haloB = carbon ? 0xFFFFB703 : 0xFFFF007A;
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(r * 0.08f);
-            p.setShader(new SweepGradient(cx, cy, new int[]{haloA, haloB, haloA}, null));
-            p.setAlpha(Math.round(95 + 110 * energy));
-            c.drawCircle(cx, cy, r * 0.99f, p);
-            p.setShader(null);
-
-            // Chasis metalico del subwoofer
-            p.setStyle(Paint.Style.FILL);
-            p.setAlpha(255);
-            p.setShader(new RadialGradient(cx - r * 0.2f, cy - r * 0.2f, r * 1.1f,
-                    new int[]{0xFF3F4652, 0xFF1A1E26, 0xFF0B0D12}, null, Shader.TileMode.CLAMP));
-            c.drawCircle(cx, cy, r * 0.93f, p);
-            p.setShader(null);
-
-            // 8 tornillos alrededor del cono
-            for (int i = 0; i < 8; i++) {
-                double a = Math.toRadians(i * 45 + 22.5);
-                float bx = cx + (float) Math.cos(a) * (r * 0.87f);
-                float by = cy + (float) Math.sin(a) * (r * 0.87f);
-                p.setColor(0xFF0B0D12);
-                c.drawCircle(bx, by, r * 0.032f, p);
-                p.setColor(0xFF6B7280);
-                c.drawCircle(bx - 1f, by - 1f, r * 0.015f, p);
+            int n = 8;
+            float gap = Math.max(2f, w * 0.045f);
+            float bw = (w - gap * (n - 1)) / n;
+            float padY = h * 0.14f;
+            for (int i = 0; i < n; i++) {
+                float x = i * (bw + gap);
+                rf.set(x, padY, x + bw, h - padY);
+                if (on) {
+                    int col = i < 4 ? 0xFF39FF14 : (i < 6 ? 0xFFFFB703 : 0xFFFF1E42);
+                    p.setColor(col);
+                    p.setAlpha(70);
+                    c.drawRoundRect(x - 1.5f, padY - 1.5f, x + bw + 1.5f, h - padY + 1.5f, 3f, 3f, p);
+                    p.setAlpha(255);
+                    c.drawRoundRect(rf, 2f, 2f, p);
+                } else {
+                    p.setColor(0x33FFFFFF);
+                    c.drawRoundRect(rf, 2f, 2f, p);
+                }
             }
-
-            // Suspension de caucho
-            p.setColor(0xFF101318);
-            c.drawCircle(cx, cy, r * 0.80f, p);
-
-            // Cono concentrico acanalado
-            p.setShader(new RadialGradient(cx, cy, r * 0.72f,
-                    new int[]{0xFF0C0E13, 0xFF282D37, 0xFF12161D}, null, Shader.TileMode.CLAMP));
-            c.drawCircle(cx, cy, r * 0.72f, p);
-            p.setShader(null);
-
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(1.5f);
-            p.setColor(0x28FFFFFF);
-            c.drawCircle(cx, cy, r * 0.62f, p);
-            c.drawCircle(cx, cy, r * 0.50f, p);
-
-            // Aro interno bobina LED
-            p.setStrokeWidth(Math.max(2f, r * 0.03f));
-            p.setColor(carbon ? 0xCCFF1E42 : 0xCC00F0FF);
-            c.drawCircle(cx, cy, r * 0.39f, p);
-
-            // Cupula central oscura para legibilidad del velocimetro
-            p.setStyle(Paint.Style.FILL);
-            p.setShader(new RadialGradient(cx - r * 0.08f, cy - r * 0.08f, r * 0.38f,
-                    new int[]{0xE6222630, 0xEE0B0E14}, null, Shader.TileMode.CLAMP));
-            c.drawCircle(cx, cy, r * 0.37f, p);
-            p.setShader(null);
         }
     }
 
-    // ---------- 4. Perilla cromada giratoria interactiva (VOLUMEN MCU) ----------
+    // ---------- 4. Perilla cromada 3D real (ss_knob_chrome.webp) + arco 24 LEDs ----------
     static final class GainKnobView extends View {
         interface OnChange {
             void onVolume(int vol);
@@ -327,16 +293,20 @@ final class TuningDrawables {
         private boolean muted;
         private boolean carbon;
         private OnChange listener;
+        private final Bitmap knobBmp;
 
         private float downY;
         private int startVol;
         private boolean moved;
 
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pBmp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final Paint pText = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF dst = new RectF();
 
         GainKnobView(Context c) {
             super(c);
+            knobBmp = ThemeAssets.load(c, "ss_knob_chrome.webp");
             pText.setTextAlign(Paint.Align.CENTER);
             pText.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             setClickable(true);
@@ -368,7 +338,7 @@ final class TuningDrawables {
             if (ev.getActionMasked() == MotionEvent.ACTION_MOVE) {
                 float dy = downY - ev.getY();
                 if (Math.abs(dy) > 8f) moved = true;
-                int delta = Math.round(dy / (getHeight() * 0.032f));
+                int delta = Math.round(dy / Math.max(4f, getHeight() * 0.032f));
                 int next = Math.max(0, Math.min(maxVol, startVol + delta));
                 if (next != vol) {
                     vol = next;
@@ -395,67 +365,112 @@ final class TuningDrawables {
             int w = getWidth(), h = getHeight();
             if (w <= 0 || h <= 0) return;
             float cx = w / 2f, cy = h / 2f;
-            float r = Math.min(w, h) * 0.44f;
+            float r = Math.min(w, h) * 0.46f;
             float frac = muted ? 0f : (vol / (float) Math.max(1, maxVol));
 
-            // Arco segmentado LED (24 segmentos)
+            // Sombra difusa bajo la perilla
+            p.setStyle(Paint.Style.FILL);
+            p.setShader(new RadialGradient(cx, cy + r * 0.06f, r * 0.85f,
+                    0xAA000000, 0x00000000, Shader.TileMode.CLAMP));
+            p.setAlpha(255);
+            c.drawCircle(cx, cy + r * 0.06f, r * 0.85f, p);
+            p.setShader(null);
+
+            // Arco LED segmentado (24 LEDs con halo neon)
             int segs = 24;
             int lit = Math.round(frac * segs);
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeCap(Paint.Cap.ROUND);
-            p.setStrokeWidth(Math.max(3f, r * 0.085f));
+            float baseStroke = Math.max(2.6f, r * 0.072f);
             for (int i = 0; i < segs; i++) {
                 float f = i / (float) (segs - 1);
                 double a = Math.toRadians(135 + 270 * f);
                 float cos = (float) Math.cos(a), sin = (float) Math.sin(a);
-                int col;
+                float x1 = cx + cos * (r * 0.80f), y1 = cy + sin * (r * 0.80f);
+                float x2 = cx + cos * (r * 0.96f), y2 = cy + sin * (r * 0.96f);
                 if (i < lit) {
+                    int col;
                     if (carbon) col = f < 0.55f ? 0xFF39FF14 : (f < 0.80f ? 0xFFFFB703 : 0xFFFF1E42);
-                    else col = f < 0.5f ? 0xFF00F0FF : (f < 0.85f ? 0xFFFF007A : 0xFFFFB703);
+                    else col = f < 0.48f ? 0xFF00F0FF : (f < 0.82f ? 0xFFFF007A : 0xFFFFB703);
+                    p.setColor(col);
+                    p.setStrokeWidth(baseStroke * 2.1f);
+                    p.setAlpha(68);
+                    c.drawLine(x1, y1, x2, y2, p);
+                    p.setStrokeWidth(baseStroke);
+                    p.setAlpha(255);
+                    c.drawLine(x1, y1, x2, y2, p);
                 } else {
-                    col = 0x33FFFFFF;
+                    p.setColor(0x2FFFFFFF);
+                    p.setStrokeWidth(baseStroke * 0.9f);
+                    p.setAlpha(255);
+                    c.drawLine(x1, y1, x2, y2, p);
                 }
-                p.setColor(col);
-                c.drawLine(cx + cos * (r * 0.82f), cy + sin * (r * 0.82f),
-                        cx + cos * r, cy + sin * r, p);
             }
 
-            // Cuerpo cromado de la perilla
+            // Sprite 3D de perilla cromada moleteada
+            float kr = r * 0.71f;
+            if (knobBmp != null && !knobBmp.isRecycled()) {
+                dst.set(cx - kr, cy - kr, cx + kr, cy + kr);
+                c.drawBitmap(knobBmp, null, dst, pBmp);
+            } else {
+                p.setStyle(Paint.Style.FILL);
+                p.setShader(new SweepGradient(cx, cy,
+                        new int[]{0xFF6B7280, 0xFFE5E7EB, 0xFF374151, 0xFFD1D5DB, 0xFF4B5563, 0xFF6B7280}, null));
+                c.drawCircle(cx, cy, kr, p);
+                p.setShader(null);
+                p.setShader(new RadialGradient(cx - kr * 0.14f, cy - kr * 0.14f, kr * 0.88f,
+                        new int[]{0xFF2B313C, 0xFF10141C}, null, Shader.TileMode.CLAMP));
+                c.drawCircle(cx, cy, kr * 0.78f, p);
+                p.setShader(null);
+            }
+
+            // Punto indicador giratorio en el borde cromado
+            double ang = Math.toRadians(135 + 270 * frac);
+            float dx = cx + (float) Math.cos(ang) * (kr * 0.80f);
+            float dy = cy + (float) Math.sin(ang) * (kr * 0.80f);
             p.setStyle(Paint.Style.FILL);
-            p.setShader(new SweepGradient(cx, cy,
-                    new int[]{0xFF6B7280, 0xFFE5E7EB, 0xFF374151, 0xFFD1D5DB, 0xFF4B5563, 0xFF6B7280}, null));
-            c.drawCircle(cx, cy, r * 0.68f, p);
-            p.setShader(null);
+            p.setColor(muted ? 0xFFFF3B5C : (carbon ? 0xFF39FF14 : 0xFF00F0FF));
+            p.setAlpha(110);
+            c.drawCircle(dx, dy, Math.max(4f, kr * 0.085f), p);
+            p.setAlpha(255);
+            c.drawCircle(dx, dy, Math.max(2f, kr * 0.045f), p);
 
-            p.setShader(new RadialGradient(cx - r * 0.14f, cy - r * 0.14f, r * 0.64f,
-                    new int[]{0xFF2B313C, 0xFF10141C}, null, Shader.TileMode.CLAMP));
-            c.drawCircle(cx, cy, r * 0.58f, p);
-            p.setShader(null);
-
-            // Texto central VOL / numero
-            pText.setColor(muted ? 0xFFFF3B5C : 0xCC94A3B8);
-            pText.setTextSize(Math.max(9f, r * 0.21f));
-            c.drawText(muted ? "MUTE" : "VOL", cx, cy - r * 0.08f, pText);
+            // Lectura central limpia sobre el vidrio negro mate
+            pText.setColor(muted ? 0xFFFF3B5C : 0xD8CBD5E1);
+            pText.setTextSize(Math.max(8f, kr * 0.24f));
+            c.drawText(muted ? "MUTE" : "VOL", cx, cy - kr * 0.12f, pText);
 
             pText.setColor(muted ? 0xFFFF3B5C : Color.WHITE);
-            pText.setTextSize(Math.max(15f, r * 0.44f));
-            c.drawText(muted ? "×" : String.valueOf(vol), cx, cy + r * 0.30f, pText);
+            pText.setTextSize(Math.max(14f, kr * 0.50f));
+            c.drawText(muted ? "×" : String.valueOf(vol), cx, cy + kr * 0.34f, pText);
         }
     }
 
-    // ---------- 5. Matriz LED VU (Open Show / SPL Carbon) ----------
+    // ---------- 5. Matriz LED VU con bloom suave y peak-hold ----------
     static final class MatrixSpectrumView extends View {
-        private static final int COLS = 28;
-        private static final int ROWS = 9;
+        private static final int COLS = 26;
+        private static final int ROWS = 10;
         private boolean carbon;
         private boolean playing;
+        private boolean attached;
         private final float[] levels = new float[COLS];
+        private final float[] peaks = new float[COLS];
         private Visualizer vis;
         private byte[] wave;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF cell = new RectF();
 
-        MatrixSpectrumView(Context c) { super(c); }
+        MatrixSpectrumView(Context c) {
+            super(c);
+            // Curva inicial estetica tipo EQ Open Show
+            for (int i = 0; i < COLS; i++) {
+                float x = i / (float) (COLS - 1);
+                float env = (float) (0.28 + 0.42 * Math.sin(x * Math.PI)
+                        * (0.65 + 0.35 * Math.cos(i * 0.9)));
+                levels[i] = env;
+                peaks[i] = env + 0.12f;
+            }
+        }
 
         void setCarbon(boolean carbon) {
             this.carbon = carbon;
@@ -465,7 +480,8 @@ final class TuningDrawables {
         void setPlaying(boolean on) {
             playing = on;
             if (on && vis == null) attachVis();
-            invalidate();
+            if (on && attached) postInvalidateOnAnimation();
+            else invalidate();
         }
 
         private void attachVis() {
@@ -481,7 +497,15 @@ final class TuningDrawables {
         }
 
         @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            attached = true;
+            if (playing) postInvalidateOnAnimation();
+        }
+
+        @Override
         protected void onDetachedFromWindow() {
+            attached = false;
             if (vis != null) {
                 try { vis.release(); } catch (Exception ignored) { }
                 vis = null;
@@ -502,51 +526,58 @@ final class TuningDrawables {
                         int step = Math.max(1, wave.length / COLS);
                         for (int i = 0; i < COLS; i++) {
                             int v = Math.abs((wave[Math.min(wave.length - 1, i * step)] & 0xFF) - 128);
-                            float t = Math.min(1f, v / 90f);
+                            float t = Math.min(1f, v / 82f);
                             levels[i] = Math.max(t, levels[i] * 0.78f);
+                            peaks[i] = Math.max(levels[i], peaks[i] - 0.018f);
                         }
                     }
                 } catch (RuntimeException ignored) { }
             }
-            if (!hasReal) {
+            if (!hasReal && playing) {
                 long t = SystemClock.uptimeMillis();
                 for (int i = 0; i < COLS; i++) {
-                    float target = playing
-                            ? (float) (0.28 + 0.62 * Math.abs(Math.sin(t * 0.0055 + i * 0.48))
-                            * (0.55 + 0.45 * Math.cos(t * 0.003 + i * 0.25)))
-                            : 0.12f;
-                    levels[i] += (target - levels[i]) * (playing ? 0.30f : 0.16f);
+                    float target = (float) (0.24 + 0.68 * Math.abs(Math.sin(t * 0.0055 + i * 0.46))
+                            * (0.55 + 0.45 * Math.cos(t * 0.003 + i * 0.25)));
+                    levels[i] += (target - levels[i]) * 0.30f;
+                    peaks[i] = Math.max(levels[i], peaks[i] - 0.014f);
                 }
             }
 
-            float gapX = Math.max(2f, w * 0.006f);
-            float gapY = Math.max(2f, h * 0.045f);
+            float gapX = Math.max(2f, w * 0.009f);
+            float gapY = Math.max(1.5f, h * 0.045f);
             float cw = (w - gapX * (COLS - 1)) / COLS;
             float ch = (h - gapY * (ROWS - 1)) / ROWS;
 
             for (int col = 0; col < COLS; col++) {
                 float fc = col / (float) (COLS - 1);
                 int litRows = Math.max(1, Math.round(levels[col] * ROWS));
+                int peakRow = Math.min(ROWS - 1, Math.max(litRows, Math.round(peaks[col] * ROWS) - 1));
                 float x = col * (cw + gapX);
                 for (int row = 0; row < ROWS; row++) {
                     float fr = row / (float) (ROWS - 1);
                     float y = h - (row + 1) * ch - row * gapY;
                     cell.set(x, y, x + cw, y + ch);
-                    if (row < litRows) {
+                    if (row < litRows || (row == peakRow && litRows > 1)) {
                         int color;
                         if (carbon) {
-                            color = fr < 0.50f ? 0xFF39FF14 : (fr < 0.80f ? 0xFFFFB703 : 0xFFFF1E42);
+                            color = fr < 0.50f ? 0xFF39FF14 : (fr < 0.78f ? 0xFFFFB703 : 0xFFFF1E42);
                         } else {
-                            color = fc < 0.33f ? 0xFF00F0FF : (fc < 0.72f ? 0xFFFF007A : 0xFFFFB703);
+                            color = fc < 0.35f ? 0xFF00F0FF : (fc < 0.72f ? 0xFFFF007A : 0xFFFFB703);
                         }
+                        boolean isPeak = (row == peakRow && row >= litRows);
                         p.setColor(color);
+                        p.setAlpha(isPeak ? 120 : 62);
+                        c.drawRoundRect(x - 1f, y - 0.8f, x + cw + 1f, y + ch + 0.8f, 2f, 2f, p);
+                        p.setAlpha(isPeak ? 235 : 255);
+                        c.drawRoundRect(cell, 1.5f, 1.5f, p);
                     } else {
-                        p.setColor(0x1CFFFFFF);
+                        p.setColor(0x14FFFFFF);
+                        p.setAlpha(22);
+                        c.drawRoundRect(cell, 1.5f, 1.5f, p);
                     }
-                    c.drawRoundRect(cell, 2f, 2f, p);
                 }
             }
-            if (playing) postInvalidateOnAnimation();
+            if (playing && attached) postInvalidateOnAnimation();
         }
     }
 }
