@@ -8,6 +8,8 @@ import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -18,30 +20,44 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
+import org.json.JSONObject;
+
+import java.net.URLEncoder;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.Locale;
 
 /**
- * Fuente central de verdad para la separacion Kazevel Free vs. Kazevel Pro (Premium).
- *  - Respeta licencias remotas de Google Sheets ("ACTIVO", "PRO", "PREMIUM", "VIP").
- *  - Instalaciones nuevas sin licencia arrancan en modo FREE con 4 temas base, 2 velocimetros,
- *    auto neutro + modelos base gratuitos de Garaje Ecuador y funciones esenciales.
- *  - Permite activacion offline mediante codigo Pro firmado o solicitud directa por WhatsApp.
+ * Fuente central de verdad para la separación Kazevel Free vs. Kazevel Pro.
+ *  - Activación segura en línea mediante códigos de un solo uso validados en Google Sheets.
+ *  - Sin claves maestras ni validaciones offline predecibles en el APK.
+ *  - Mantiene Pro activo offline una vez canjeado y respeta revocaciones o expiraciones al sincronizar.
  */
 final class TierManager {
 
-    static final String WHATSAPP_PRO_URL =
-            "https://wa.me/593999773926?text=Hola%20GreSoft%20Automotive%2C%20quiero%20activar%20Kazevel%20Pro.";
+    static final String WHATSAPP_BASE_URL = "https://wa.me/593999773926?text=";
     static final String PLANS_URL = "https://kazevel.vercel.app/planes";
 
-    private static final String SALT = "KZV_AUTO_PRO_2026_EC";
+    interface RedeemCallback {
+        void onResult(boolean ok, String message);
+    }
 
     private TierManager() { }
 
     static boolean isPro(Context ctx) {
         if (ctx == null) return false;
         LauncherPrefs prefs = new LauncherPrefs(ctx);
+        String exp = prefs.proExpiresAt();
+        if (exp != null && exp.matches("\\d{4}-\\d{2}-\\d{2}")) {
+            String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+            if (today.compareTo(exp) > 0) {
+                prefs.setProUnlocked(false);
+                prefs.setPlanTier("FREE");
+                prefs.setProCode("");
+                prefs.setProExpiresAt("");
+                return false;
+            }
+        }
         if (prefs.proUnlocked()) return true;
         String plan = prefs.planTier();
         if ("PRO".equalsIgnoreCase(plan) || "PREMIUM".equalsIgnoreCase(plan) || "VIP".equalsIgnoreCase(plan)) {
@@ -57,7 +73,7 @@ final class TierManager {
         return isPro(ctx) ? "KAZEVEL PRO ★" : "PLAN FREE";
     }
 
-    /** Clasificacion de los 10 temas: 4 Free + 6 Pro. */
+    /** Clasificación de los 10 temas: 4 Free + 6 Pro (y Retro). */
     static boolean isThemePro(String styleId) {
         if (styleId == null) return false;
         if (ThemeConfig.STYLE_RETRO.equals(styleId)) return true;
@@ -69,49 +85,102 @@ final class TierManager {
                 || ThemeConfig.STYLE_JDM.equals(styleId);
     }
 
-    /** Clasificacion de los 6 velocimetros: 2 Free (DIAL, DIGITAL) + 4 Pro. */
+    /** Clasificación de los 6 velocímetros: 2 Free (DIAL, DIGITAL) + 4 Pro. */
     static boolean isGaugeStylePro(SpeedometerView.Style s) {
         if (s == null) return false;
         return s != SpeedometerView.Style.DIAL && s != SpeedometerView.Style.DIGITAL;
     }
 
-    /** Valida codigo de activacion Pro offline: formato KZV-PRO-XXXX (checksum deterministico) o clave de soporte. */
-    static boolean tryActivateCode(Context ctx, String rawCode) {
-        if (ctx == null || rawCode == null) return false;
-        String code = rawCode.trim().toUpperCase(Locale.ROOT);
-        if (code.isEmpty()) return false;
-        boolean ok = false;
-        // Formato generado: KZV-XXXX-CC (donde CC = 2 hex de SHA-256(XXXX + SALT))
-        if (code.matches("^KZV-[A-Z0-9]{4}-[A-F0-9]{2}$")) {
-            String body = code.substring(4, 8);
-            String sig = code.substring(9, 11);
-            ok = sig.equals(computeChecksum2(body));
-        } else if (code.equals("KAZEVEL-PRO-2026") || code.equals("GRESOFT-PRO-VIP")) {
-            ok = true;
+    static String normalizeCode(String raw) {
+        if (raw == null) return "";
+        String cleaned = raw.trim().toUpperCase(Locale.ROOT).replaceAll("\\s+", "");
+        if (cleaned.matches("^KZV[A-Z0-9]{8}$")) {
+            return "KZV-" + cleaned.substring(3, 7) + "-" + cleaned.substring(7, 11);
         }
-        if (ok) {
-            LauncherPrefs prefs = new LauncherPrefs(ctx);
-            prefs.setProUnlocked(true);
-            prefs.setPlanTier("PRO");
-            prefs.setLicenseStatus("PRO");
-        }
-        return ok;
+        return cleaned;
     }
 
-    static String computeChecksum2(String body) {
+    /** Canjea un código de un solo uso contra el backend de Google Apps Script. */
+    static void redeemCodeAsync(Context ctx, String rawCode, final RedeemCallback cb) {
+        if (ctx == null || cb == null) return;
+        final Context app = ctx.getApplicationContext();
+        final String code = normalizeCode(rawCode);
+        if (!code.matches("^KZV-[A-Z0-9]{4}-[A-Z0-9]{4}$")) {
+            cb.onResult(false, "Formato inválido. Usa KZV-XXXX-XXXX.");
+            return;
+        }
+        if (!RemoteManager.isOnline(app)) {
+            cb.onResult(false, "Conecta el radio a Wi-Fi para activar el código.");
+            return;
+        }
+
+        final Handler main = new Handler(Looper.getMainLooper());
+        new Thread(() -> {
+            try {
+                LauncherPrefs prefs = new LauncherPrefs(app);
+                String deviceId = prefs.deviceId(app);
+                int verCode = RemoteManager.currentVersionCode(app);
+                String verName = RemoteManager.currentVersionName(app);
+                String base = prefs.remoteUrl();
+                String sep = base.contains("?") ? "&" : "?";
+                String fullUrl = base + sep
+                        + "action=redeem"
+                        + "&code=" + URLEncoder.encode(code, "UTF-8")
+                        + "&id=" + URLEncoder.encode(deviceId, "UTF-8")
+                        + "&v=" + verCode
+                        + "&vn=" + URLEncoder.encode(verName, "UTF-8");
+
+                String body = RemoteManager.httpGetString(fullUrl, 15000);
+                JSONObject root = new JSONObject(body);
+                boolean ok = root.optBoolean("ok", false);
+                boolean redeemed = root.optBoolean("redeemed", false);
+
+                if (ok && redeemed) {
+                    String plan = root.optString("plan", "PRO").trim().toUpperCase(Locale.ROOT);
+                    if (plan.isEmpty()) plan = "PRO";
+                    String expira = root.optString("expira_en", "").trim();
+                    String cliente = root.optString("cliente", "").trim();
+                    String msg = root.optString("message", "¡Kazevel Pro activado en este vehículo!");
+
+                    prefs.setProUnlocked(true);
+                    prefs.setPlanTier(plan);
+                    prefs.setLicenseStatus("ACTIVO");
+                    prefs.setProCode(code);
+                    prefs.setProExpiresAt(expira);
+                    if (!cliente.isEmpty()) prefs.setClientName(cliente);
+
+                    main.post(() -> cb.onResult(true, msg));
+                } else if (ok) {
+                    main.post(() -> cb.onResult(false,
+                            "El servidor aún no tiene actualizado el módulo de códigos (Code.gs)."));
+                } else {
+                    String err = root.optString("error", "Código inválido o ya utilizado.");
+                    main.post(() -> cb.onResult(false, err));
+                }
+            } catch (Exception e) {
+                String msg = "No se pudo validar el código: " + (e.getMessage() != null ? e.getMessage() : "Error de red");
+                main.post(() -> cb.onResult(false, msg));
+            }
+        }).start();
+    }
+
+    private static String whatsappUrlForDevice(String deviceId) {
+        String text = "Hola GreSoft Automotive, quiero activar Kazevel Pro. Mi ID de equipo es: " + deviceId;
         try {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] h = md.digest((body + ":" + SALT).getBytes(StandardCharsets.UTF_8));
-            return String.format(Locale.US, "%02X", h[0] & 0xFF);
+            return WHATSAPP_BASE_URL + URLEncoder.encode(text, "UTF-8");
         } catch (Exception e) {
-            return "FF";
+            return WHATSAPP_BASE_URL + "Hola%20GreSoft%20Automotive%2C%20quiero%20activar%20Kazevel%20Pro.";
         }
     }
 
-    /** Dialogo oscuro moderno para desbloquear funciones/temas Kazevel Pro. */
+    /** Diálogo oscuro para activar o gestionar la licencia Kazevel Pro. */
     static void showProDialog(final WebHomeActivity a, String featureName, final Runnable onUnlocked) {
         if (a == null || a.isFinishing()) return;
         final ScreenProfile sp = ScreenProfile.of(a);
+        final LauncherPrefs prefs = new LauncherPrefs(a);
+        final String deviceId = prefs.deviceId(a);
+        final boolean alreadyPro = isPro(a);
+
         final Dialog d = new Dialog(a);
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
@@ -121,93 +190,181 @@ final class TierManager {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(0xF509101E);
         bg.setCornerRadius(sp.px(20));
-        bg.setStroke(Math.max(2, sp.px(1.5f)), 0xFFF59E0B);
+        bg.setStroke(Math.max(2, sp.px(1.5f)), alreadyPro ? 0xFF10B981 : 0xFFF59E0B);
         box.setBackground(bg);
 
-        TextView badge = mkTxt(a, "★ KAZEVEL PRO", 10.5f, true, 0xFF1A1200);
+        LinearLayout topRow = new LinearLayout(a);
+        topRow.setOrientation(LinearLayout.HORIZONTAL);
+        topRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView badge = mkTxt(a, alreadyPro ? "★ KAZEVEL PRO ACTIVO" : "★ KAZEVEL PRO", 10.5f, true,
+                alreadyPro ? 0xFF042F1E : 0xFF1A1200);
         badge.setPadding(sp.px(10), sp.px(4), sp.px(10), sp.px(4));
         GradientDrawable bb = new GradientDrawable();
-        bb.setColor(0xFFF59E0B);
+        bb.setColor(alreadyPro ? 0xFF10B981 : 0xFFF59E0B);
         bb.setCornerRadius(sp.px(12));
         badge.setBackground(bb);
-        LinearLayout.LayoutParams lpBadge = new LinearLayout.LayoutParams(-2, -2);
-        box.addView(badge, lpBadge);
+        topRow.addView(badge, new LinearLayout.LayoutParams(-2, -2));
 
-        TextView title = mkTxt(a, featureName != null && !featureName.isEmpty()
-                ? ("Desbloquea " + featureName)
-                : "Actualiza a Kazevel Pro", 17f, true, Color.WHITE);
+        TextView idChip = mkTxt(a, "ID: " + deviceId, 10.5f, true, 0xFF38BDF8);
+        idChip.setGravity(Gravity.END);
+        LinearLayout.LayoutParams lpId = new LinearLayout.LayoutParams(0, -2, 1f);
+        lpId.setMarginStart(sp.px(8));
+        topRow.addView(idChip, lpId);
+        box.addView(topRow, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView title = mkTxt(a, alreadyPro
+                ? "Tu vehículo tiene Kazevel Pro"
+                : (featureName != null && !featureName.isEmpty()
+                    ? ("Desbloquea " + featureName)
+                    : "Actualiza a Kazevel Pro"), 17f, true, Color.WHITE);
         LinearLayout.LayoutParams lpT = new LinearLayout.LayoutParams(-1, -2);
-        lpT.topMargin = sp.px(8);
+        lpT.topMargin = sp.px(10);
         box.addView(title, lpT);
 
-        String perks = "• Los 6 temas premium (Sound Stage Pro 3D, Highway Motion, Modular 2.0, Cyber, Overland y JDM)\n"
-                + "• Los 6 estilos de velocímetro deslizables\n"
-                + "• Variantes automáticas por fecha (Navidad, Año Viejo, Carnaval, Halloween)\n"
-                + "• Todos los modelos y colores de Garaje Ecuador ya son GRATIS\n"
-                + "• Modo Valet, historial de viajes, Car Audio remoto y voz neural opcional";
-        TextView body = mkTxt(a, perks, 12f, false, 0xFFCBD5E1);
-        body.setLineSpacing(sp.px(2), 1.15f);
-        LinearLayout.LayoutParams lpB = new LinearLayout.LayoutParams(-1, -2);
-        lpB.topMargin = sp.px(8);
-        box.addView(body, lpB);
+        if (alreadyPro) {
+            String boundCode = prefs.proCode();
+            String exp = prefs.proExpiresAt();
+            String info = "• Plan actual: " + prefs.planTier() + "\n"
+                    + "• Código vinculado: " + (boundCode.isEmpty() ? "Asignado por servidor" : boundCode) + "\n"
+                    + "• Vigencia: " + (exp.isEmpty() ? "Permanente" : ("Hasta " + exp)) + "\n"
+                    + "• ID de equipo: " + deviceId;
+            TextView body = mkTxt(a, info, 12.5f, false, 0xFFCBD5E1);
+            body.setLineSpacing(sp.px(3), 1.18f);
+            LinearLayout.LayoutParams lpB = new LinearLayout.LayoutParams(-1, -2);
+            lpB.topMargin = sp.px(8);
+            box.addView(body, lpB);
 
-        final EditText input = new EditText(a);
-        input.setHint("Código de activación (ej. KZV-XXXX-XX)");
-        input.setHintTextColor(0xFF64748B);
-        input.setTextColor(Color.WHITE);
-        input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
-        input.setSingleLine(true);
-        input.setPadding(sp.px(12), sp.px(10), sp.px(12), sp.px(10));
-        GradientDrawable ib = new GradientDrawable();
-        ib.setColor(0xCC0F172A);
-        ib.setCornerRadius(sp.px(12));
-        ib.setStroke(sp.px(1), 0x55F59E0B);
-        input.setBackground(ib);
-        LinearLayout.LayoutParams lpIn = new LinearLayout.LayoutParams(-1, -2);
-        lpIn.topMargin = sp.px(12);
-        box.addView(input, lpIn);
+            final TextView statusTv = mkTxt(a, "", 11.5f, false, 0xFF94A3B8);
+            LinearLayout.LayoutParams lpSt = new LinearLayout.LayoutParams(-1, -2);
+            lpSt.topMargin = sp.px(10);
+            box.addView(statusTv, lpSt);
 
-        LinearLayout row1 = new LinearLayout(a);
-        row1.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams lpR1 = new LinearLayout.LayoutParams(-1, -2);
-        lpR1.topMargin = sp.px(12);
+            LinearLayout rowBtns = new LinearLayout(a);
+            rowBtns.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams lpR = new LinearLayout.LayoutParams(-1, -2);
+            lpR.topMargin = sp.px(12);
 
-        TextView activate = mkBtn(a, "Activar código", 0xFFF59E0B, 0xFF1A1200, sp, () -> {
-            if (tryActivateCode(a, input.getText() != null ? input.getText().toString() : "")) {
-                Toast.makeText(a, "¡Kazevel Pro activado!", Toast.LENGTH_LONG).show();
-                d.dismiss();
-                a.reloadPackAndTheme();
-                if (onUnlocked != null) onUnlocked.run();
-            } else {
-                Toast.makeText(a, "Código inválido. Solicítalo por WhatsApp.", Toast.LENGTH_SHORT).show();
-            }
-        });
-        TextView wa = mkBtn(a, "WhatsApp", 0xFF10B981, Color.WHITE, sp, () -> {
-            try {
-                a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(WHATSAPP_PRO_URL)));
-            } catch (Exception e) {
-                Toast.makeText(a, "Abre " + PLANS_URL, Toast.LENGTH_SHORT).show();
-            }
-        });
-        row1.addView(activate, lpW(1.25f, sp.px(8)));
-        row1.addView(wa, lpW(1f, 0));
-        box.addView(row1, lpR1);
+            final TextView[] verifyHolder = new TextView[1];
+            verifyHolder[0] = mkBtn(a, "↻ Verificar licencia", 0xFF0E7490, Color.WHITE, sp, () -> {
+                verifyHolder[0].setEnabled(false);
+                verifyHolder[0].setAlpha(0.6f);
+                statusTv.setTextColor(0xFF38BDF8);
+                statusTv.setText("Consultando servidor...");
+                RemoteManager.syncNow(a, prefs, true, (ok, summary) -> {
+                    verifyHolder[0].setEnabled(true);
+                    verifyHolder[0].setAlpha(1f);
+                    if (!ok) {
+                        statusTv.setTextColor(0xFFFCA5A5);
+                        statusTv.setText(summary != null ? summary : "No se pudo conectar.");
+                        return;
+                    }
+                    if (!isPro(a)) {
+                        Toast.makeText(a, "Tu licencia fue cambiada a FREE.", Toast.LENGTH_LONG).show();
+                        d.dismiss();
+                        a.reloadPackAndTheme();
+                        if (onUnlocked != null) onUnlocked.run();
+                    } else {
+                        statusTv.setTextColor(0xFF6EE7B7);
+                        statusTv.setText("✓ Licencia Pro verificada y activa.");
+                    }
+                });
+            });
+            TextView close = mkBtn(a, "Cerrar", 0xFF1E293B, 0xFFE2E8F0, sp, d::dismiss);
+            rowBtns.addView(verifyHolder[0], lpW(1.3f, sp.px(8)));
+            rowBtns.addView(close, lpW(1f, 0));
+            box.addView(rowBtns, lpR);
+        } else {
+            String perks = "• Los 6 temas premium (Sound Stage Pro 3D, Highway Motion, Modular 2.0, Cyber, Overland y JDM)\n"
+                    + "• Los 6 estilos de velocímetro deslizables\n"
+                    + "• Variantes automáticas por fecha (Navidad, Año Viejo, Carnaval, Halloween)\n"
+                    + "• Todos los modelos y colores de Garaje Ecuador ya son GRATIS\n"
+                    + "• Modo Valet, historial de viajes, Car Audio remoto y voz neural opcional";
+            TextView body = mkTxt(a, perks, 12f, false, 0xFFCBD5E1);
+            body.setLineSpacing(sp.px(2), 1.15f);
+            LinearLayout.LayoutParams lpB = new LinearLayout.LayoutParams(-1, -2);
+            lpB.topMargin = sp.px(8);
+            box.addView(body, lpB);
 
-        LinearLayout row2 = new LinearLayout(a);
-        row2.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams lpR2 = new LinearLayout.LayoutParams(-1, -2);
-        lpR2.topMargin = sp.px(8);
+            final EditText input = new EditText(a);
+            input.setHint("Código Pro (ej. KZV-XXXX-XXXX)");
+            input.setHintTextColor(0xFF64748B);
+            input.setTextColor(Color.WHITE);
+            input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+            input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+            input.setSingleLine(true);
+            input.setPadding(sp.px(12), sp.px(10), sp.px(12), sp.px(10));
+            GradientDrawable ib = new GradientDrawable();
+            ib.setColor(0xCC0F172A);
+            ib.setCornerRadius(sp.px(12));
+            ib.setStroke(sp.px(1), 0x55F59E0B);
+            input.setBackground(ib);
+            LinearLayout.LayoutParams lpIn = new LinearLayout.LayoutParams(-1, -2);
+            lpIn.topMargin = sp.px(12);
+            box.addView(input, lpIn);
 
-        TextView web = mkBtn(a, "Ver planes", 0xFF1E293B, 0xFF38BDF8, sp, () -> {
-            try {
-                a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(PLANS_URL)));
-            } catch (Exception ignored) { }
-        });
-        TextView close = mkBtn(a, "Cerrar", 0xFF1E293B, 0xFFE2E8F0, sp, d::dismiss);
-        row2.addView(web, lpW(1f, sp.px(8)));
-        row2.addView(close, lpW(1f, 0));
-        box.addView(row2, lpR2);
+            final TextView statusTv = mkTxt(a,
+                    "Requiere Wi-Fi una sola vez para vincular el código a este vehículo.",
+                    11f, false, 0xFF94A3B8);
+            LinearLayout.LayoutParams lpSt = new LinearLayout.LayoutParams(-1, -2);
+            lpSt.topMargin = sp.px(6);
+            box.addView(statusTv, lpSt);
+
+            LinearLayout row1 = new LinearLayout(a);
+            row1.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams lpR1 = new LinearLayout.LayoutParams(-1, -2);
+            lpR1.topMargin = sp.px(10);
+
+            final TextView[] activateHolder = new TextView[1];
+            activateHolder[0] = mkBtn(a, "Activar código", 0xFFF59E0B, 0xFF1A1200, sp, () -> {
+                String raw = input.getText() != null ? input.getText().toString() : "";
+                activateHolder[0].setEnabled(false);
+                activateHolder[0].setAlpha(0.6f);
+                activateHolder[0].setText("Validando...");
+                statusTv.setTextColor(0xFF38BDF8);
+                statusTv.setText("Validando código en el servidor...");
+
+                redeemCodeAsync(a, raw, (ok, message) -> {
+                    activateHolder[0].setEnabled(true);
+                    activateHolder[0].setAlpha(1f);
+                    activateHolder[0].setText("Activar código");
+                    if (ok) {
+                        Toast.makeText(a, message, Toast.LENGTH_LONG).show();
+                        d.dismiss();
+                        a.reloadPackAndTheme();
+                        if (onUnlocked != null) onUnlocked.run();
+                    } else {
+                        statusTv.setTextColor(0xFFFCA5A5);
+                        statusTv.setText(message);
+                    }
+                });
+            });
+            TextView wa = mkBtn(a, "WhatsApp", 0xFF10B981, Color.WHITE, sp, () -> {
+                try {
+                    a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(whatsappUrlForDevice(deviceId))));
+                } catch (Exception e) {
+                    Toast.makeText(a, "Abre " + PLANS_URL, Toast.LENGTH_SHORT).show();
+                }
+            });
+            row1.addView(activateHolder[0], lpW(1.25f, sp.px(8)));
+            row1.addView(wa, lpW(1f, 0));
+            box.addView(row1, lpR1);
+
+            LinearLayout row2 = new LinearLayout(a);
+            row2.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams lpR2 = new LinearLayout.LayoutParams(-1, -2);
+            lpR2.topMargin = sp.px(8);
+
+            TextView web = mkBtn(a, "Ver planes", 0xFF1E293B, 0xFF38BDF8, sp, () -> {
+                try {
+                    a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(PLANS_URL)));
+                } catch (Exception ignored) { }
+            });
+            TextView close = mkBtn(a, "Cerrar", 0xFF1E293B, 0xFFE2E8F0, sp, d::dismiss);
+            row2.addView(web, lpW(1f, sp.px(8)));
+            row2.addView(close, lpW(1f, 0));
+            box.addView(row2, lpR2);
+        }
 
         d.setContentView(box);
         Window w = d.getWindow();

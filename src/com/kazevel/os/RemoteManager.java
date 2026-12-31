@@ -176,12 +176,41 @@ final class RemoteManager {
 
                 String estado = root.optString("estado", "FREE").toUpperCase(Locale.ROOT);
                 String plan = root.optString("plan", "").toUpperCase(Locale.ROOT);
+                String codigoPro = root.optString("codigo_pro", "").trim().toUpperCase(Locale.ROOT);
+                String proExpira = root.optString("pro_expira", "").trim();
                 String cliente = root.optString("cliente", "");
+
+                boolean wasPro = prefs.proUnlocked()
+                        || "PRO".equalsIgnoreCase(prefs.planTier())
+                        || "PREMIUM".equalsIgnoreCase(prefs.planTier())
+                        || "VIP".equalsIgnoreCase(prefs.planTier());
+                boolean revokedState = "REVOCADO".equals(estado)
+                        || "SUSPENDIDO".equals(estado)
+                        || "BLOQUEADO".equals(estado);
+                boolean serverPro = !revokedState && (
+                        "PRO".equals(plan) || "PREMIUM".equals(plan) || "VIP".equals(plan)
+                        || "PRO".equals(estado) || "PREMIUM".equals(estado) || "VIP".equals(estado));
+                boolean serverFreeOrRevoked = revokedState || "FREE".equals(plan);
+
                 prefs.setLicenseStatus(estado);
-                if (!plan.isEmpty()) prefs.setPlanTier(plan);
                 if (!cliente.isEmpty()) prefs.setClientName(cliente);
 
                 boolean uiChanged = false;
+                if (serverPro) {
+                    String effPlan = ("PRO".equals(plan) || "PREMIUM".equals(plan) || "VIP".equals(plan)) ? plan : "PRO";
+                    prefs.setPlanTier(effPlan);
+                    prefs.setProUnlocked(true);
+                    if (!codigoPro.isEmpty()) prefs.setProCode(codigoPro);
+                    prefs.setProExpiresAt(proExpira);
+                    if (!wasPro) uiChanged = true;
+                } else if (serverFreeOrRevoked) {
+                    prefs.setPlanTier("FREE");
+                    prefs.setProUnlocked(false);
+                    prefs.setProCode("");
+                    prefs.setProExpiresAt("");
+                    if (wasPro) uiChanged = true;
+                }
+
                 JSONObject cfg = root.optJSONObject("config");
                 if (cfg != null) {
                     double tank = cfg.optDouble("tanque_litros", -1);
@@ -509,7 +538,7 @@ final class RemoteManager {
         throw new Exception("Demasiadas redirecciones");
     }
 
-    private static String httpGetString(String urlStr, int timeoutMs) throws Exception {
+    static String httpGetString(String urlStr, int timeoutMs) throws Exception {
         HttpURLConnection conn = openFollowingRedirects(urlStr, timeoutMs);
         try (InputStream in = new BufferedInputStream(conn.getInputStream());
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {

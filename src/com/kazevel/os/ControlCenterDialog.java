@@ -1029,7 +1029,7 @@ final class ControlCenterDialog {
         LinearLayout planCard = card(TierManager.isPro(a) ? "★ Kazevel Pro activo" : "Plan Free · Actualiza a Kazevel Pro",
                 TierManager.isPro(a)
                         ? "Todos los temas, velocímetros, Garaje Ecuador y variantes por fecha desbloqueados."
-                        : "Desbloquea los 6 temas Pro, 14+ modelos de autos, temporadas, Valet y voz neural opcional.");
+                        : "Desbloquea los 6 temas Pro, 6 velocímetros, temporadas por fecha, Valet y voz neural opcional.");
         LinearLayout rPlan = row();
         addActionBtn(rPlan, TierManager.isPro(a) ? "Gestionar licencia" : "★ Activar Kazevel Pro", 0xFFF59E0B,
                 () -> TierManager.showProDialog(a, null, () -> { refreshHeaderPills(); selectTab(7); }));

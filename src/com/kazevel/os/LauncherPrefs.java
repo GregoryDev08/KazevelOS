@@ -757,6 +757,22 @@ final class LauncherPrefs {
         p.edit().putBoolean("pro_unlocked", unlocked).apply();
     }
 
+    String proCode() {
+        return p.getString("pro_code", "");
+    }
+
+    void setProCode(String code) {
+        p.edit().putString("pro_code", code == null ? "" : code.trim().toUpperCase(Locale.ROOT)).apply();
+    }
+
+    String proExpiresAt() {
+        return p.getString("pro_expira", "");
+    }
+
+    void setProExpiresAt(String dateStr) {
+        p.edit().putString("pro_expira", dateStr == null ? "" : dateStr.trim()).apply();
+    }
+
     boolean neuralVoiceOptIn() {
         return p.getBoolean("neural_voice_opt_in", false);
     }
