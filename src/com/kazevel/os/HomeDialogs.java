@@ -434,12 +434,12 @@ final class HomeDialogs {
 
     static void showSettings(final WebHomeActivity a) {
         a.hideAllEmbeddedWindows();
-        SettingsDialog.show(a);
+        ControlCenterDialog.show(a, 0);
     }
 
     static void showRemotePanel(final WebHomeActivity a) {
         a.hideAllEmbeddedWindows();
-        SettingsDialog.showRemoteTab(a);
+        ControlCenterDialog.show(a, 7);
     }
 
     static void showZipImporter(final WebHomeActivity a) {

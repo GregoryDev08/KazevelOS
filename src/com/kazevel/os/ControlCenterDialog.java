@@ -1,15 +1,20 @@
 package com.kazevel.os;
 
 import android.app.Dialog;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Outline;
 import android.graphics.Typeface;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.provider.Settings;
 import android.text.Editable;
+import android.text.InputType;
 import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -18,19 +23,24 @@ import android.view.View;
 import android.view.ViewOutlineProvider;
 import android.view.Window;
 import android.view.WindowManager;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.net.URLEncoder;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
@@ -357,13 +367,15 @@ final class ControlCenterDialog {
         searchIndex.add(new SearchItem("Velocímetro", "6 estilos + probador en vivo", "velocimetro dial aguja hud digital shift bar spl ring", 1, () -> selectTab(1)));
         searchIndex.add(new SearchItem("Unidades", "km/h · mph · escala 160 / 200 / 240", "kmh mph unidad escala velocidad", 1, () -> selectTab(1)));
         searchIndex.add(new SearchItem("Amplificador (AMP)", "Control MCU real", "amp amplificador potencia externo on off", 2, () -> selectTab(2)));
-        searchIndex.add(new SearchItem("Volumen / EQ / Loudness", "Perilla cromada y DSP", "volumen mute eq ecualizador loudness dsp audio sonido scv", 2, () -> selectTab(2)));
-        searchIndex.add(new SearchItem("Navegación y Mapa", "Waze, Maps y Multiventana", "mapa waze google maps offline freeform ventana multiventana", 3, () -> selectTab(3)));
+        searchIndex.add(new SearchItem("Volumen / EQ / Loudness", "Perilla cromada y DSP", "volumen mute eq ecualizador loudness dsp audio sonido", 2, () -> selectTab(2)));
+        searchIndex.add(new SearchItem("SCV y Reproductor flotante", "Volumen automático y burbuja HUD", "scv velocidad flotante burbuja hud fuente", 2, () -> selectTab(2)));
+        searchIndex.add(new SearchItem("Voces offline", "Asistente neural y velocidad", "voz voces tts neural claude ald piper hablar", 2, () -> selectTab(2)));
+        searchIndex.add(new SearchItem("Navegación y Mapa", "Waze, Maps, Offline y Pico y Placa", "mapa waze google maps offline ecuador pico placa freeform ventana multiventana", 3, () -> selectTab(3)));
         searchIndex.add(new SearchItem("Alarma Bluetooth", "Opcional · Kazevel Air", "alarma bt bluetooth puertas abrir cerrar", 4, () -> selectTab(4)));
-        searchIndex.add(new SearchItem("Celular y Valet", "Puente Air, llamadas y QR", "celular air telefono qr notificaciones llamadas valet viajes", 4, () -> selectTab(4)));
-        searchIndex.add(new SearchItem("Odómetro y Combustible", "Telemetría del tanque", "odometro kilometraje combustible tanque litros gasolina", 5, () -> selectTab(5)));
-        searchIndex.add(new SearchItem("Barra Liquid Glass y Pantalla", "Orientación y accesos", "barra estado liquid glass orientacion horizontal vertical accesos", 6, () -> selectTab(6)));
-        searchIndex.add(new SearchItem("Sistema y OTA", "Actualizaciones, voces y soporte", "ota actualizar version voces respaldo soporte qr clasico", 7, () -> selectTab(7)));
+        searchIndex.add(new SearchItem("Celular, SPP y Valet", "Puente Air, permisos y llamadas", "celular air telefono notificaciones spp remoto valet viajes", 4, () -> selectTab(4)));
+        searchIndex.add(new SearchItem("Vehículo y Conductores", "Odómetro, tanque, consumo y marca", "odometro kilometraje combustible tanque litros gasolina marca foto conductores calendario", 5, () -> selectTab(5)));
+        searchIndex.add(new SearchItem("Barra Liquid Glass y Pantalla", "Orientación, arranque y accesos", "barra estado liquid glass orientacion horizontal vertical accesos encender android", 6, () -> selectTab(6)));
+        searchIndex.add(new SearchItem("Sistema, OTA y Soporte QR", "Actualizaciones, licencia y WhatsApp", "ota actualizar version licencia qr whatsapp soporte diagnostico tutorial zip", 7, () -> selectTab(7)));
     }
 
     private void renderSearchResults(String q) {
@@ -543,6 +555,14 @@ final class ControlCenterDialog {
         carBtns.setPadding(sp.px(8), 0, 0, 0);
         addActionBtn(carBtns, "Garaje", ACCENT, () -> { dialog.dismiss(); HomeDialogs.showCarPicker(a); });
         addActionBtn(carBtns, "ZIP", 0xFF1E293B, () -> { dialog.dismiss(); HomeDialogs.showZipImporter(a); });
+        if (RemoteManager.hasExternalPack()) {
+            addActionBtn(carBtns, "Reset", RED, () -> {
+                RemoteManager.clearExternalPack(prefs);
+                a.reloadPackAndTheme();
+                Toast.makeText(a, "Diseño original restaurado", Toast.LENGTH_SHORT).show();
+                selectTab(0);
+            });
+        }
         carCard.addView(carBtns, new LinearLayout.LayoutParams(0, -2, 1f));
         bottomRow.addView(carCard, lpWeight(0.95f, sp.px(8)));
 
@@ -845,7 +865,7 @@ final class ControlCenterDialog {
         dspRow.setOrientation(LinearLayout.HORIZONTAL);
         dspRow.addView(tileBtn(R.drawable.nv_equalizer, "Ecualizador", 0xFF7C3AED, () -> { dialog.dismiss(); a.openSlot(LauncherPrefs.SHORTCUT_EQ, "Ecualizador"); }), lpWeight(1f, sp.px(8)));
         dspRow.addView(tileBtn(R.drawable.nv_radio, "Loudness DSP", 0xFF0E7490, () -> { LoudnessInit.apply(a); Toast.makeText(a, "Loudness activado en DSP", Toast.LENGTH_SHORT).show(); }), lpWeight(1f, sp.px(8)));
-        dspRow.addView(tileBtn(R.drawable.nv_gear, "SCV / Avanzado", 0xFF334155, () -> { dialog.dismiss(); SettingsDialog.showClassic(a, 1); }), lpWeight(1f, 0));
+        dspRow.addView(tileBtn(R.drawable.tb_vol, "Ver dial HUD", 0xFF334155, () -> { dialog.dismiss(); VolumeHud.showNow(a); }), lpWeight(1f, 0));
         contentHost.addView(dspRow, lpCard());
 
         LinearLayout opts = card("Opciones de audio", null);
@@ -855,16 +875,202 @@ final class ControlCenterDialog {
         });
         addSwitchRow(opts, "HUD flotante al cambiar volumen", prefs.volumeHudEnabled(), prefs::setVolumeHudEnabled);
         contentHost.addView(opts, lpCard());
+
+        // Volumen automático por velocidad (SCV)
+        LinearLayout scvCard = card("Volumen automático por velocidad (SCV)", null);
+        final TextView scvSummary = txt("", 11f, true, CYAN);
+        scvCard.addView(scvSummary);
+        final LinearLayout scvPanel = new LinearLayout(a);
+        scvPanel.setOrientation(LinearLayout.VERTICAL);
+        scvCard.addView(scvPanel);
+
+        final TextView vSpd1 = txt("", 13f, true, Color.WHITE);
+        final TextView vBst1 = txt("", 13f, true, LIME);
+        final TextView vSpd2 = txt("", 13f, true, Color.WHITE);
+        final TextView vBst2 = txt("", 13f, true, LIME);
+        final TextView vRest = txt("", 13f, true, AMBER);
+
+        final Runnable refreshScv = () -> {
+            boolean on = prefs.scvEnabled();
+            scvPanel.setVisibility(on ? View.VISIBLE : View.GONE);
+            int s1 = prefs.scvSpeed1(), b1 = prefs.scvBoost1();
+            int s2 = prefs.scvSpeed2(), b2 = prefs.scvBoost2();
+            int sr = prefs.scvRestoreSpeed();
+            scvSummary.setText(on
+                    ? "+" + b1 + " a " + s1 + " km/h · +" + b2 + " a " + s2 + " km/h · Restaura ≤ " + sr + " km/h"
+                    : "SCV apagado (volumen manual)");
+            vSpd1.setText(s1 + " km/h");
+            vBst1.setText("+" + b1 + " niv.");
+            vSpd2.setText(s2 + " km/h");
+            vBst2.setText("+" + b2 + " niv.");
+            vRest.setText(sr + " km/h");
+        };
+        addSwitchRow(scvCard, "Activar SCV", prefs.scvEnabled(), on -> {
+            prefs.setScvEnabled(on);
+            if (!on) a.onScvChanged();
+            refreshScv.run();
+        });
+        LinearLayout rn1 = row();
+        rn1.addView(stepperBox("Nivel 1 · Desde", vSpd1, ACCENT,
+                () -> { prefs.setScvSpeed1(prefs.scvSpeed1() - 5); refreshScv.run(); },
+                () -> { prefs.setScvSpeed1(prefs.scvSpeed1() + 5); refreshScv.run(); }), lpWeight(1f, sp.px(8)));
+        rn1.addView(stepperBox("Nivel 1 · Subir", vBst1, GREEN,
+                () -> { prefs.setScvBoost1(prefs.scvBoost1() - 1); refreshScv.run(); },
+                () -> { prefs.setScvBoost1(prefs.scvBoost1() + 1); refreshScv.run(); }), lpWeight(1f, 0));
+        scvPanel.addView(rn1);
+        LinearLayout rn2 = row();
+        rn2.addView(stepperBox("Nivel 2 · Desde", vSpd2, ACCENT,
+                () -> { prefs.setScvSpeed2(prefs.scvSpeed2() - 5); refreshScv.run(); },
+                () -> { prefs.setScvSpeed2(prefs.scvSpeed2() + 5); refreshScv.run(); }), lpWeight(1f, sp.px(8)));
+        rn2.addView(stepperBox("Nivel 2 · Subir", vBst2, GREEN,
+                () -> { prefs.setScvBoost2(prefs.scvBoost2() - 1); refreshScv.run(); },
+                () -> { prefs.setScvBoost2(prefs.scvBoost2() + 1); refreshScv.run(); }), lpWeight(1f, 0));
+        scvPanel.addView(rn2);
+        LinearLayout rsr = row();
+        rsr.addView(stepperBox("Restaurar al bajar de", vRest, AMBER,
+                () -> { prefs.setScvRestoreSpeed(prefs.scvRestoreSpeed() - 5); refreshScv.run(); },
+                () -> { prefs.setScvRestoreSpeed(prefs.scvRestoreSpeed() + 5); refreshScv.run(); }), lpWeight(1f, 0));
+        scvPanel.addView(rsr);
+        refreshScv.run();
+        contentHost.addView(scvCard, lpCard());
+
+        // Reproductor flotante sobre otras apps
+        LinearLayout floatCard = card("Reproductor flotante",
+                "Burbuja de música sobre Waze, Maps u otras apps.");
+        addSwitchRow(floatCard, "Activar burbuja flotante", FloatingPlayer.isActive(a), on -> {
+            if (on) FloatingPlayer.enable(a);
+            else FloatingPlayer.disable(a);
+        });
+        LinearLayout rfSrc = row();
+        addActionBtn(rfSrc, "Fuente A: " + LauncherPrefs.floatingSourceLabel(prefs.floatingSourceA()), ACCENT, () -> {
+            prefs.setFloatingSourceA(nextFloatingSource(prefs.floatingSourceA(), prefs.floatingSourceB()));
+            selectTab(2);
+        });
+        addActionBtn(rfSrc, "Fuente B: " + LauncherPrefs.floatingSourceLabel(prefs.floatingSourceB()), 0xFF7C3AED, () -> {
+            prefs.setFloatingSourceB(nextFloatingSource(prefs.floatingSourceB(), prefs.floatingSourceA()));
+            selectTab(2);
+        });
+        floatCard.addView(rfSrc);
+        contentHost.addView(floatCard, lpCard());
+
+        // Voz del Asistente (Offline Neural)
+        LinearLayout voiceCard = card("Voz del Asistente (Offline Neural)",
+                "Voces neuronales gratuitas opcionales y ajuste de velocidad.");
+        List<VoiceManager.VoiceInfo> installed = VoiceManager.installedVoices(a);
+        if (!installed.isEmpty()) {
+            LinearLayout vRow = null;
+            String curId = prefs.selectedVoiceId();
+            for (int i = 0; i < installed.size(); i++) {
+                if (i % 2 == 0) {
+                    vRow = row();
+                    voiceCard.addView(vRow);
+                }
+                final VoiceManager.VoiceInfo vi = installed.get(i);
+                addChip(vRow, vi.title, vi.id.equals(curId), () -> {
+                    prefs.setSelectedVoiceId(vi.id);
+                    VoiceAnnouncer.resetCache(a);
+                    selectTab(2);
+                });
+            }
+        }
+        final TextView vSpdTv = txt(String.format(Locale.US, "%.2fx", prefs.voiceSpeed()), 13f, true, Color.WHITE);
+        LinearLayout vSpdRow = row();
+        vSpdRow.addView(stepperBox("Velocidad de habla (0.85x – 1.25x)", vSpdTv, ACCENT,
+                () -> {
+                    prefs.setVoiceSpeed(prefs.voiceSpeed() - 0.05f);
+                    VoiceAnnouncer.resetCache(a);
+                    vSpdTv.setText(String.format(Locale.US, "%.2fx", prefs.voiceSpeed()));
+                },
+                () -> {
+                    prefs.setVoiceSpeed(prefs.voiceSpeed() + 0.05f);
+                    VoiceAnnouncer.resetCache(a);
+                    vSpdTv.setText(String.format(Locale.US, "%.2fx", prefs.voiceSpeed()));
+                }), lpWeight(1f, 0));
+        voiceCard.addView(vSpdRow);
+        LinearLayout vAct = row();
+        addActionBtn(vAct, "Probar voz", GREEN, () -> {
+            Toast.makeText(a, "Generando voz…", Toast.LENGTH_SHORT).show();
+            new VoiceAnnouncer(a).speakTest(prefs.selectedVoiceId(), prefs.voiceSpeed(), () -> { });
+        });
+        addActionBtn(vAct, "Catálogo de voces", AMBER, this::showVoiceCatalogDialog);
+        voiceCard.addView(vAct);
+        contentHost.addView(voiceCard, lpCard());
     }
 
     // ---------- 3: NAVEGACION ----------
     private void buildNavTab() {
-        boolean installed = MapDownloader.get(a).installed();
-        LinearLayout tiles = new LinearLayout(a);
-        tiles.setOrientation(LinearLayout.HORIZONTAL);
-        tiles.addView(tileBtn(R.drawable.ic_nav, "Elegir Navegador", ACCENT, () -> { dialog.dismiss(); HomeDialogs.showNavChooser(a); }), lpWeight(1f, sp.px(8)));
-        tiles.addView(tileBtn(R.drawable.tb_gps, installed ? "Mapa Offline ✓" : "Descargar Mapa", installed ? GREEN : 0xFF334155, () -> { dialog.dismiss(); SettingsDialog.showClassic(a, 1); }), lpWeight(1f, 0));
-        contentHost.addView(tiles, lpCard());
+        final MapDownloader dl = MapDownloader.get(a);
+        boolean installed = dl.installed();
+
+        LinearLayout navTiles = new LinearLayout(a);
+        navTiles.setOrientation(LinearLayout.HORIZONTAL);
+        navTiles.addView(tileBtn(R.drawable.ic_nav, "Elegir Navegador", ACCENT, () -> { dialog.dismiss(); HomeDialogs.showNavChooser(a); }), lpWeight(1f, 0));
+        contentHost.addView(navTiles, lpCard());
+
+        LinearLayout mapCard = card("Mapa sin internet (Ecuador · 130 MB)",
+                "OpenStreetMap vectorial con calles y nombres nítidos sin gastar datos.");
+        final TextView mapMsg = txt(installed ? "Mapa instalado ✓" : (dl.running() ? "Descarga en curso…" : "No descargado todavía."), 11f, true, installed ? LIME : MUTED);
+        mapMsg.setPadding(0, sp.px(4), 0, 0);
+        mapCard.addView(mapMsg);
+        LinearLayout rm = row();
+        final TextView mapBtn = txt(installed ? "Mapa instalado ✓" : (dl.running() ? "Cancelar descarga" : "Descargar Ecuador"),
+                12f, true, Color.WHITE);
+        mapBtn.setGravity(Gravity.CENTER);
+        mapBtn.setPadding(sp.px(12), sp.px(9), sp.px(12), sp.px(9));
+        mapBtn.setBackground(roundRect(installed ? GREEN : (dl.running() ? RED : ACCENT), 0x44FFFFFF, sp.px(11)));
+        dl.setListener((done, total, msg, finished) -> {
+            if (dl.running()) {
+                mapMsg.setText(total > 0
+                        ? "Descargando… " + (done * 100 / total) + "% (" + (done >> 20) + " / " + (total >> 20) + " MB)"
+                        : "Descargando… " + (done >> 20) + " MB");
+                mapBtn.setText("Cancelar descarga");
+                mapBtn.setBackground(roundRect(RED, 0x44FFFFFF, sp.px(11)));
+            } else {
+                mapMsg.setText(msg);
+                if (dl.installed()) {
+                    mapBtn.setText("Mapa instalado ✓");
+                    mapBtn.setBackground(roundRect(GREEN, 0x44FFFFFF, sp.px(11)));
+                    if (finished) a.refreshHome();
+                } else {
+                    mapBtn.setText("Descargar Ecuador");
+                    mapBtn.setBackground(roundRect(ACCENT, 0x44FFFFFF, sp.px(11)));
+                }
+            }
+        });
+        mapBtn.setOnClickListener(v -> {
+            if (dl.running()) dl.cancel();
+            else if (!dl.installed()) dl.start();
+        });
+        rm.addView(mapBtn, new LinearLayout.LayoutParams(-1, -2));
+        mapCard.addView(rm);
+        contentHost.addView(mapCard, lpCard());
+
+        // Pico y Placa (Quito)
+        LinearLayout picoCard = card("Pico y Placa (Quito)", null);
+        final TextView picoInfo = txt("", 11f, true, CYAN);
+        picoCard.addView(picoInfo);
+        final boolean picoOn = prefs.picoEnabled();
+        final int picoDig = prefs.picoDigit();
+        addSwitchRow(picoCard, "Mostrar restricción en calendario", picoOn, on -> {
+            prefs.setPicoEnabled(on);
+            selectTab(3);
+        });
+        picoInfo.setText(picoOn
+                ? "Placa terminada en " + picoDig + ": restricción " + picoDayName(picoDig) + " (06:00–09:30 y 16:00–20:00)."
+                : "Insignia desactivada.");
+        LinearLayout d1 = row();
+        LinearLayout d2 = row();
+        for (int i = 0; i < 10; i++) {
+            final int dg = i;
+            addChip(i < 5 ? d1 : d2, String.valueOf(i), picoOn && i == picoDig, () -> {
+                prefs.setPicoEnabled(true);
+                prefs.setPicoDigit(dg);
+                selectTab(3);
+            });
+        }
+        picoCard.addView(d1);
+        picoCard.addView(d2);
+        contentHost.addView(picoCard, lpCard());
 
         LinearLayout cWin = card("Multiventana / Freeform", FreeformHost.capabilitySummary(a, prefs.freeformMode()));
         LinearLayout rW = row();
@@ -894,9 +1100,56 @@ final class ControlCenterDialog {
         LinearLayout tiles = new LinearLayout(a);
         tiles.setOrientation(LinearLayout.HORIZONTAL);
         tiles.addView(tileBtn(R.drawable.nv_phone, "Mi Celular", ACCENT, () -> { dialog.dismiss(); PhoneHubDialog.show(a, 0); }), lpWeight(1f, sp.px(8)));
-        tiles.addView(tileBtn(R.drawable.tb_gps, "Viajes y Valet", PINK, () -> { dialog.dismiss(); TripValetDialog.show(a); }), lpWeight(1f, sp.px(8)));
-        tiles.addView(tileBtn(R.drawable.nv_grid, "QR / Vincular Air", GREEN, () -> { dialog.dismiss(); SettingsDialog.showClassic(a, 3); }), lpWeight(1f, 0));
+        tiles.addView(tileBtn(R.drawable.tb_gps, "Viajes y Valet", PINK, () -> { dialog.dismiss(); TripValetDialog.show(a); }), lpWeight(1f, 0));
         contentHost.addView(tiles, lpCard());
+
+        // Control Remoto Bluetooth SPP
+        LinearLayout cSpp = card("Control Remoto Bluetooth (SPP)",
+                "Enlace directo con Kazevel Air para volumen MCU, música y apps.");
+        final TextView sppStatus = txt("Estado: " + SppRemoteService.statusText(), 11.5f, true, CYAN);
+        sppStatus.setPadding(0, sp.px(4), 0, 0);
+        cSpp.addView(sppStatus);
+        final TextView mcuInfo = txt(String.format(Locale.US, "Amplificador: %s · Vol %d / %d",
+                mcu.isMcuAvailable() ? "MCU Hardware" : "Android Stream",
+                mcu.getVolume(), mcu.getMaxVolume()), 10.5f, false, MUTED);
+        cSpp.addView(mcuInfo);
+        addSwitchRow(cSpp, "Activar servidor Bluetooth SPP", prefs.sppRemoteEnabled(), on -> {
+            prefs.setSppRemoteEnabled(on);
+            SppRemoteService.sync(a);
+            sppStatus.setText("Estado: " + SppRemoteService.statusText());
+        });
+        SppRemoteService.setStatusListener(() -> {
+            if (dialog.isShowing()) sppStatus.setText("Estado: " + SppRemoteService.statusText());
+        });
+        LinearLayout rSppTest = row();
+        addActionBtn(rSppTest, "Vol −", 0xFF1E293B, () -> { mcu.stepVolume(-1); refreshHeaderPills(); selectTab(4); });
+        addActionBtn(rSppTest, "Mute", AMBER, () -> { mcu.toggleMute(); refreshHeaderPills(); selectTab(4); });
+        addActionBtn(rSppTest, "Vol +", GREEN, () -> { mcu.stepVolume(1); refreshHeaderPills(); selectTab(4); });
+        addActionBtn(rSppTest, "AMP", 0xFF0E7490, () -> {
+            boolean on = mcu.toggleExternalAmp();
+            Toast.makeText(a, on ? "AMP externo ON" : "AMP externo OFF", Toast.LENGTH_SHORT).show();
+            refreshHeaderPills();
+            selectTab(4);
+        });
+        cSpp.addView(rSppTest);
+        contentHost.addView(cSpp, lpCard());
+
+        // Permiso de notificaciones multimedia y navegación
+        if (EditionCapabilities.hasNotifListener(a)) {
+            boolean notifOk = isNotificationListenerEnabled();
+            LinearLayout cNotif = card("Acceso a notificaciones multimedia y Waze/Maps",
+                    notifOk ? "Estado: CONCEDIDO (carátulas y maniobras activas)" : "Estado: PENDIENTE DE ACTIVAR");
+            LinearLayout rN = row();
+            addActionBtn(rN, notifOk ? "Revisar permiso" : "Activar permiso", notifOk ? GREEN : AMBER, () -> {
+                dialog.dismiss();
+                a.openNotificationListenerSettings();
+            });
+            cNotif.addView(rN);
+            contentHost.addView(cNotif, lpCard());
+        } else {
+            contentHost.addView(card("Notificaciones multimedia (Edición Safe)",
+                    "Omitido en la edición Safe para evitar alertas de Play Protect."), lpCard());
+        }
 
         LinearLayout cAlarm = card("Alarma vehicular Bluetooth (Opcional)",
                 "Desactivada de fábrica: actívala solo si tu auto usa alarma BLE compatible.");
@@ -929,26 +1182,70 @@ final class ControlCenterDialog {
         if (cb != null) carIv.setImageBitmap(cb);
         else carIv.setImageResource(R.mipmap.ic_launcher);
         carIv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        carBox.addView(carIv, new LinearLayout.LayoutParams(-1, sp.px(110)));
+        carBox.addView(carIv, new LinearLayout.LayoutParams(-1, sp.px(96)));
         carBox.setOnClickListener(v -> { dialog.dismiss(); HomeDialogs.showCarPicker(a); });
-        carBox.addView(txt("Toca para cambiar auto / foto", 10.5f, false, MUTED));
+        carBox.addView(txt(prefs.vehicleName(), 12f, true, Color.WHITE));
+        carBox.addView(txt("Toca para cambiar modelo", 10f, false, MUTED));
         top.addView(carBox, lpWeight(0.95f, sp.px(10)));
 
         LinearLayout stats = new LinearLayout(a);
         stats.setOrientation(LinearLayout.VERTICAL);
-        stats.addView(statTile("ODÓMETRO", Odometer.currentKm(a) + " km", AMBER, () -> { dialog.dismiss(); HomeDialogs.showOdometer(a); }), lpGap(8));
-        stats.addView(statTile("COMBUSTIBLE", String.format(Locale.US, "%.1f / %.0f L", prefs.liters(), prefs.tankCapacity()), GREEN, () -> { dialog.dismiss(); HomeDialogs.showFuel(a); }), lpGap(8));
-        stats.addView(statTile("VIAJE · TRIP", String.format(Locale.US, "%.1f km", prefs.trip()), CYAN, () -> { dialog.dismiss(); HomeDialogs.confirmTripReset(a); }));
+        stats.addView(statTile("ODÓMETRO", Odometer.currentKm(a) + " km", AMBER, () -> { dialog.dismiss(); HomeDialogs.showOdometer(a); }), lpGap(7));
+        stats.addView(statTile("COMBUSTIBLE", String.format(Locale.US, "%.1f / %.0f L", prefs.liters(), prefs.tankCapacity()), GREEN, () -> { dialog.dismiss(); HomeDialogs.showFuel(a); }), lpGap(7));
+        stats.addView(statTile("AUTONOMÍA", "~" + prefs.estimatedRangeKm() + " km", CYAN, () -> { dialog.dismiss(); HomeDialogs.showFuel(a); }), lpGap(7));
+        stats.addView(statTile("VIAJE · TRIP", String.format(Locale.US, "%.1f km", prefs.trip()), 0xFF38BDF8, () -> { dialog.dismiss(); HomeDialogs.confirmTripReset(a); }));
         top.addView(stats, lpWeight(1.1f, 0));
-
         contentHost.addView(top, lpCard());
 
-        LinearLayout rCap = new LinearLayout(a);
-        rCap.setOrientation(LinearLayout.HORIZONTAL);
-        addActionBtn(rCap, "Tanque −1 L", 0xFF1E293B, () -> { prefs.setTankCapacity(prefs.tankCapacity() - 1f); selectTab(5); });
-        addActionBtn(rCap, "Tanque +1 L", 0xFF1E293B, () -> { prefs.setTankCapacity(prefs.tankCapacity() + 1f); selectTab(5); });
-        addActionBtn(rCap, "Conductores", 0xFF334155, () -> { dialog.dismiss(); SettingsDialog.showClassic(a, 2); });
-        contentHost.addView(rCap, lpCard());
+        LinearLayout profCard = card("Perfil del vehículo", "Marca, foto personalizada y reportes mensuales.");
+        LinearLayout rProf = row();
+        addActionBtn(rProf, "Editar nombre", ACCENT, this::showVehicleNameDialog);
+        addActionBtn(rProf, "Foto propia", 0xFF0E7490, () -> a.pickCustomCarPhoto(() -> { a.refreshCar(); selectTab(5); }));
+        addActionBtn(rProf, "Calendario", GREEN, () -> { dialog.dismiss(); CalendarDialog.show(a); });
+        profCard.addView(rProf);
+        contentHost.addView(profCard, lpCard());
+
+        // Tanque, consumo y reserva
+        LinearLayout fuelCard = card("Tanque, consumo y reserva", null);
+        final TextView tankTv = txt(String.format(Locale.US, "%.0f L", prefs.tankCapacity()), 13f, true, Color.WHITE);
+        final TextView kmlTv = txt(String.format(Locale.US, "%.1f km/L", prefs.kmPerLiter()), 13f, true, LIME);
+        final TextView resTv = txt(String.format(Locale.US, "%.1f L", prefs.fuelReserveLiters()), 13f, true, AMBER);
+        LinearLayout rF1 = row();
+        rF1.addView(stepperBox("Tanque (20–120 L)", tankTv, ACCENT,
+                () -> { prefs.setTankCapacity(prefs.tankCapacity() - 1f); a.updateFuel(); tankTv.setText(String.format(Locale.US, "%.0f L", prefs.tankCapacity())); },
+                () -> { prefs.setTankCapacity(prefs.tankCapacity() + 1f); a.updateFuel(); tankTv.setText(String.format(Locale.US, "%.0f L", prefs.tankCapacity())); }), lpWeight(1f, sp.px(8)));
+        rF1.addView(stepperBox("Consumo (km/L)", kmlTv, GREEN,
+                () -> { prefs.setKmPerLiter(prefs.kmPerLiter() - 0.5f); a.updateFuel(); kmlTv.setText(String.format(Locale.US, "%.1f km/L", prefs.kmPerLiter())); },
+                () -> { prefs.setKmPerLiter(prefs.kmPerLiter() + 0.5f); a.updateFuel(); kmlTv.setText(String.format(Locale.US, "%.1f km/L", prefs.kmPerLiter())); }), lpWeight(1f, 0));
+        fuelCard.addView(rF1);
+        LinearLayout rF2 = row();
+        rF2.addView(stepperBox("Alerta de reserva (L)", resTv, AMBER,
+                () -> { prefs.setFuelReserveLiters(prefs.fuelReserveLiters() - 0.5f); a.updateFuel(); resTv.setText(String.format(Locale.US, "%.1f L", prefs.fuelReserveLiters())); },
+                () -> { prefs.setFuelReserveLiters(prefs.fuelReserveLiters() + 0.5f); a.updateFuel(); resTv.setText(String.format(Locale.US, "%.1f L", prefs.fuelReserveLiters())); }), lpWeight(1f, 0));
+        fuelCard.addView(rF2);
+        contentHost.addView(fuelCard, lpCard());
+
+        // Conductor activo
+        LinearLayout drvCard = card("Conductor activo", "Asigna kilómetros y fuente preferida al reporte mensual.");
+        int drvCount = prefs.driverCount();
+        int activeIdx = prefs.activeDriverIndex();
+        LinearLayout dRow = null;
+        for (int i = 0; i < drvCount; i++) {
+            if (i % 2 == 0) {
+                dRow = row();
+                drvCard.addView(dRow);
+            }
+            final int idx = i;
+            String dSrc = LauncherPrefs.SRC_BT.equals(prefs.driverSource(i)) ? "BT" : "Local";
+            addChip(dRow, prefs.driverName(i) + " (" + dSrc + ")", i == activeIdx, () -> {
+                prefs.setDriver(prefs.driverName(idx));
+                selectTab(5);
+            });
+        }
+        LinearLayout rDrvEdit = row();
+        addActionBtn(rDrvEdit, "✎ Configurar conductores", 0xFF334155, this::showDriversEditorDialog);
+        drvCard.addView(rDrvEdit);
+        contentHost.addView(drvCard, lpCard());
     }
 
     // ---------- 6: PANTALLA ----------
@@ -969,19 +1266,45 @@ final class ControlCenterDialog {
         cBar.addView(rB);
         contentHost.addView(cBar, lpCard());
 
-        LinearLayout scRow = new LinearLayout(a);
-        scRow.setOrientation(LinearLayout.HORIZONTAL);
-        scRow.addView(tileBtn(R.drawable.nv_phone, "Teléfono", 0xFF1E293B, () -> { dialog.dismiss(); HomeDialogs.showShortcutPicker(a, LauncherPrefs.SHORTCUT_PHONE, "Teléfono", null); }), lpWeight(1f, sp.px(8)));
-        scRow.addView(tileBtn(R.drawable.nv_equalizer, "Ecualizador", 0xFF1E293B, () -> { dialog.dismiss(); HomeDialogs.showShortcutPicker(a, LauncherPrefs.SHORTCUT_EQ, "Ecualizador", null); }), lpWeight(1f, sp.px(8)));
-        scRow.addView(tileBtn(R.drawable.nv_radio, "Radio FM", 0xFF1E293B, () -> { dialog.dismiss(); HomeDialogs.showShortcutPicker(a, LauncherPrefs.SHORTCUT_RADIO, "Radio FM", null); }), lpWeight(1f, sp.px(8)));
-        scRow.addView(tileBtn(R.drawable.nv_music_bt, "Bluetooth", 0xFF1E293B, () -> { dialog.dismiss(); HomeDialogs.showShortcutPicker(a, LauncherPrefs.SHORTCUT_BT, "Bluetooth", null); }), lpWeight(1f, 0));
-        contentHost.addView(scRow, lpCard());
+        LinearLayout scCard = card("Accesos directos del inicio y dock", "Toca cualquiera para cambiar la app.");
+        String[][] slots = {
+                {LauncherPrefs.SHORTCUT_PHONE, "Teléfono"},
+                {LauncherPrefs.SHORTCUT_EQ, "Ecualizador"},
+                {LauncherPrefs.SHORTCUT_RADIO, "Radio FM"},
+                {LauncherPrefs.SHORTCUT_LOCAL, "Música Local"},
+                {LauncherPrefs.SHORTCUT_BT, "Bluetooth"},
+                {LauncherPrefs.SHORTCUT_NAV, "Navegación"}
+        };
+        LinearLayout sr = null;
+        for (int i = 0; i < slots.length; i++) {
+            if (i % 3 == 0) {
+                sr = row();
+                scCard.addView(sr);
+            }
+            final String slotKey = slots[i][0];
+            final String slotLbl = slots[i][1];
+            addActionBtn(sr, slotLbl, 0xFF1E293B, () -> HomeDialogs.showShortcutPicker(a, slotKey, slotLbl, () -> selectTab(6)));
+        }
+        contentHost.addView(scCard, lpCard());
+
+        LinearLayout sysCard = card("Inicio automático y sistema", null);
+        final SharedPreferences bootPrefs = a.getSharedPreferences("launcher_prefs_boot", Context.MODE_PRIVATE);
+        addSwitchRow(sysCard, "Abrir Kazevel al encender el radio", bootPrefs.getBoolean(BootReceiver.PREF, false),
+                on -> bootPrefs.edit().putBoolean(BootReceiver.PREF, on).apply());
+        LinearLayout rAnd = row();
+        addActionBtn(rAnd, "Abrir Ajustes de Android", 0xFF7C3AED, () -> {
+            dialog.dismiss();
+            try { a.startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Exception ignored) { }
+        });
+        sysCard.addView(rAnd);
+        contentHost.addView(sysCard, lpCard());
     }
 
     // ---------- 7: SISTEMA Y OTA ----------
     private void buildSystemTab() {
-        int curCode = RemoteManager.currentVersionCode(a);
-        String curName = RemoteManager.currentVersionName(a);
+        final int curCode = RemoteManager.currentVersionCode(a);
+        final String curName = RemoteManager.currentVersionName(a);
+        final String devId = prefs.deviceId(a);
         int avail = prefs.otaAvailableCode();
 
         LinearLayout hero = new LinearLayout(a);
@@ -1029,13 +1352,6 @@ final class ControlCenterDialog {
         hero.addView(otaBtn);
         contentHost.addView(hero, lpCard());
 
-        LinearLayout tiles = new LinearLayout(a);
-        tiles.setOrientation(LinearLayout.HORIZONTAL);
-        tiles.addView(tileBtn(R.drawable.tb_bell, "Voces / TTS", 0xFF334155, () -> { dialog.dismiss(); SettingsDialog.showClassic(a, 1); }), lpWeight(1f, sp.px(8)));
-        tiles.addView(tileBtn(R.drawable.nv_phone, "Licencia y QR", 0xFF0E7490, () -> { dialog.dismiss(); SettingsDialog.showClassic(a, 4); }), lpWeight(1f, sp.px(8)));
-        tiles.addView(tileBtn(R.drawable.nv_gear, "Ajustes Clásicos", 0xFF1E293B, () -> { dialog.dismiss(); SettingsDialog.showClassic(a, 0); }), lpWeight(1f, 0));
-        contentHost.addView(tiles, lpCard());
-
         LinearLayout planCard = card(TierManager.isPro(a) ? "★ Kazevel Pro activo" : "Plan Free · Actualiza a Kazevel Pro",
                 TierManager.isPro(a)
                         ? "Todos los temas, velocímetros, Garaje Ecuador y variantes por fecha desbloqueados."
@@ -1045,6 +1361,346 @@ final class ControlCenterDialog {
                 () -> TierManager.showProDialog(a, null, () -> { refreshHeaderPills(); selectTab(7); }));
         planCard.addView(rPlan);
         contentHost.addView(planCard, lpCard());
+
+        // Información de la unidad y herramientas
+        String client = prefs.clientName().isEmpty() ? "Sin asignar" : prefs.clientName();
+        String packTxt = RemoteManager.hasExternalPack() ? ("Pack externo v" + prefs.packVersion()) : "Original";
+        long lastMs = prefs.lastSyncTime();
+        String syncTxt = lastMs == 0 ? "Nunca" : new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.US).format(new Date(lastMs));
+        LinearLayout unitCard = card("Información de la unidad",
+                "ID: " + devId + "  ·  Cliente: " + client + "  ·  Licencia: " + prefs.licenseStatus()
+                        + "\nPack: " + packTxt + "  ·  Última sinc.: " + syncTxt);
+        LinearLayout rU = row();
+        addActionBtn(rU, "↻ Sincronizar", ACCENT, () -> {
+            Toast.makeText(a, "Sincronizando…", Toast.LENGTH_SHORT).show();
+            RemoteManager.syncNow(a, prefs, true, (ok, summary) -> {
+                Toast.makeText(a, summary != null ? summary : (ok ? "Sincronizado" : "Error"), Toast.LENGTH_LONG).show();
+                refreshHeaderPills();
+                selectTab(7);
+            });
+        });
+        addActionBtn(rU, "Importar ZIP", 0xFF0E7490, () -> { dialog.dismiss(); HomeDialogs.showZipImporter(a); });
+        addActionBtn(rU, "Tutorial", 0xFF334155, () -> { dialog.dismiss(); TutorialDialog.show(a, null); });
+        addActionBtn(rU, "Diagnóstico", 0xFF334155, () -> {
+            try {
+                java.io.File f = Diagnostics.write(a);
+                Toast.makeText(a, "Informe: " + f.getAbsolutePath(), Toast.LENGTH_LONG).show();
+            } catch (Exception e) {
+                Toast.makeText(a, "Error: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        });
+        unitCard.addView(rU);
+        contentHost.addView(unitCard, lpCard());
+
+        // Soporte GreSoft Automotive + QR WhatsApp
+        LinearLayout devCard = card("GreSoft Automotive · Soporte y QR",
+                "Escanea el QR con tu celular para abrir WhatsApp con el ID de tu radio.");
+        LinearLayout devRow = new LinearLayout(a);
+        devRow.setOrientation(LinearLayout.HORIZONTAL);
+        devRow.setGravity(Gravity.CENTER_VERTICAL);
+        devRow.setPadding(0, sp.px(6), 0, 0);
+        TextView devTxt = txt("WhatsApp: +593 99 977 3926\nCorreo: gtipan393@gmail.com\nGitHub: github.com/GregoryDev08\n\nToca el QR para ampliarlo.",
+                11.5f, false, 0xFFE2E8F0);
+        devTxt.setLineSpacing(sp.px(2), 1.15f);
+        devRow.addView(devTxt, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        final String qrUrl = buildSupportQrUrl(devId, prefs.clientName());
+        final Bitmap qrBmp = QrCode.encodeToBitmap(qrUrl, sp.px(110));
+        FrameLayout qrFrame = new FrameLayout(a);
+        qrFrame.setBackground(roundRect(Color.WHITE, CYAN, sp.px(12)));
+        qrFrame.setPadding(sp.px(6), sp.px(6), sp.px(6), sp.px(6));
+        ImageView qrView = new ImageView(a);
+        BitmapDrawable qrd = new BitmapDrawable(a.getResources(), qrBmp);
+        qrd.setFilterBitmap(false);
+        qrView.setImageDrawable(qrd);
+        qrFrame.addView(qrView, new FrameLayout.LayoutParams(sp.px(96), sp.px(96)));
+        qrFrame.setOnClickListener(v -> showEnlargedQr(qrUrl, devId));
+        devRow.addView(qrFrame);
+        devCard.addView(devRow);
+        contentHost.addView(devCard, lpCard());
+    }
+
+    // ---------- Dialogos auxiliares migrados ----------
+
+    private LinearLayout stepperBox(String label, TextView valueView, int accent,
+                                    final Runnable onMinus, final Runnable onPlus) {
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(sp.px(10), sp.px(7), sp.px(10), sp.px(7));
+        box.setBackground(roundRect(0x33000000, 0x33FFFFFF, sp.px(11)));
+        TextView lbl = txt(label, 10f, false, MUTED);
+        lbl.setPadding(0, 0, 0, sp.px(4));
+        box.addView(lbl);
+        LinearLayout ctrl = new LinearLayout(a);
+        ctrl.setOrientation(LinearLayout.HORIZONTAL);
+        ctrl.setGravity(Gravity.CENTER_VERTICAL);
+        TextView m = stepBtn("−", accent, onMinus);
+        TextView p = stepBtn("+", accent, onPlus);
+        valueView.setGravity(Gravity.CENTER);
+        ctrl.addView(m);
+        ctrl.addView(valueView, new LinearLayout.LayoutParams(0, -2, 1f));
+        ctrl.addView(p);
+        box.addView(ctrl);
+        return box;
+    }
+
+    private TextView stepBtn(String sym, int accent, Runnable action) {
+        TextView b = txt(sym, 16f, true, Color.WHITE);
+        b.setGravity(Gravity.CENTER);
+        b.setBackground(roundRect(withAlpha(accent, 0x44), accent, sp.px(9)));
+        b.setLayoutParams(new LinearLayout.LayoutParams(sp.px(34), sp.px(30)));
+        b.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            action.run();
+        });
+        return b;
+    }
+
+    private void showVoiceCatalogDialog() {
+        final SakuraDialog sd = new SakuraDialog(a, "Voces offline (k2-fsa / Piper)", 0.72f);
+        sd.label("Descarga paquetes neuronales gratuitos o elimina voces adicionales:");
+        for (final VoiceManager.VoiceInfo vi : VoiceManager.CATALOG) {
+            final boolean isInst = VoiceManager.isInstalled(a, vi.id);
+            final boolean isActive = vi.id.equals(prefs.selectedVoiceId());
+            LinearLayout box = new LinearLayout(a);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setPadding(sp.px(12), sp.px(10), sp.px(12), sp.px(10));
+            box.setBackground(SakuraDialog.pill(isActive ? 0x330EA5E9 : 0x1EFFFFFF,
+                    isActive ? ACCENT : 0x33FFFFFF, sp.px(12), sp.px(1.5f)));
+            LinearLayout.LayoutParams lpB = new LinearLayout.LayoutParams(-1, -2);
+            lpB.setMargins(0, 0, 0, sp.px(8));
+            sd.content.addView(box, lpB);
+
+            box.addView(txt(vi.title, 15f, true, Color.WHITE));
+            String tag = vi.bundled ? "Integrada en APK" : ("~" + vi.sizeMb + " MB · " + (isInst ? "Instalada" : "Disponible"));
+            box.addView(txt(vi.subtitle + " · " + tag, 11.5f, false, MUTED));
+
+            final TextView dlStatus = txt("", 11.5f, true, ACCENT);
+            dlStatus.setVisibility(View.GONE);
+            box.addView(dlStatus);
+            final ProgressBar dlProg = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
+            dlProg.setMax(100);
+            dlProg.setVisibility(View.GONE);
+            box.addView(dlProg, new LinearLayout.LayoutParams(-1, sp.px(8)));
+
+            LinearLayout btns = new LinearLayout(a);
+            btns.setOrientation(LinearLayout.HORIZONTAL);
+            btns.setPadding(0, sp.px(6), 0, 0);
+            if (isInst) {
+                sd.add(btns, sd.button(isActive ? "Voz activa" : "Usar esta voz", isActive ? ACCENT : GREEN, v -> {
+                    prefs.setSelectedVoiceId(vi.id);
+                    VoiceAnnouncer.resetCache(a);
+                    sd.dismiss();
+                    selectTab(2);
+                }));
+                if (!vi.bundled) {
+                    sd.add(btns, sd.button("Eliminar", RED, v -> {
+                        if (VoiceManager.deleteVoice(a, vi.id)) {
+                            if (vi.id.equals(prefs.selectedVoiceId())) prefs.setSelectedVoiceId(LauncherPrefs.DEFAULT_VOICE_ID);
+                            VoiceAnnouncer.resetCache(a);
+                            sd.dismiss();
+                            showVoiceCatalogDialog();
+                            selectTab(2);
+                        }
+                    }));
+                }
+            } else {
+                final Button dlBtn = sd.button("Descargar offline (" + vi.sizeMb + " MB)", ACCENT, null);
+                dlBtn.setOnClickListener(v -> {
+                    dlBtn.setEnabled(false);
+                    dlBtn.setText("Descargando...");
+                    dlStatus.setVisibility(View.VISIBLE);
+                    dlProg.setVisibility(View.VISIBLE);
+                    VoiceManager.downloadVoice(a, vi, new VoiceManager.DownloadListener() {
+                        @Override public void onProgress(int percent, String status) {
+                            a.runOnUiThread(() -> {
+                                dlProg.setIndeterminate(percent < 0);
+                                if (percent >= 0) dlProg.setProgress(percent);
+                                dlStatus.setText(status);
+                            });
+                        }
+                        @Override public void onFinished(boolean ok, String message) {
+                            a.runOnUiThread(() -> {
+                                Toast.makeText(a, message, Toast.LENGTH_LONG).show();
+                                if (ok) {
+                                    sd.dismiss();
+                                    showVoiceCatalogDialog();
+                                    selectTab(2);
+                                } else {
+                                    dlBtn.setEnabled(true);
+                                    dlBtn.setText("Reintentar");
+                                    dlStatus.setText(message);
+                                }
+                            });
+                        }
+                    });
+                });
+                sd.add(btns, dlBtn);
+            }
+            box.addView(btns);
+        }
+        LinearLayout foot = sd.row();
+        sd.add(foot, sd.button("Cerrar", ACCENT, v -> sd.dismiss()));
+        sd.show();
+    }
+
+    private void showVehicleNameDialog() {
+        final SakuraDialog sd = new SakuraDialog(a, "Marca y modelo del vehículo", 0.56f);
+        sd.label("Visible en la pantalla principal, saludo y reportes:");
+        final EditText ed = sd.input("Nombre, o marca y modelo",
+                prefs.vehicleName(), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        LinearLayout btns = sd.row();
+        sd.add(btns, sd.button("Cancelar", RED, v -> sd.dismiss()));
+        sd.add(btns, sd.button("Guardar", GREEN, v -> {
+            prefs.setVehicleName(ed.getText().toString().trim());
+            a.refreshCar();
+            a.refreshHome();
+            sd.dismiss();
+            selectTab(5);
+        }));
+        sd.show();
+    }
+
+    private void showDriversEditorDialog() {
+        final SakuraDialog sd = new SakuraDialog(a, "Configurar conductores", 0.64f);
+        sd.label("Cantidad de conductores (1 a 4):");
+        final int[] count = {prefs.driverCount()};
+        final Button[] cntBtns = new Button[4];
+        LinearLayout cntRow = sd.row();
+        final LinearLayout listHost = new LinearLayout(a);
+        listHost.setOrientation(LinearLayout.VERTICAL);
+        final EditText[] inputs = new EditText[LauncherPrefs.MAX_DRIVERS];
+        final String[] sources = new String[LauncherPrefs.MAX_DRIVERS];
+        for (int i = 0; i < LauncherPrefs.MAX_DRIVERS; i++) sources[i] = prefs.driverSource(i);
+
+        final Runnable rebuildRows = () -> {
+            for (int i = 0; i < LauncherPrefs.MAX_DRIVERS; i++) {
+                if (inputs[i] != null) {
+                    String curTxt = inputs[i].getText().toString().trim();
+                    if (!curTxt.isEmpty()) prefs.setDriverName(i, curTxt);
+                }
+            }
+            listHost.removeAllViews();
+            for (int i = 0; i < 4; i++) sd.select(cntBtns[i], (i + 1) == count[0], ACCENT);
+            for (int i = 0; i < count[0]; i++) {
+                final int idx = i;
+                LinearLayout r = new LinearLayout(a);
+                r.setOrientation(LinearLayout.HORIZONTAL);
+                r.setGravity(Gravity.CENTER_VERTICAL);
+                r.setPadding(0, sp.px(4), 0, sp.px(4));
+                EditText ed = new EditText(a);
+                ed.setText(prefs.driverName(i));
+                ed.setHint("Conductor " + (i + 1));
+                ed.setTextColor(Color.WHITE);
+                ed.setHintTextColor(0x88FFFFFF);
+                ed.setBackground(SakuraDialog.pill(0x28FFFFFF, ACCENT, sp.px(12), sp.px(1.5f)));
+                ed.setPadding(sp.px(12), sp.px(8), sp.px(12), sp.px(8));
+                inputs[i] = ed;
+                LinearLayout.LayoutParams lpEd = new LinearLayout.LayoutParams(0, -2, 1f);
+                lpEd.setMarginEnd(sp.px(8));
+                r.addView(ed, lpEd);
+                final Button srcBtn = sd.button("", AMBER, null);
+                final Runnable paintSrc = () -> {
+                    boolean bt = LauncherPrefs.SRC_BT.equals(sources[idx]);
+                    srcBtn.setText(bt ? "Bluetooth" : "Local");
+                    sd.select(srcBtn, bt, ACCENT);
+                };
+                srcBtn.setOnClickListener(v -> {
+                    sources[idx] = LauncherPrefs.SRC_BT.equals(sources[idx]) ? LauncherPrefs.SRC_LOCAL : LauncherPrefs.SRC_BT;
+                    paintSrc.run();
+                });
+                paintSrc.run();
+                r.addView(srcBtn, new LinearLayout.LayoutParams(sp.px(125), -2));
+                listHost.addView(r);
+            }
+        };
+        for (int i = 0; i < 4; i++) {
+            final int n = i + 1;
+            Button b = sd.button(String.valueOf(n), ACCENT, v -> { count[0] = n; rebuildRows.run(); });
+            cntBtns[i] = b;
+            sd.add(cntRow, b);
+        }
+        sd.content.addView(listHost);
+        rebuildRows.run();
+
+        LinearLayout actions = sd.row();
+        sd.add(actions, sd.button("Cancelar", RED, v -> sd.dismiss()));
+        sd.add(actions, sd.button("Guardar", GREEN, v -> {
+            prefs.setDriverCount(count[0]);
+            for (int i = 0; i < count[0]; i++) {
+                String nm = inputs[i].getText().toString().trim();
+                if (!nm.isEmpty()) prefs.setDriverName(i, nm);
+                prefs.setDriverSource(i, sources[i]);
+            }
+            if (count[0] <= 1) LauncherPrefs.setActiveDriver(a, 0);
+            else if (prefs.driverIndexForName(prefs.driver()) < 0) prefs.setDriver(prefs.driverName(0));
+            sd.dismiss();
+            selectTab(5);
+        }));
+        sd.show();
+    }
+
+    private void showEnlargedQr(String qrUrl, String devId) {
+        final SakuraDialog sd = new SakuraDialog(a, "Soporte GreSoft Automotive · ID " + devId, 0.52f);
+        Bitmap bigQr = QrCode.encodeToBitmap(qrUrl, sp.px(250));
+        FrameLayout frame = new FrameLayout(a);
+        frame.setBackground(roundRect(Color.WHITE, CYAN, sp.px(14)));
+        frame.setPadding(sp.px(12), sp.px(12), sp.px(12), sp.px(12));
+        ImageView iv = new ImageView(a);
+        BitmapDrawable d = new BitmapDrawable(a.getResources(), bigQr);
+        d.setFilterBitmap(false);
+        iv.setImageDrawable(d);
+        frame.addView(iv, new FrameLayout.LayoutParams(sp.px(230), sp.px(230), Gravity.CENTER));
+        LinearLayout.LayoutParams lpF = new LinearLayout.LayoutParams(-2, -2);
+        lpF.gravity = Gravity.CENTER_HORIZONTAL;
+        lpF.topMargin = sp.px(8);
+        lpF.bottomMargin = sp.px(10);
+        sd.content.addView(frame, lpF);
+        sd.fullButton("Cerrar", ACCENT, v -> sd.dismiss());
+        sd.show();
+    }
+
+    private String buildSupportQrUrl(String devId, String clientName) {
+        String client = (clientName == null || clientName.trim().isEmpty()) ? "Sin asignar" : clientName.trim();
+        if (client.length() > 26) client = client.substring(0, 26);
+        String msg = "Hola GreSoft Automotive, soporte Kazevel OS - ID: " + devId + " - Cliente: " + client;
+        try {
+            return "https://wa.me/593999773926?text=" + URLEncoder.encode(msg, "UTF-8").replace("+", "%20");
+        } catch (Exception e) {
+            return "https://wa.me/593999773926";
+        }
+    }
+
+    private boolean isNotificationListenerEnabled() {
+        try {
+            String flat = Settings.Secure.getString(a.getContentResolver(), "enabled_notification_listeners");
+            return flat != null && flat.contains(a.getPackageName());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static String picoDayName(int digit) {
+        switch (digit) {
+            case 1: case 2: return "Lunes";
+            case 3: case 4: return "Martes";
+            case 5: case 6: return "Miércoles";
+            case 7: case 8: return "Jueves";
+            default: return "Viernes";
+        }
+    }
+
+    private static String nextFloatingSource(String cur, String other) {
+        String[] order = {LauncherPrefs.SHORTCUT_BT, LauncherPrefs.SHORTCUT_LOCAL, LauncherPrefs.SHORTCUT_RADIO};
+        int idx = 0;
+        for (int i = 0; i < order.length; i++) {
+            if (order[i].equals(cur)) { idx = i; break; }
+        }
+        for (int step = 1; step <= order.length; step++) {
+            String cand = order[(idx + step) % order.length];
+            if (!cand.equals(other)) return cand;
+        }
+        return cur;
     }
 
     // ---------- Helpers UI ----------
