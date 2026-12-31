@@ -94,6 +94,12 @@ final class HighwayMotionHome extends FrameLayout implements ThemeOverlay {
         topChips.addView(spacer(sp.px(6)));
         topChips.addView(atmDay);
         topChips.addView(new View(a), new LinearLayout.LayoutParams(0, 1, 1f));
+        TextView garageChip = label("🚗 Garaje", 11f, true, Color.WHITE);
+        garageChip.setPadding(sp.px(10), sp.px(4), sp.px(10), sp.px(4));
+        garageChip.setBackground(roundRect(0x990F172A, 0x5538BDF8, sp.px(14)));
+        garageChip.setOnClickListener(v -> GarageDialog.show(a));
+        topChips.addView(garageChip);
+        topChips.addView(spacer(sp.px(6)));
         voltChip = label("", 12f, true, 0xFF34D399);
         voltChip.setPadding(sp.px(10), sp.px(4), sp.px(10), sp.px(4));
         voltChip.setVisibility(GONE);
@@ -150,9 +156,13 @@ final class HighwayMotionHome extends FrameLayout implements ThemeOverlay {
         lpClk.topMargin = sp.gapPx;
         leftWrap.addView(clockCard, lpClk);
 
-        // Hueco central para disfrutar la carretera animada a pleno
+        // Hueco central para disfrutar la carretera animada + auto real elegido
         View roadWindow = new View(a);
         roadWindow.setOnClickListener(v -> a.openSlot(LauncherPrefs.SHORTCUT_NAV, "Navegación"));
+        roadWindow.setOnLongClickListener(v -> {
+            GarageDialog.show(a);
+            return true;
+        });
 
         // Columna derecha: tarjeta musical alta (estilo Foto 1)
         mediaCard = new LinearLayout(a);
@@ -352,11 +362,14 @@ final class HighwayMotionHome extends FrameLayout implements ThemeOverlay {
         shell.setPadding(sp.padPx + sp.safeLeftPx, topPad, sp.padPx + sp.safeRightPx, sp.padPx + sp.safeBottomPx);
         tripText.setText(String.format(Locale.US, "TRIP %.1f km", prefs.trip()));
         dockVol.syncVisibility(prefs);
+        road.setCarRearBitmap(a.highwayCarBitmap());
         updateVoltageOnlyIfReal();
     }
 
     @Override
-    public void invalidateCar() { }
+    public void invalidateCar() {
+        road.setCarRearBitmap(a.highwayCarBitmap());
+    }
 
     @Override
     public void setSpeed(int kmh) {

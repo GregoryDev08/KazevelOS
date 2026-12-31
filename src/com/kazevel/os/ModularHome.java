@@ -280,6 +280,7 @@ final class ModularHome extends FrameLayout implements ThemeOverlay, McuAudio.Vo
         road = new HighwayRoadView(a);
         road.setAtmosphere(HighwayRoadView.Atmosphere.EV_DARK);
         road.setShowSpeedOverlay(true, prefs.speedUnitMph());
+        road.setCarRearBitmap(a.highwayCarBitmap());
         road.setActive(active);
         roadCard.addView(road, new LayoutParams(-1, -1));
         roadCard.setOnClickListener(v -> a.openSlot(LauncherPrefs.SHORTCUT_NAV, "Navegación"));
@@ -662,7 +663,10 @@ final class ModularHome extends FrameLayout implements ThemeOverlay, McuAudio.Vo
         dockVol.syncVisibility(prefs);
         if (tripTv != null) tripTv.setText(String.format(Locale.US, "TRIP %.1f km", prefs.trip()));
         if (odoTv != null) odoTv.setText(String.format(Locale.US, "ODO %d km", Odometer.currentKm(a)));
-        if (road != null) road.setTripText(String.format(Locale.US, "TRIP %.1f km", prefs.trip()));
+        if (road != null) {
+            road.setTripText(String.format(Locale.US, "TRIP %.1f km", prefs.trip()));
+            road.setCarRearBitmap(a.highwayCarBitmap());
+        }
         updateVoltageOnlyIfReal();
         refreshAmpUi(mcu.isExternalAmpOn());
     }
@@ -670,6 +674,7 @@ final class ModularHome extends FrameLayout implements ThemeOverlay, McuAudio.Vo
     @Override
     public void invalidateCar() {
         if (carHeroView != null) loadHeroCar(carHeroView);
+        if (road != null) road.setCarRearBitmap(a.highwayCarBitmap());
     }
 
     @Override

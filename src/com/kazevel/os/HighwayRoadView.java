@@ -70,6 +70,7 @@ final class HighwayRoadView extends View {
     private final Paint pFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pLine = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pText = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint pBmp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Path path = new Path();
     private final RectF carRect = new RectF();
 
@@ -354,6 +355,29 @@ final class HighwayRoadView extends View {
     }
 
     private void drawCar(Canvas c, int w, int h, float cx, float hzY, float intensity) {
+        if (carRearBitmap != null && !carRearBitmap.isRecycled()) {
+            float bw = Math.max(1f, carRearBitmap.getWidth());
+            float bh = Math.max(1f, carRearBitmap.getHeight());
+            float maxW = w * 0.38f;
+            float maxH = h * 0.34f;
+            float sc = Math.min(maxW / bw, maxH / bh);
+            float dw = bw * sc;
+            float dh = bh * sc;
+            float cy = h * 0.70f;
+            float left = cx - dw * 0.55f;
+            float top = cy - dh * 0.50f;
+
+            // Sombra de contacto suave bajo las ruedas
+            pFill.setShader(null);
+            pFill.setColor(atmosphere == Atmosphere.DAY_PEARL ? 0x3A0F172A : 0xAA000000);
+            carRect.set(left + dw * 0.08f, top + dh * 0.78f, left + dw * 0.96f, top + dh * 0.96f);
+            c.drawOval(carRect, pFill);
+
+            carRect.set(left, top, left + dw, top + dh);
+            c.drawBitmap(carRearBitmap, null, carRect, pBmp);
+            return;
+        }
+
         float carW = Math.min(w * 0.34f, h * 0.46f);
         float carH = carW * 0.58f;
         float cy = h * 0.72f;
@@ -364,12 +388,6 @@ final class HighwayRoadView extends View {
         pFill.setColor(atmosphere == Atmosphere.DAY_PEARL ? 0x330F172A : 0x99000000);
         carRect.set(left - carW * 0.08f, top + carH * 0.80f, left + carW * 1.08f, top + carH * 1.06f);
         c.drawOval(carRect, pFill);
-
-        if (carRearBitmap != null && !carRearBitmap.isRecycled()) {
-            carRect.set(left, top, left + carW, top + carH);
-            c.drawBitmap(carRearBitmap, null, carRect, null);
-            return;
-        }
 
         // Silueta deportiva vista trasera estilizada (sin assets pesados)
         int bodyDark = atmosphere == Atmosphere.SYNTHWAVE_80S ? 0xFF1F1238

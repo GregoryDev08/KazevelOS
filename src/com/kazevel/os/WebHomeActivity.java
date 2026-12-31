@@ -137,6 +137,7 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
     private Boolean bgNight;
     private String carKey;
     private boolean currentNight = true;
+    private boolean currentCarLightsOn = true;
     private int lastSpeed = -1;
     private long lastFixAt;
     private long lastWeatherFetch;
@@ -471,13 +472,17 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
         boolean carOn = lightsOn != null ? lightsOn : night;
 
         currentNight = night;
+        currentCarLightsOn = carOn;
         showBackground(night);
         showCar(carOn);
         recolor(night);
         if (miniMap != null) miniMap.setNight(night || themeCfg.usesDarkMap());
         positionNeedle();
         updateMusic();
-        if (overlay != null) overlay.refresh();
+        if (overlay != null) {
+            overlay.invalidateCar();
+            overlay.refresh();
+        }
     }
 
     void applyOrientation() {
@@ -743,10 +748,19 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
         openPlayerSource();
     }
 
+    boolean isCarLightsOn() {
+        return currentCarLightsOn;
+    }
+
     /** Imagen del vehiculo activo (Garaje Ecuador / foto propia / auto neutro) recortada al contorno. */
     Bitmap luxuryCarBitmap() {
-        Bitmap bm = GarageManager.loadActiveCarBitmap(this, false);
+        Bitmap bm = GarageManager.loadActiveCarBitmap(this, currentCarLightsOn);
         return bm == null ? null : cropToContent(bm);
+    }
+
+    /** Auto elegido para Highway Motion / Tesla Road (prefiere render trasero si existe). */
+    Bitmap highwayCarBitmap() {
+        return GarageManager.loadHighwayCarBitmap(this, currentCarLightsOn);
     }
 
     /** Recorta los bordes transparentes de un PNG (los autos son lienzos 16:9 completos). */
@@ -799,29 +813,37 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
         if (key.equals(carKey)) return;
         Bitmap bm = GarageManager.loadActiveCarBitmap(this, on);
         if (bm != null) {
-            car.setImageBitmap(fitIntoClassicCanvas(bm));
+            boolean lightsExpanded = on && !(TierManager.isPro(this) && prefs.seasonalVariantsEnabled()
+                    && GarageManager.seasonalFile(this, prefs.garageCarId(), prefs.effectiveCarVariant(), true).isFile());
+            car.setImageBitmap(fitIntoClassicCanvas(bm, lightsExpanded));
             carKey = key;
         } else {
             car.setImageDrawable(null);
         }
     }
 
-    /** Centra cualquier render recortado de Garaje Ecuador en el lienzo 16:9 clasico sin tapar reloj ni velocimetro. */
-    private static Bitmap fitIntoClassicCanvas(Bitmap src) {
+    /** Centra cualquier render de Garaje Ecuador en el lienzo 16:9 clasico sin mover el auto al encender luces. */
+    private static Bitmap fitIntoClassicCanvas(Bitmap src, boolean lightsExpanded) {
         int sw = src.getWidth(), sh = src.getHeight();
         if (sw <= 0 || sh <= 0) return src;
         // Si ya viene como lienzo 16:9 con margenes amplios (packs antiguos de temporada), dejar tal cual.
         float ar = sw / (float) sh;
-        if (ar >= 1.65f && sw >= 900) return src;
+        if (!lightsExpanded && ar >= 1.65f && sw >= 900) return src;
         int cw = 1024, ch = 576;
         Bitmap out = Bitmap.createBitmap(cw, ch, Bitmap.Config.ARGB_8888);
         android.graphics.Canvas c = new android.graphics.Canvas(out);
         float maxW = cw * 0.44f, maxH = ch * 0.48f;
-        float sc = Math.min(maxW / sw, maxH / sh);
+        float bodyW = lightsExpanded ? (sw / (1f + GarageManager.LIGHT_PAD_L + GarageManager.LIGHT_PAD_R)) : sw;
+        float bodyH = lightsExpanded ? (sh / (1f + GarageManager.LIGHT_PAD_T + GarageManager.LIGHT_PAD_B)) : sh;
+        float sc = Math.min(maxW / bodyW, maxH / bodyH);
         int dw = Math.max(1, Math.round(sw * sc));
         int dh = Math.max(1, Math.round(sh * sc));
-        int left = Math.round((cw - dw) * 0.47f);
-        int top = Math.round(ch * 0.77f - dh);
+        int bdw = Math.round(bodyW * sc);
+        int bdh = Math.round(bodyH * sc);
+        int bodyLeft = Math.round((cw - bdw) * 0.47f);
+        int bodyTop = Math.round(ch * 0.77f - bdh);
+        int left = lightsExpanded ? Math.round(bodyLeft - bodyW * GarageManager.LIGHT_PAD_L * sc) : bodyLeft;
+        int top = lightsExpanded ? Math.round(bodyTop - bodyH * GarageManager.LIGHT_PAD_T * sc) : bodyTop;
         android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG | android.graphics.Paint.FILTER_BITMAP_FLAG);
         c.drawBitmap(src, null, new android.graphics.Rect(left, top, left + dw, top + dh), p);
         return out;
