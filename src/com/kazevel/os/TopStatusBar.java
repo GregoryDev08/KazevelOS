@@ -2,6 +2,7 @@ package com.kazevel.os;
 
 import android.bluetooth.BluetoothAdapter;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -388,16 +389,16 @@ final class TopStatusBar implements PhoneBridgeStore.Listener {
         hpLp.rightMargin = px(4);
         hostBarCapsule.addView(homePill, hpLp);
 
-        ivApps = bigActionIcon(activity, R.drawable.nv_grid, "Aplicaciones",
+        ivApps = bigActionIcon(activity, R.drawable.tb_recents, "Apps recientes",
                 v -> {
                     v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                    WebHomeActivity host = hostActivityRef.get();
-                    if (host != null) HomeDialogs.showAppDrawer(host);
-                    else openHome();
+                    doRecents();
                 },
                 v -> {
                     v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                    doRecents();
+                    WebHomeActivity host = hostActivityRef.get();
+                    if (host != null) HomeDialogs.showAppDrawer(host);
+                    else openHome();
                     return true;
                 });
         hostBarCapsule.addView(ivApps);
@@ -792,13 +793,25 @@ final class TopStatusBar implements PhoneBridgeStore.Listener {
     }
 
     private void doRecents() {
+        if (EditionCapabilities.hasAccessibility(ctx) && NavAccessibilityService.recents()) {
+            return;
+        }
+        // Respaldo para radios Android 8/9 cuando Accesibilidad aún no está activa
+        try {
+            Intent i = new Intent();
+            i.setComponent(new ComponentName(
+                    "com.android.systemui", "com.android.systemui.recents.RecentsActivity"));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            ctx.startActivity(i);
+            return;
+        } catch (Exception ignored) { }
+
         if (!EditionCapabilities.hasAccessibility(ctx)) {
             Toast.makeText(ctx, "Función Recientes disponible en Kazevel OS Full", Toast.LENGTH_SHORT).show();
             return;
         }
-        if (!NavAccessibilityService.recents()) {
-            Toast.makeText(ctx, "Activa Accesibilidad de Kazevel OS para usar Recientes", Toast.LENGTH_SHORT).show();
-        }
+        Toast.makeText(ctx, "Activa Accesibilidad de Kazevel OS para abrir apps recientes", Toast.LENGTH_LONG).show();
+        openSafe(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
     }
 
     private boolean openSafe(Intent i) {

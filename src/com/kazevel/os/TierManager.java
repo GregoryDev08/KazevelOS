@@ -15,8 +15,10 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.Window;
 import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -173,7 +175,7 @@ final class TierManager {
         }
     }
 
-    /** Diálogo oscuro para activar o gestionar la licencia Kazevel Pro. */
+    /** Diálogo oscuro optimizado para pantallas horizontales (el campo de código siempre queda visible sobre el teclado). */
     static void showProDialog(final WebHomeActivity a, String featureName, final Runnable onUnlocked) {
         if (a == null || a.isFinishing()) return;
         final ScreenProfile sp = ScreenProfile.of(a);
@@ -184,14 +186,23 @@ final class TierManager {
         final Dialog d = new Dialog(a);
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
-        LinearLayout box = new LinearLayout(a);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(sp.px(20), sp.px(18), sp.px(20), sp.px(16));
+        LinearLayout outer = new LinearLayout(a);
+        outer.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(0xF509101E);
         bg.setCornerRadius(sp.px(20));
         bg.setStroke(Math.max(2, sp.px(1.5f)), alreadyPro ? 0xFF10B981 : 0xFFF59E0B);
-        box.setBackground(bg);
+        outer.setBackground(bg);
+
+        ScrollView scroll = new ScrollView(a);
+        scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(false);
+
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(sp.px(20), sp.px(16), sp.px(20), sp.px(14));
+        scroll.addView(box, new ScrollView.LayoutParams(-1, -2));
+        outer.addView(scroll, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout topRow = new LinearLayout(a);
         topRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -217,9 +228,9 @@ final class TierManager {
                 ? "Tu vehículo tiene Kazevel Pro"
                 : (featureName != null && !featureName.isEmpty()
                     ? ("Desbloquea " + featureName)
-                    : "Actualiza a Kazevel Pro"), 17f, true, Color.WHITE);
+                    : "Actualiza a Kazevel Pro"), 16.5f, true, Color.WHITE);
         LinearLayout.LayoutParams lpT = new LinearLayout.LayoutParams(-1, -2);
-        lpT.topMargin = sp.px(10);
+        lpT.topMargin = sp.px(8);
         box.addView(title, lpT);
 
         if (alreadyPro) {
@@ -275,48 +286,39 @@ final class TierManager {
             rowBtns.addView(close, lpW(1f, 0));
             box.addView(rowBtns, lpR);
         } else {
-            String perks = "• Los 6 temas premium (Sound Stage Pro 3D, Highway Motion, Modular 2.0, Cyber, Overland y JDM)\n"
-                    + "• Los 6 estilos de velocímetro deslizables\n"
-                    + "• Variantes automáticas por fecha (Navidad, Año Viejo, Carnaval, Halloween)\n"
-                    + "• Todos los modelos y colores de Garaje Ecuador ya son GRATIS\n"
-                    + "• Modo Valet, historial de viajes, Car Audio remoto y voz neural opcional";
-            TextView body = mkTxt(a, perks, 12f, false, 0xFFCBD5E1);
-            body.setLineSpacing(sp.px(2), 1.15f);
-            LinearLayout.LayoutParams lpB = new LinearLayout.LayoutParams(-1, -2);
-            lpB.topMargin = sp.px(8);
-            box.addView(body, lpB);
-
+            // Bloque de entrada ARRIBA del todo para que el teclado nunca lo oculte en 1024×600
             final EditText input = new EditText(a);
             input.setHint("Código Pro (ej. KZV-XXXX-XXXX)");
             input.setHintTextColor(0xFF64748B);
             input.setTextColor(Color.WHITE);
-            input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+            input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
             input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+            input.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
             input.setSingleLine(true);
-            input.setPadding(sp.px(12), sp.px(10), sp.px(12), sp.px(10));
+            input.setPadding(sp.px(12), sp.px(11), sp.px(12), sp.px(11));
             GradientDrawable ib = new GradientDrawable();
             ib.setColor(0xCC0F172A);
             ib.setCornerRadius(sp.px(12));
-            ib.setStroke(sp.px(1), 0x55F59E0B);
+            ib.setStroke(Math.max(2, sp.px(1.2f)), 0x88F59E0B);
             input.setBackground(ib);
             LinearLayout.LayoutParams lpIn = new LinearLayout.LayoutParams(-1, -2);
-            lpIn.topMargin = sp.px(12);
+            lpIn.topMargin = sp.px(10);
             box.addView(input, lpIn);
 
             final TextView statusTv = mkTxt(a,
                     "Requiere Wi-Fi una sola vez para vincular el código a este vehículo.",
                     11f, false, 0xFF94A3B8);
             LinearLayout.LayoutParams lpSt = new LinearLayout.LayoutParams(-1, -2);
-            lpSt.topMargin = sp.px(6);
+            lpSt.topMargin = sp.px(5);
             box.addView(statusTv, lpSt);
 
             LinearLayout row1 = new LinearLayout(a);
             row1.setOrientation(LinearLayout.HORIZONTAL);
             LinearLayout.LayoutParams lpR1 = new LinearLayout.LayoutParams(-1, -2);
-            lpR1.topMargin = sp.px(10);
+            lpR1.topMargin = sp.px(9);
 
             final TextView[] activateHolder = new TextView[1];
-            activateHolder[0] = mkBtn(a, "Activar código", 0xFFF59E0B, 0xFF1A1200, sp, () -> {
+            final Runnable doActivate = () -> {
                 String raw = input.getText() != null ? input.getText().toString() : "";
                 activateHolder[0].setEnabled(false);
                 activateHolder[0].setAlpha(0.6f);
@@ -338,7 +340,16 @@ final class TierManager {
                         statusTv.setText(message);
                     }
                 });
+            };
+            input.setOnEditorActionListener((tv, actionId, ev) -> {
+                if (actionId == EditorInfo.IME_ACTION_DONE) {
+                    doActivate.run();
+                    return true;
+                }
+                return false;
             });
+
+            activateHolder[0] = mkBtn(a, "Activar código", 0xFFF59E0B, 0xFF1A1200, sp, doActivate);
             TextView wa = mkBtn(a, "WhatsApp", 0xFF10B981, Color.WHITE, sp, () -> {
                 try {
                     a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(whatsappUrlForDevice(deviceId))));
@@ -350,10 +361,20 @@ final class TierManager {
             row1.addView(wa, lpW(1f, 0));
             box.addView(row1, lpR1);
 
+            // Resumen compacto de beneficios DEBAJO de la entrada
+            String perks = "• 6 temas Pro (Sound Stage, Highway, Modular, Cyber, Overland, JDM) y 6 velocímetros\n"
+                    + "• Variantes automáticas por fecha · Valet · Historial · Voz neural opcional\n"
+                    + "• Todos los modelos y colores de Garaje Ecuador siguen siendo GRATIS";
+            TextView body = mkTxt(a, perks, 11f, false, 0xFF94A3B8);
+            body.setLineSpacing(sp.px(1.5f), 1.15f);
+            LinearLayout.LayoutParams lpB = new LinearLayout.LayoutParams(-1, -2);
+            lpB.topMargin = sp.px(10);
+            box.addView(body, lpB);
+
             LinearLayout row2 = new LinearLayout(a);
             row2.setOrientation(LinearLayout.HORIZONTAL);
             LinearLayout.LayoutParams lpR2 = new LinearLayout.LayoutParams(-1, -2);
-            lpR2.topMargin = sp.px(8);
+            lpR2.topMargin = sp.px(10);
 
             TextView web = mkBtn(a, "Ver planes", 0xFF1E293B, 0xFF38BDF8, sp, () -> {
                 try {
@@ -366,12 +387,17 @@ final class TierManager {
             box.addView(row2, lpR2);
         }
 
-        d.setContentView(box);
+        d.setContentView(outer);
         Window w = d.getWindow();
         if (w != null) {
             w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-            w.setLayout(Math.min(Math.round(sp.widthPx * 0.84f), sp.px(560)), -2);
+            w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                    | WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN);
+            w.setLayout(Math.min(Math.round(sp.widthPx * 0.86f), sp.px(580)), -2);
+            WindowManager.LayoutParams lp = w.getAttributes();
+            lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+            lp.y = sp.px(12);
+            w.setAttributes(lp);
             w.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
         }
         d.show();
