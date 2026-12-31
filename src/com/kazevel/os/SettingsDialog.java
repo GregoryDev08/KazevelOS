@@ -1656,7 +1656,11 @@ final class SettingsDialog {
                 otaNotesTv.setText(notes.isEmpty()
                         ? "Mejoras de rendimiento, estabilidad y nuevas funciones listas para instalar."
                         : "Novedades: " + notes);
-                btnInstallOta.setText("Descargar e instalar v" + otaName);
+                btnInstallOta.setText(RemoteManager.isOtaDownloading()
+                        ? "Ver descarga en progreso…"
+                        : RemoteManager.isOtaReadyFor(a)
+                        ? ("Instalar v" + otaName + " (lista)")
+                        : ("Descargar e instalar v" + otaName));
                 if (!glowAnim.isStarted()) glowAnim.start();
             } else {
                 if (glowAnim.isStarted()) glowAnim.cancel();
@@ -1688,15 +1692,8 @@ final class SettingsDialog {
         };
         refreshSystemUi.run();
 
-        btnInstallOta.setOnClickListener(v -> {
-            btnInstallOta.setEnabled(false);
-            btnInstallOta.setText("Descargando paquete APK...");
-            RemoteManager.downloadAndInstallOta(a, a.prefs, (ok, msg) -> {
-                btnInstallOta.setEnabled(true);
-                refreshSystemUi.run();
-                Toast.makeText(a, msg, Toast.LENGTH_LONG).show();
-            });
-        });
+        btnInstallOta.setOnClickListener(v ->
+                OtaProgressDialog.show(a, a.prefs, (ok, msg) -> refreshSystemUi.run()));
 
         fullBtn(infoCard, "Ver tutorial de inicio", UiPalette.accent, v -> {
             dialog.dismiss();

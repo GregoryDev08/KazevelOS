@@ -28,8 +28,11 @@ final class Banner {
     private LinearLayout view;
     private TextView text;
     private TextView subText;
+    private OtaProgressDialog.ProgressBarView progressBar;
     private TextView actionBtn;
     private Runnable onTap, onClose;
+    private boolean otaDlHidden;
+    private int lastOtaStateSeen = RemoteManager.OTA_IDLE;
 
     Banner(WebHomeActivity activity) {
         a = activity;
@@ -72,6 +75,12 @@ final class Banner {
         subText.setVisibility(View.GONE);
         textCol.addView(subText);
 
+        progressBar = new OtaProgressDialog.ProgressBarView(a);
+        LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(-1, px(5));
+        pbLp.topMargin = px(5);
+        progressBar.setVisibility(View.GONE);
+        textCol.addView(progressBar, pbLp);
+
         view.addView(textCol, new LinearLayout.LayoutParams(0, -2, 1f));
 
         actionBtn = new TextView(a);
@@ -111,6 +120,11 @@ final class Banner {
     }
 
     private void show(String msg, String sub, String cta, Runnable tap, Runnable close) {
+        show(msg, sub, -2, cta, tap, close);
+    }
+
+    /** progressPct: -2 oculta la barra, -1 indeterminada, 0..100 porcentaje real. */
+    private void show(String msg, String sub, int progressPct, String cta, Runnable tap, Runnable close) {
         if (view == null) build();
         text.setText(msg);
         if (sub != null && !sub.isEmpty()) {
@@ -118,6 +132,13 @@ final class Banner {
             subText.setVisibility(View.VISIBLE);
         } else {
             subText.setVisibility(View.GONE);
+        }
+        if (progressPct >= -1) {
+            progressBar.setVisibility(View.VISIBLE);
+            progressBar.setProgress(progressPct);
+        } else {
+            progressBar.stopAnim();
+            progressBar.setVisibility(View.GONE);
         }
         if (cta != null && !cta.isEmpty()) {
             actionBtn.setText(cta);
@@ -137,6 +158,52 @@ final class Banner {
         long now = System.currentTimeMillis();
         android.content.SharedPreferences s = a.getSharedPreferences("banner", android.content.Context.MODE_PRIVATE);
 
+        RemoteManager.OtaProgress ota = RemoteManager.currentOtaProgress();
+        if (ota.state != lastOtaStateSeen) {
+            if (ota.state == RemoteManager.OTA_CONNECTING
+                    || ota.state == RemoteManager.OTA_READY
+                    || ota.state == RemoteManager.OTA_IDLE) {
+                otaDlHidden = false;
+            }
+            lastOtaStateSeen = ota.state;
+        }
+        if (RemoteManager.isOtaDownloading()) {
+            if (otaDlHidden) {
+                hide();
+                return;
+            }
+            int pct = ota.percent();
+            String title = pct >= 0
+                    ? ("⬇ Descargando v" + ota.versionName + " · " + pct + "%")
+                    : ("⬇ Descargando v" + ota.versionName + "…");
+            String sub;
+            if (ota.state == RemoteManager.OTA_CONNECTING) {
+                sub = "Conectando con el servidor…";
+            } else if (ota.totalBytes > 0) {
+                sub = RemoteManager.formatBytes(ota.downloadedBytes) + " / "
+                        + RemoteManager.formatBytes(ota.totalBytes)
+                        + " · " + RemoteManager.formatEta(ota.etaSeconds);
+            } else {
+                sub = RemoteManager.formatBytes(ota.downloadedBytes) + " descargados";
+            }
+            show(title, sub, pct, "Ver",
+                    () -> OtaProgressDialog.show(a, p, null),
+                    () -> otaDlHidden = true);
+            return;
+        }
+        if (RemoteManager.isOtaReadyFor(a)) {
+            if (otaDlHidden) {
+                hide();
+                return;
+            }
+            show("✅ Kazevel OS v" + ota.versionName + " lista para instalar",
+                    "Descarga completa (" + RemoteManager.formatBytes(ota.downloadedBytes) + "). Toca para instalar.",
+                    100, "Instalar",
+                    () -> OtaProgressDialog.show(a, p, null),
+                    () -> otaDlHidden = true);
+            return;
+        }
+
         int cur = RemoteManager.currentVersionCode(a);
         if (p.otaAvailableCode() > cur && !p.otaApkUrl().isEmpty() && now > s.getLong("ota_snooze", 0)) {
             String notes = p.otaNotes() == null ? "" : p.otaNotes().replace('\n', ' ').trim();
@@ -145,9 +212,7 @@ final class Banner {
                     "Actualizar",
                     () -> {
                         hide();
-                        Toast.makeText(a, "Descargando v" + p.otaAvailableName() + "…", Toast.LENGTH_LONG).show();
-                        RemoteManager.downloadAndInstallOta(a, p, (ok, summary) ->
-                                Toast.makeText(a, summary, Toast.LENGTH_LONG).show());
+                        OtaProgressDialog.show(a, p, null);
                     },
                     () -> s.edit().putLong("ota_snooze", System.currentTimeMillis() + DAY).apply());
             return;

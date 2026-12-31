@@ -1003,17 +1003,27 @@ final class ControlCenterDialog {
                 + (avail > curCode ? (" · ¡Nueva v" + prefs.otaAvailableName() + "!") : ""), 11f, false, avail > curCode ? LIME : MUTED));
         hero.addView(info, new LinearLayout.LayoutParams(0, -2, 1f));
 
-        TextView otaBtn = txt(avail > curCode ? "INSTALAR OTA" : "BUSCAR OTA", 11.5f, true, Color.WHITE);
+        final boolean otaDownloading = RemoteManager.isOtaDownloading();
+        final boolean otaReady = RemoteManager.isOtaReadyFor(a);
+        final boolean otaAvailable = avail > curCode && !prefs.otaApkUrl().isEmpty();
+        String otaLabel = otaDownloading ? "VER DESCARGA"
+                : otaReady ? ("INSTALAR v" + prefs.otaAvailableName())
+                : otaAvailable ? ("ACTUALIZAR v" + prefs.otaAvailableName())
+                : "BUSCAR OTA";
+        int otaColor = (otaDownloading || otaAvailable) ? 0xFF0E7490 : otaReady ? GREEN : ACCENT;
+
+        TextView otaBtn = txt(otaLabel, 11.5f, true, Color.WHITE);
         otaBtn.setPadding(sp.px(14), sp.px(10), sp.px(14), sp.px(10));
-        otaBtn.setBackground(roundRect(avail > curCode ? GREEN : ACCENT, 0x66FFFFFF, sp.px(12)));
+        otaBtn.setBackground(roundRect(otaColor, 0x66FFFFFF, sp.px(12)));
         otaBtn.setOnClickListener(v -> {
-            if (avail > curCode) {
-                RemoteManager.downloadAndInstallOta(a, prefs, (ok, msg) ->
-                        Toast.makeText(a, msg != null ? msg : "", Toast.LENGTH_SHORT).show());
+            if (otaDownloading || otaReady || otaAvailable) {
+                OtaProgressDialog.show(a, prefs, null);
             } else {
                 Toast.makeText(a, "Comprobando...", Toast.LENGTH_SHORT).show();
-                RemoteManager.syncNow(a, prefs, true, (ok, summary) ->
-                        Toast.makeText(a, summary != null ? summary : (ok ? "Actualizado" : "Sin conexión"), Toast.LENGTH_SHORT).show());
+                RemoteManager.syncNow(a, prefs, true, (ok, summary) -> {
+                    Toast.makeText(a, summary != null ? summary : (ok ? "Actualizado" : "Sin conexión"), Toast.LENGTH_SHORT).show();
+                    if (prefs.otaAvailableCode() > curCode) selectTab(7);
+                });
             }
         });
         hero.addView(otaBtn);

@@ -23,6 +23,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.lang.ref.WeakReference;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
@@ -30,6 +31,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -47,8 +49,61 @@ final class RemoteManager {
             "https://api.github.com/repos/GregoryDev08/KazevelOS/releases/latest";
     private static final long AUTO_SYNC_INTERVAL_MS = 6L * 60L * 60L * 1000L; // 6 horas
 
+    static final int OTA_IDLE = 0;
+    static final int OTA_CONNECTING = 1;
+    static final int OTA_DOWNLOADING = 2;
+    static final int OTA_READY = 3;
+    static final int OTA_ERROR = 4;
+
+    static final class OtaProgress {
+        final int state;
+        final int versionCode;
+        final String versionName;
+        final String notes;
+        final long downloadedBytes;
+        final long totalBytes;
+        final long speedBps;
+        final long etaSeconds;
+        final String errorMessage;
+        final File readyFile;
+
+        OtaProgress(int state, int versionCode, String versionName, String notes,
+                    long downloadedBytes, long totalBytes, long speedBps, long etaSeconds,
+                    String errorMessage, File readyFile) {
+            this.state = state;
+            this.versionCode = versionCode;
+            this.versionName = versionName == null ? "" : versionName;
+            this.notes = notes == null ? "" : notes;
+            this.downloadedBytes = Math.max(0L, downloadedBytes);
+            this.totalBytes = totalBytes;
+            this.speedBps = Math.max(0L, speedBps);
+            this.etaSeconds = etaSeconds;
+            this.errorMessage = errorMessage == null ? "" : errorMessage;
+            this.readyFile = readyFile;
+        }
+
+        int percent() {
+            if (state == OTA_READY) return 100;
+            if (totalBytes <= 0L) return -1;
+            int pct = (int) Math.round((downloadedBytes * 100.0) / totalBytes);
+            return Math.max(0, Math.min(100, pct));
+        }
+
+        static OtaProgress idle() {
+            return new OtaProgress(OTA_IDLE, 0, "", "", 0, -1, 0, -1, "", null);
+        }
+    }
+
+    interface OtaProgressListener {
+        void onOtaProgress(OtaProgress p);
+    }
+
     private static volatile boolean syncing;
-    private static volatile boolean downloadingOta;
+    private static volatile boolean otaCancelRequested;
+    private static volatile OtaProgress currentOta = OtaProgress.idle();
+    private static final CopyOnWriteArrayList<OtaProgressListener> otaListeners = new CopyOnWriteArrayList<>();
+    private static volatile WeakReference<WebHomeActivity> otaBannerActivityRef = new WeakReference<>(null);
+    private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
 
     interface SyncCallback {
         void onComplete(boolean ok, String summary);
@@ -357,57 +412,258 @@ final class RemoteManager {
         return curCode;
     }
 
-    /** Descarga el APK de la nube y abre el instalador nativo de Android. */
+    static void addOtaListener(OtaProgressListener l) {
+        if (l != null && !otaListeners.contains(l)) otaListeners.add(l);
+    }
+
+    static void removeOtaListener(OtaProgressListener l) {
+        if (l != null) otaListeners.remove(l);
+    }
+
+    static OtaProgress currentOtaProgress() {
+        OtaProgress p = currentOta;
+        if (p.state == OTA_READY && (p.readyFile == null || !p.readyFile.isFile())) {
+            p = OtaProgress.idle();
+            currentOta = p;
+        }
+        return p;
+    }
+
+    static boolean isOtaDownloading() {
+        int st = currentOta.state;
+        return st == OTA_CONNECTING || st == OTA_DOWNLOADING;
+    }
+
+    static boolean isOtaReadyFor(Context ctx) {
+        OtaProgress p = currentOtaProgress();
+        return p.state == OTA_READY
+                && p.readyFile != null
+                && p.readyFile.isFile()
+                && p.versionCode > currentVersionCode(ctx);
+    }
+
+    static void cancelOtaDownload() {
+        if (isOtaDownloading()) {
+            otaCancelRequested = true;
+        } else {
+            publishOtaProgress(OtaProgress.idle(), true);
+        }
+    }
+
+    static boolean launchOtaInstaller(WebHomeActivity activity, File apkFile) {
+        if (activity == null || apkFile == null || !apkFile.isFile()) return false;
+        try {
+            Uri contentUri = ApkFileProvider.uriForOtaFile(apkFile.getName());
+            Intent install = new Intent(Intent.ACTION_VIEW);
+            install.setDataAndType(contentUri, "application/vnd.android.package-archive");
+            install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            activity.startActivity(install);
+            return true;
+        } catch (Exception ex) {
+            Log.e(TAG, "No se pudo abrir el instalador", ex);
+            Toast.makeText(activity, "Error al abrir instalador: " + ex.getMessage(), Toast.LENGTH_LONG).show();
+            return false;
+        }
+    }
+
+    private static void publishOtaProgress(final OtaProgress p, final boolean refreshBanner) {
+        currentOta = p;
+        MAIN_HANDLER.post(() -> {
+            for (OtaProgressListener l : otaListeners) {
+                try {
+                    l.onOtaProgress(p);
+                } catch (Exception ignored) { }
+            }
+            if (refreshBanner) {
+                WebHomeActivity act = otaBannerActivityRef.get();
+                if (act != null && !act.isFinishing()) {
+                    act.refreshBanner();
+                }
+            }
+        });
+    }
+
+    /** Abre el diálogo de progreso OTA e inicia (o continúa) la descarga con barra en vivo. */
     static void downloadAndInstallOta(final WebHomeActivity activity, final LauncherPrefs prefs,
                                       final SyncCallback cb) {
+        if (activity == null || activity.isFinishing()) return;
+        otaBannerActivityRef = new WeakReference<>(activity);
+        MAIN_HANDLER.post(() -> OtaProgressDialog.show(activity, prefs, cb));
+    }
+
+    /** Inicia la descarga OTA reportando bytes, porcentaje, velocidad y ETA. */
+    static void startOtaDownload(final WebHomeActivity activity, final LauncherPrefs prefs,
+                                 final SyncCallback cb) {
+        if (activity != null) otaBannerActivityRef = new WeakReference<>(activity);
         final String apkUrl = prefs.otaApkUrl();
         final String verName = prefs.otaAvailableName();
+        final int otaCode = prefs.otaAvailableCode();
+        final String notes = prefs.otaNotes();
+
         if (apkUrl.isEmpty()) {
-            if (cb != null) cb.onComplete(false, "No hay URL de actualización configurada");
+            OtaProgress err = new OtaProgress(OTA_ERROR, otaCode, verName, notes,
+                    0, -1, 0, -1, "No hay URL de actualización configurada.", null);
+            publishOtaProgress(err, true);
+            if (cb != null) MAIN_HANDLER.post(() -> cb.onComplete(false, err.errorMessage));
             return;
         }
-        if (downloadingOta) {
-            if (cb != null) cb.onComplete(false, "Descarga ya en progreso...");
+
+        if (isOtaDownloading()) {
+            publishOtaProgress(currentOta, false);
             return;
         }
-        downloadingOta = true;
-        final Handler main = new Handler(Looper.getMainLooper());
+
+        OtaProgress existing = currentOtaProgress();
+        if (existing.state == OTA_READY && existing.versionCode == otaCode
+                && existing.readyFile != null && existing.readyFile.isFile()) {
+            publishOtaProgress(existing, true);
+            if (cb != null) MAIN_HANDLER.post(() -> cb.onComplete(true, "v" + verName + " lista para instalar"));
+            return;
+        }
+
+        otaCancelRequested = false;
+        publishOtaProgress(new OtaProgress(OTA_CONNECTING, otaCode, verName, notes,
+                0, -1, 0, -1, "", null), true);
 
         new Thread(() -> {
+            File partFile = null;
+            HttpURLConnection conn = null;
             try {
                 File dir = otaDir();
                 if (!dir.isDirectory() && !dir.mkdirs()) {
                     throw new Exception("No se pudo crear carpeta OTA");
                 }
                 File apkFile = new File(dir, "update.apk");
-                if (!downloadBinary(apkUrl, apkFile, 90000) || apkFile.length() < 100000) {
-                    throw new Exception("Descarga incompleta del APK");
-                }
-                Log.i(TAG, "APK OTA descargado (" + apkFile.length() + " bytes): " + apkFile.getAbsolutePath());
+                partFile = new File(dir, "update.apk.part");
+                if (partFile.exists()) //noinspection ResultOfMethodCallIgnored
+                    partFile.delete();
 
-                main.post(() -> {
-                    try {
-                        Uri contentUri = ApkFileProvider.uriForOtaFile(apkFile.getName());
-                        Intent install = new Intent(Intent.ACTION_VIEW);
-                        install.setDataAndType(contentUri, "application/vnd.android.package-archive");
-                        install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                        activity.startActivity(install);
-                        if (cb != null) cb.onComplete(true, "Instalador abierto para v" + verName);
-                    } catch (Exception ex) {
-                        Log.e(TAG, "No se pudo abrir el instalador", ex);
-                        if (cb != null) cb.onComplete(false, "Error al abrir instalador: " + ex.getMessage());
+                conn = openFollowingRedirects(apkUrl, 90000);
+                long totalBytes = parseContentLength(conn);
+
+                publishOtaProgress(new OtaProgress(OTA_DOWNLOADING, otaCode, verName, notes,
+                        0, totalBytes, 0, -1, "", null), true);
+
+                long downloaded = 0L;
+                long sampleStartMs = System.currentTimeMillis();
+                long sampleStartBytes = 0L;
+                long smoothSpeedBps = 0L;
+                long lastEmitMs = 0L;
+                long lastBannerMs = 0L;
+
+                try (InputStream in = new BufferedInputStream(conn.getInputStream());
+                     BufferedOutputStream out = new BufferedOutputStream(new FileOutputStream(partFile))) {
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        if (otaCancelRequested) {
+                            throw new InterruptedException("Descarga cancelada");
+                        }
+                        out.write(buf, 0, n);
+                        downloaded += n;
+
+                        long now = System.currentTimeMillis();
+                        long sampleElapsed = now - sampleStartMs;
+                        if (sampleElapsed >= 350L) {
+                            long instBps = ((downloaded - sampleStartBytes) * 1000L) / sampleElapsed;
+                            smoothSpeedBps = smoothSpeedBps == 0L
+                                    ? instBps
+                                    : (long) (smoothSpeedBps * 0.65 + instBps * 0.35);
+                            sampleStartMs = now;
+                            sampleStartBytes = downloaded;
+                        }
+
+                        if (now - lastEmitMs >= 250L || (totalBytes > 0L && downloaded >= totalBytes)) {
+                            long eta = (totalBytes > downloaded && smoothSpeedBps > 0L)
+                                    ? Math.max(1L, (totalBytes - downloaded) / smoothSpeedBps)
+                                    : -1L;
+                            boolean refreshBanner = (now - lastBannerMs >= 500L)
+                                    || (totalBytes > 0L && downloaded >= totalBytes);
+                            publishOtaProgress(new OtaProgress(OTA_DOWNLOADING, otaCode, verName, notes,
+                                    downloaded, totalBytes, smoothSpeedBps, eta, "", null), refreshBanner);
+                            lastEmitMs = now;
+                            if (refreshBanner) lastBannerMs = now;
+                        }
                     }
-                });
+                    out.flush();
+                }
+
+                if (otaCancelRequested) {
+                    throw new InterruptedException("Descarga cancelada");
+                }
+                if (!partFile.isFile() || partFile.length() < 100000L) {
+                    throw new Exception("Descarga incompleta del paquete APK");
+                }
+                if (apkFile.exists()) //noinspection ResultOfMethodCallIgnored
+                    apkFile.delete();
+                if (!partFile.renameTo(apkFile)) {
+                    throw new Exception("No se pudo guardar el paquete APK descargado");
+                }
+
+                long finalSize = apkFile.length();
+                Log.i(TAG, "APK OTA descargado (" + finalSize + " bytes): " + apkFile.getAbsolutePath());
+
+                OtaProgress ready = new OtaProgress(OTA_READY, otaCode, verName, notes,
+                        finalSize, finalSize, smoothSpeedBps, 0L, "", apkFile);
+                publishOtaProgress(ready, true);
+                if (cb != null) {
+                    MAIN_HANDLER.post(() -> cb.onComplete(true, "v" + verName + " lista para instalar"));
+                }
+            } catch (InterruptedException cancelEx) {
+                if (partFile != null && partFile.exists()) //noinspection ResultOfMethodCallIgnored
+                    partFile.delete();
+                publishOtaProgress(OtaProgress.idle(), true);
+                if (cb != null) MAIN_HANDLER.post(() -> cb.onComplete(false, "Descarga cancelada"));
             } catch (Exception e) {
+                if (partFile != null && partFile.exists()) //noinspection ResultOfMethodCallIgnored
+                    partFile.delete();
                 Log.w(TAG, "Fallo descarga OTA", e);
-                final String msg = "Fallo OTA: " + e.getMessage();
-                main.post(() -> {
-                    if (cb != null) cb.onComplete(false, msg);
-                });
+                final String msg = "Fallo al descargar: " + (e.getMessage() != null ? e.getMessage() : "Error de red");
+                publishOtaProgress(new OtaProgress(OTA_ERROR, otaCode, verName, notes,
+                        0, -1, 0, -1, msg, null), true);
+                if (cb != null) MAIN_HANDLER.post(() -> cb.onComplete(false, msg));
             } finally {
-                downloadingOta = false;
+                if (conn != null) conn.disconnect();
+                otaCancelRequested = false;
             }
         }).start();
+    }
+
+    private static long parseContentLength(HttpURLConnection conn) {
+        try {
+            String h = conn.getHeaderField("Content-Length");
+            if (h != null && !h.trim().isEmpty()) {
+                long v = Long.parseLong(h.trim());
+                if (v > 0L) return v;
+            }
+        } catch (Exception ignored) { }
+        try {
+            int c = conn.getContentLength();
+            if (c > 0) return c;
+        } catch (Exception ignored) { }
+        return -1L;
+    }
+
+    static String formatBytes(long bytes) {
+        if (bytes < 0L) return "?";
+        if (bytes < 1024L) return bytes + " B";
+        if (bytes < 1024L * 1024L) return String.format(Locale.US, "%.0f KB", bytes / 1024.0);
+        return String.format(Locale.US, "%.2f MB", bytes / (1024.0 * 1024.0));
+    }
+
+    static String formatSpeed(long bps) {
+        if (bps <= 0L) return "";
+        if (bps < 1024L * 1024L) return String.format(Locale.US, "%.0f KB/s", bps / 1024.0);
+        return String.format(Locale.US, "%.2f MB/s", bps / (1024.0 * 1024.0));
+    }
+
+    static String formatEta(long sec) {
+        if (sec < 0L) return "Calculando tiempo…";
+        if (sec == 0L) return "Casi listo…";
+        if (sec < 60L) return "Falta ~" + sec + " s";
+        long min = sec / 60L;
+        long rem = sec % 60L;
+        return "Falta ~" + min + " min " + rem + " s";
     }
 
     /** Busca archivos .zip de packs en Descargas, memoria interna y pendrives USB. */
