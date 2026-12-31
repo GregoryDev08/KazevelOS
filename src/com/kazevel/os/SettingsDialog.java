@@ -214,12 +214,17 @@ final class SettingsDialog {
         if (a == null || a.isFinishing()) return;
         int cur = RemoteManager.currentVersionCode(a);
         boolean otaReady = a.prefs.otaAvailableCode() > cur && !a.prefs.otaApkUrl().isEmpty();
-        new SettingsDialog(a, otaReady ? 4 : 0).dialog.show();
+        ControlCenterDialog.show(a, otaReady ? 7 : 0);
     }
 
     static void showRemoteTab(WebHomeActivity a) {
         if (a == null || a.isFinishing()) return;
-        new SettingsDialog(a, 4).dialog.show();
+        ControlCenterDialog.show(a, 7);
+    }
+
+    static void showClassic(WebHomeActivity a, int tab) {
+        if (a == null || a.isFinishing()) return;
+        new SettingsDialog(a, Math.max(0, Math.min(4, tab))).dialog.show();
     }
 
     private boolean hasPendingOta() {
