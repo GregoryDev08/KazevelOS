@@ -8,6 +8,15 @@
    *Releases* (edición `TODAS`, canal `STABLE`, o `BETA` si el release es pre-release).
 3. **Aviso en el inicio:** la respuesta incluye `config.mensaje`; el launcher lo lee de ahí (antes solo iba en
    `mensaje`, que el launcher no usaba). El launcher además envía `vn` (versionName) para el registro.
+4. **Códigos Kazevel Pro de un solo uso (`Codigos`):** el script crea automáticamente la pestaña `Codigos`
+   (`codigo`, `estado`, `plan`, `device_id`, `cliente`, `creado_en`, `usado_en`, `expira_en`, `notas`) y agrega
+   las columnas `plan`, `codigo_pro` y `pro_expira` en `Dispositivos`.
+   - Endpoint público de canje atómico (`LockService`): `GET/POST ?action=redeem&code=KZV-XXXX-XXXX&id=XXXX-XXXX`.
+     - Si el código está `DISPONIBLE` y no expiró: lo marca `USADO`, lo vincula al `device_id` y activa `plan = "PRO"` en `Dispositivos`.
+     - Si el mismo `device_id` vuelve a canjear su propio código: reactivación idempotente (`already_bound: true`).
+     - Si otro vehículo intenta usarlo: devuelve `error_code: "ALREADY_USED"`.
+     - Siempre incluye `redeemed: true` en el JSON de éxito.
+   - Acciones admin (requieren token de sesión): `generate_codes`, `revoke_code` (opcionalmente regresa el equipo a `FREE`), `delete_code`.
 
 ## Propiedades del script (Configuración del proyecto → Propiedades del script)
 | Nombre | Valor |
@@ -21,13 +30,17 @@
 Pegar `Code.gs` en el editor de Apps Script → Implementar → Gestionar implementaciones → editar la implementación
 existente → *Nueva versión* (la URL `/exec` se mantiene). O por línea de comandos con `clasp` (ver abajo).
 
-## Secrets en GitHub (repo GreSoftLauncher → Settings → Secrets and variables → Actions)
+> **Importante:** hasta publicar la *Nueva versión* en Apps Script, el launcher `v11.2+` detectará que el servidor aún
+> no incluye `action=redeem` y mostrará un aviso claro en lugar de dar falsos positivos.
+
+## Secrets en GitHub (repo KazevelOS → Settings → Secrets and variables → Actions)
 - `SHEETS_WEBHOOK_URL`: la URL `/exec` de la implementación.
 - `SHEETS_WEBHOOK_TOKEN`: el mismo valor que `WEBHOOK_TOKEN`.
 
 ## Panel web
 Está en `docs/panel/` (GitHub Pages: Settings → Pages → rama `main`, carpeta `/docs`; queda en
-`https://gregorydev08.github.io/GreSoftLauncher/panel/`). Al iniciar sesión pide la URL `/exec` y la contraseña.
+`https://gregorydev08.github.io/KazevelOS/panel/`). Al iniciar sesión pide la URL `/exec` y la contraseña.
+Incluye la pestaña **🔑 Códigos Pro** para generar, copiar (código o mensaje de WhatsApp), filtrar, revocar y eliminar códigos.
 
 ## Edición remota con clasp
 ```
