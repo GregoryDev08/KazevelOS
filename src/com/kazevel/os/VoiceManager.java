@@ -86,8 +86,40 @@ final class VoiceManager {
     };
 
     private static final Object EXTRACT_LOCK = new Object();
+    private static Boolean neuralEngineOk;
 
     private VoiceManager() { }
+
+    /**
+     * Indica si las librerias nativas del motor neural Sherpa-ONNX estan disponibles en este APK
+     * (por defecto omitidas en la edicion ultraligera; se usa la voz del sistema Android).
+     */
+    static boolean isNeuralEngineAvailable(Context c) {
+        if (neuralEngineOk != null) return neuralEngineOk;
+        try {
+            System.loadLibrary("sherpa-onnx-jni");
+            neuralEngineOk = Boolean.TRUE;
+        } catch (Throwable ignored) {
+            // Intentar cargar desde modulo opcional descargado en filesDir/tts-native/
+            try {
+                File dir = new File(c.getFilesDir(), "tts-native");
+                File onnx = new File(dir, "libonnxruntime.so");
+                File capi = new File(dir, "libsherpa-onnx-c-api.so");
+                File jni = new File(dir, "libsherpa-onnx-jni.so");
+                if (onnx.isFile() && capi.isFile() && jni.isFile()) {
+                    System.load(onnx.getAbsolutePath());
+                    System.load(capi.getAbsolutePath());
+                    System.load(jni.getAbsolutePath());
+                    neuralEngineOk = Boolean.TRUE;
+                } else {
+                    neuralEngineOk = Boolean.FALSE;
+                }
+            } catch (Throwable ignored2) {
+                neuralEngineOk = Boolean.FALSE;
+            }
+        }
+        return neuralEngineOk;
+    }
 
     static File voicesRoot(Context c) {
         return new File(c.getFilesDir(), "voices");

@@ -31,6 +31,9 @@ final class VoiceAutoDownloader {
     static void ensureIfNeeded(final Context c, final boolean force) {
         final Context app = c.getApplicationContext();
         final LauncherPrefs prefs = new LauncherPrefs(app);
+        // En el APK ultraligero (sin Sherpa-ONNX integrado) no descargamos modelos de 20 MB sin consentimiento.
+        if (!VoiceManager.isNeuralEngineAvailable(app)) return;
+        if (!force && !prefs.neuralVoiceOptIn()) return;
         final String voiceId = prefs.selectedVoiceId();
         if (VoiceManager.isInstalled(app, voiceId)) return;
         if (!RemoteManager.isOnline(app)) return;

@@ -128,6 +128,7 @@ public class TtsService extends Service {
     }
 
     private OfflineTts obtain(String requestedVoiceId) {
+        if (!VoiceManager.isNeuralEngineAvailable(this)) return null;
         VoiceManager.ensureBundledVoices(this);
         String id = requestedVoiceId;
         VoiceManager.VoicePaths paths = VoiceManager.resolveVoicePaths(this, id);

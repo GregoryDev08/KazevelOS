@@ -83,6 +83,11 @@ final class VoiceAnnouncer {
             finish();
             return;
         }
+        // Si el APK ultraligero no incluye motor neural Sherpa-ONNX, usar directamente la voz del sistema Android.
+        if (!VoiceManager.isNeuralEngineAvailable(ctx)) {
+            SystemTts.get(ctx).speak(text, speed, () -> main.post(this::finish));
+            return;
+        }
         // Asegurar extraccion de la voz integrada y usar fallback a la voz femenina si la elegida no esta instalada.
         VoiceManager.ensureBundledVoices(ctx);
         String resolvedId = VoiceManager.isInstalled(ctx, voiceId) ? voiceId : LauncherPrefs.DEFAULT_VOICE_ID;

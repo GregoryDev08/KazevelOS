@@ -248,16 +248,21 @@ fi
 
 (cd build/dex && "$JDK/jar$EXE" uf ../unsigned.apk classes.dex)
 
-# Empaqueta librerias nativas (.so) cacheadas CON compresion deflate (nivel 9).
-# Arquitectura universal (armeabi-v7a + arm64-v8a).
-# Como AndroidManifest.xml tiene android:extractNativeLibs="true", comprimir los .so ahorra ~33 MB
-# sin afectar compatibilidad ni rendimiento en ejecucion (Android los extrae al instalar).
+# Empaqueta librerias nativas (.so) SOLO cuando INCLUDE_SHERPA=1.
+# Por defecto (INCLUDE_SHERPA=0) el APK base queda ultraligero (~4 MB) y compatible con todas
+# las arquitecturas (armeabi-v7a, arm64-v8a, x86_64), usando voz del sistema y dejando el motor
+# neural Sherpa-ONNX como modulo opcional.
 DEV_X86=${DEV_X86:-0}
+INCLUDE_SHERPA=${INCLUDE_SHERPA:-0}
 python -c 'import zipfile, os, sys
 dev_x86 = sys.argv[1] == "1"
+inc_sherpa = sys.argv[2] == "1"
 abis = ["armeabi-v7a", "arm64-v8a"] + (["x86_64"] if dev_x86 else [])
 sos = ("libonnxruntime.so", "libsherpa-onnx-c-api.so", "libsherpa-onnx-cxx-api.so", "libsherpa-onnx-jni.so")
-print("ABIs nativas empaquetadas (deflate-9):", ", ".join(abis))
+if inc_sherpa:
+    print("ABIs nativas empaquetadas (deflate-9):", ", ".join(abis))
+else:
+    print("APK ultraligero: motor neural Sherpa-ONNX OMITIDO (opcional)")
 
 src, tmp = "build/unsigned.apk", "build/unsigned_fixed.apk"
 with zipfile.ZipFile(src, "r") as zin, zipfile.ZipFile(tmp, "w") as zout:
@@ -265,13 +270,14 @@ with zipfile.ZipFile(src, "r") as zin, zipfile.ZipFile(tmp, "w") as zout:
         data = zin.read(item.filename)
         item.filename = item.filename.replace("\\", "/")
         zout.writestr(item, data, compress_type=item.compress_type)
-    for abi in abis:
-        for so in sos:
-            full = os.path.join("'"$SHERPA_NATIVE_DIR"'", abi, so)
-            arc = "lib/" + abi + "/" + so
-            zout.write(full, arc, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+    if inc_sherpa:
+        for abi in abis:
+            for so in sos:
+                full = os.path.join("'"$SHERPA_NATIVE_DIR"'", abi, so)
+                arc = "lib/" + abi + "/" + so
+                zout.write(full, arc, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
 os.replace(tmp, src)
-' "$DEV_X86"
+' "$DEV_X86" "$INCLUDE_SHERPA"
 
 OUT_EDITION="build/KazevelOS-$EDITION.apk"
 "$BT/zipalign$EXE" -p -f 4 build/unsigned.apk build/aligned.apk
