@@ -5,11 +5,13 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.ColorFilter;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PorterDuff;
-import android.graphics.PorterDuffColorFilter;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.RadialGradient;
+import android.graphics.RectF;
 import android.graphics.Shader;
 import android.os.Handler;
 import android.os.Looper;
@@ -28,14 +30,17 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Garaje Ecuador: catalogo cloud ligero (~30-42 KB por auto WebP sin fondo) con:
- *  - 1 auto neutro incluido en el APK (assets/kazevel_default.webp, 0 autos personales por defecto).
- *  - Modelos ecuatorianos descargables bajo demanda (Free y Pro) desde kazevel.vercel.app/garage/.
+ *  - TODOS los modelos y el cambio de color automotriz HSV GRATIS.
+ *  - Auto neutro incluido en el APK (assets/kazevel_default.webp, 0 autos personales por defecto).
  *  - Variantes automaticas por fecha (Navidad, Año Viejo, Halloween, Carnaval, San Valentin) SOLO Pro.
- *  - Tinte de color opcional y efecto dinamico de faros encendidos de noche.
+ *  - Luces volumetricas reales (haces proyectados, destellos LED/xenon, neblineros y stop).
+ *  - Render trasero opcional para Highway Motion (cars/<id>_rear.webp) con fallback al auto activo.
  */
 final class GarageManager {
 
@@ -46,18 +51,48 @@ final class GarageManager {
     static final String BASE_WEB_URL = "https://kazevel.vercel.app/garage/";
     static final String DEFAULT_CAR_ID = "kazevel_default";
 
+    /** Padding relativo agregado por {@link #applyNightHeadlights} alrededor de la carroceria. */
+    static final float LIGHT_PAD_L = 0.22f;
+    static final float LIGHT_PAD_R = 0.04f;
+    static final float LIGHT_PAD_T = 0.04f;
+    static final float LIGHT_PAD_B = 0.09f;
+
+    /** Paleta oficial gratuita de pintura automotriz. */
+    static final int[] PAINT_COLORS = {
+            0,          // Original
+            0xFFDC2626, // Rojo Racing
+            0xFF2563EB, // Azul Eléctrico
+            0xFFF1F5F9, // Blanco Perla
+            0xFF181C24, // Negro Obsidiana
+            0xFFF59E0B, // Ámbar Tuning
+            0xFF10B981, // Verde Esmeralda
+            0xFF9333EA  // Morado Neon
+    };
+
+    static final String[] PAINT_LABELS = {
+            "Original",
+            "Rojo Racing",
+            "Azul Eléctrico",
+            "Blanco Perla",
+            "Negro Obsidiana",
+            "Ámbar Tuning",
+            "Verde Esmeralda",
+            "Morado Neon"
+    };
+
     static final class CarModel {
         final String id;
         final String name;
         final String brand;
         final String category; // Sedan, Hatch, SUV, 4x4, Tuning
-        final boolean pro;
+        final boolean pro;     // reservado (todos los modelos base son gratis)
         final boolean ready;
         final boolean hasSeasonalPack;
-        final String file; // cars/<id>.webp
+        final String file;     // cars/<id>.webp
+        final String rearFile; // opcional: cars/<id>_rear.webp
 
         CarModel(String id, String name, String brand, String category,
-                 boolean pro, boolean ready, boolean hasSeasonalPack, String file) {
+                 boolean pro, boolean ready, boolean hasSeasonalPack, String file, String rearFile) {
             this.id = id;
             this.name = name;
             this.brand = brand;
@@ -66,6 +101,7 @@ final class GarageManager {
             this.ready = ready;
             this.hasSeasonalPack = hasSeasonalPack;
             this.file = file;
+            this.rearFile = rearFile == null ? "" : rearFile;
         }
     }
 
@@ -75,22 +111,32 @@ final class GarageManager {
 
     private static final List<CarModel> OFFLINE_CATALOG = new ArrayList<>();
     static {
-        OFFLINE_CATALOG.add(new CarModel("kazevel_default", "Kazevel Concept", "Kazevel", "Sedán", false, true, false, "asset:kazevel_default.webp"));
-        OFFLINE_CATALOG.add(new CarModel("chevrolet_sail", "Chevrolet Sail", "Chevrolet", "Sedán", false, true, false, "cars/chevrolet_sail.webp"));
-        OFFLINE_CATALOG.add(new CarModel("kia_picanto", "Kia Picanto", "Kia", "Hatch", false, true, false, "cars/kia_picanto.webp"));
-        OFFLINE_CATALOG.add(new CarModel("chevrolet_corsa", "Chevrolet Corsa", "Chevrolet", "Sedán", true, true, true, "cars/chevrolet_corsa.webp"));
-        OFFLINE_CATALOG.add(new CarModel("toyota_hilux", "Toyota Hilux 4×4", "Toyota", "4×4", true, true, false, "cars/toyota_hilux.webp"));
-        OFFLINE_CATALOG.add(new CarModel("chevrolet_aveo", "Chevrolet Aveo Family", "Chevrolet", "Sedán", false, false, false, "cars/chevrolet_aveo.webp"));
-        OFFLINE_CATALOG.add(new CarModel("chevrolet_spark_gt", "Chevrolet Spark GT", "Chevrolet", "Hatch", false, false, false, "cars/chevrolet_spark_gt.webp"));
-        OFFLINE_CATALOG.add(new CarModel("hyundai_grand_i10", "Hyundai Grand i10", "Hyundai", "Hatch", false, false, false, "cars/hyundai_grand_i10.webp"));
-        OFFLINE_CATALOG.add(new CarModel("kia_rio", "Kia Rio / Soluto", "Kia", "Sedán", true, false, false, "cars/kia_rio.webp"));
-        OFFLINE_CATALOG.add(new CarModel("suzuki_swift", "Suzuki Swift Sport", "Suzuki", "Hatch", true, false, false, "cars/suzuki_swift.webp"));
-        OFFLINE_CATALOG.add(new CarModel("kia_sportage", "Kia Sportage", "Kia", "SUV", true, false, false, "cars/kia_sportage.webp"));
-        OFFLINE_CATALOG.add(new CarModel("hyundai_tucson", "Hyundai Tucson", "Hyundai", "SUV", true, false, false, "cars/hyundai_tucson.webp"));
-        OFFLINE_CATALOG.add(new CarModel("suzuki_grand_vitara", "Grand Vitara SZ", "Suzuki", "SUV", true, false, false, "cars/suzuki_grand_vitara.webp"));
-        OFFLINE_CATALOG.add(new CarModel("chevrolet_dmax", "Chevrolet D-Max 4×4", "Chevrolet", "4×4", true, false, false, "cars/chevrolet_dmax.webp"));
-        OFFLINE_CATALOG.add(new CarModel("honda_civic", "Honda Civic Tuning", "Honda", "Tuning", true, false, false, "cars/honda_civic.webp"));
+        OFFLINE_CATALOG.add(new CarModel("kazevel_default", "Kazevel Concept", "Kazevel", "Sedán", false, true, false, "asset:kazevel_default.webp", ""));
+        OFFLINE_CATALOG.add(new CarModel("chevrolet_sail", "Chevrolet Sail", "Chevrolet", "Sedán", false, true, false, "cars/chevrolet_sail.webp", ""));
+        OFFLINE_CATALOG.add(new CarModel("kia_picanto", "Kia Picanto", "Kia", "Hatch", false, true, false, "cars/kia_picanto.webp", ""));
+        OFFLINE_CATALOG.add(new CarModel("chevrolet_corsa", "Chevrolet Corsa Evolution", "Chevrolet", "Sedán", false, true, true, "cars/chevrolet_corsa.webp", ""));
+        OFFLINE_CATALOG.add(new CarModel("toyota_hilux", "Toyota Hilux 4×4", "Toyota", "4×4", false, true, false, "cars/toyota_hilux.webp", ""));
+        OFFLINE_CATALOG.add(new CarModel("chevrolet_aveo", "Chevrolet Aveo Family", "Chevrolet", "Sedán", false, false, false, "cars/chevrolet_aveo.webp", ""));
+        OFFLINE_CATALOG.add(new CarModel("chevrolet_spark_gt", "Chevrolet Spark GT", "Chevrolet", "Hatch", false, false, false, "cars/chevrolet_spark_gt.webp", ""));
+        OFFLINE_CATALOG.add(new CarModel("hyundai_grand_i10", "Hyundai Grand i10", "Hyundai", "Hatch", false, false, false, "cars/hyundai_grand_i10.webp", ""));
+        OFFLINE_CATALOG.add(new CarModel("kia_rio", "Kia Rio / Soluto", "Kia", "Sedán", false, false, false, "cars/kia_rio.webp", ""));
+        OFFLINE_CATALOG.add(new CarModel("suzuki_swift", "Suzuki Swift Sport", "Suzuki", "Hatch", false, false, false, "cars/suzuki_swift.webp", ""));
+        OFFLINE_CATALOG.add(new CarModel("kia_sportage", "Kia Sportage", "Kia", "SUV", false, false, false, "cars/kia_sportage.webp", ""));
+        OFFLINE_CATALOG.add(new CarModel("hyundai_tucson", "Hyundai Tucson", "Hyundai", "SUV", false, false, false, "cars/hyundai_tucson.webp", ""));
+        OFFLINE_CATALOG.add(new CarModel("suzuki_grand_vitara", "Grand Vitara SZ", "Suzuki", "SUV", false, false, false, "cars/suzuki_grand_vitara.webp", ""));
+        OFFLINE_CATALOG.add(new CarModel("chevrolet_dmax", "Chevrolet D-Max 4×4", "Chevrolet", "4×4", false, false, false, "cars/chevrolet_dmax.webp", ""));
+        OFFLINE_CATALOG.add(new CarModel("honda_civic", "Honda Civic Tuning", "Honda", "Tuning", false, false, false, "cars/honda_civic.webp", ""));
     }
+
+    /** Cache LRU pequeño para evitar recalcular el repintado HSV en cada redraw. */
+    private static final int MAX_CACHE = 8;
+    private static final LinkedHashMap<String, Bitmap> PROCESSED_CACHE =
+            new LinkedHashMap<String, Bitmap>(MAX_CACHE + 1, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, Bitmap> eldest) {
+                    return size() > MAX_CACHE;
+                }
+            };
 
     private static List<CarModel> cachedCatalog;
 
@@ -107,6 +153,10 @@ final class GarageManager {
         return new File(garageDir(c), id + ".webp");
     }
 
+    static File carRearFile(Context c, String id) {
+        return new File(garageDir(c), id + "_rear.webp");
+    }
+
     static File seasonalFile(Context c, String id, String variant, boolean on) {
         File d = new File(new File(garageDir(c), "seasonal"), id);
         return new File(d, variant + (on ? "_on.webp" : "_off.webp"));
@@ -120,6 +170,10 @@ final class GarageManager {
 
     static boolean hasSeasonalPack(Context c, String id) {
         return seasonalFile(c, id, "navidad", false).isFile();
+    }
+
+    static synchronized void clearCache() {
+        PROCESSED_CACHE.clear();
     }
 
     static List<CarModel> catalog(Context c) {
@@ -177,6 +231,14 @@ final class GarageManager {
                 ok = downloadFile("https://raw.githubusercontent.com/GregoryDev08/KazevelOS/main/garage/" + model.file,
                         carFile(app, model.id));
             }
+            if (ok && model.rearFile != null && !model.rearFile.isEmpty()) {
+                boolean rok = downloadFile(BASE_WEB_URL + model.rearFile, carRearFile(app, model.id));
+                if (!rok) {
+                    downloadFile("https://raw.githubusercontent.com/GregoryDev08/KazevelOS/main/garage/" + model.rearFile,
+                            carRearFile(app, model.id));
+                }
+            }
+            clearCache();
             final boolean done = ok;
             if (cb != null) main.post(() -> cb.onDone(done, done ? (model.name + " listo") : "Error descargando modelo"));
         }, "GarageDownload").start();
@@ -201,6 +263,7 @@ final class GarageManager {
                     }
                 }
             }
+            clearCache();
             final int count = okCount;
             final boolean done = count >= 2;
             if (cb != null) main.post(() -> cb.onDone(done,
@@ -212,47 +275,108 @@ final class GarageManager {
      * Carga el bitmap del vehiculo activo respetando:
      * 1. Foto propia del usuario
      * 2. Variante por fecha (SOLO Pro + pack descargado + toggle activo)
-     * 3. Modelo descargado de Garaje Ecuador
+     * 3. Modelo descargado de Garaje Ecuador (TODOS GRATIS)
      * 4. Auto neutro base (assets/kazevel_default.webp)
-     * Aplica tinte de color opcional y efecto dinamico de faros cuando headlightsOn == true.
+     * Aplica repintado automotriz HSV (GRATIS para todos) y faros volumetricos LED/xenon si headlightsOn == true.
      */
     static Bitmap loadActiveCarBitmap(Context ctx, boolean headlightsOn) {
         LauncherPrefs prefs = new LauncherPrefs(ctx);
         if (prefs.useCustomCarPhoto()) {
             File f = LauncherPrefs.customCarPhotoFile(ctx);
             if (f.isFile()) {
+                String k = "custom#" + f.lastModified() + "#" + prefs.carTintColor() + "#" + headlightsOn;
+                Bitmap hit = getCached(k);
+                if (hit != null) return hit;
                 Bitmap c = decodeSafe(f.getAbsolutePath());
-                if (c != null) return c;
+                if (c != null) {
+                    Bitmap res = processCar(c, DEFAULT_CAR_ID, prefs.carTintColor(), headlightsOn);
+                    putCached(k, res);
+                    return res;
+                }
             }
         }
         String carId = prefs.garageCarId();
         boolean isPro = TierManager.isPro(ctx);
+        boolean useSeasonal = isPro && prefs.seasonalVariantsEnabled();
+        String variant = useSeasonal ? prefs.effectiveCarVariant() : "";
+        int tint = prefs.carTintColor();
 
-        // Variantes de temporada (solo Pro)
-        if (isPro && prefs.seasonalVariantsEnabled()) {
-            String variant = prefs.effectiveCarVariant();
+        if (useSeasonal) {
             File sf = seasonalFile(ctx, carId, variant, headlightsOn);
             if (!sf.isFile()) sf = seasonalFile(ctx, carId, variant, false);
             if (sf.isFile()) {
+                String k = "seas#" + carId + "#" + variant + "#" + headlightsOn + "#" + tint + "#" + sf.lastModified();
+                Bitmap hit = getCached(k);
+                if (hit != null) return hit;
                 Bitmap sb = decodeSafe(sf.getAbsolutePath());
-                if (sb != null) return sb;
+                if (sb != null) {
+                    // Los packs de temporada ya incluyen luces horneadas cuando existe _on.webp
+                    Bitmap res = (tint != 0) ? applyPaintColor(sb, carId, tint) : sb;
+                    putCached(k, res);
+                    return res;
+                }
             }
         }
 
-        Bitmap base = null;
-        if (!DEFAULT_CAR_ID.equals(carId)) {
-            File df = carFile(ctx, carId);
-            if (df.isFile()) base = decodeSafe(df.getAbsolutePath());
-        }
-        if (base == null) {
-            base = loadDefaultAsset(ctx);
-        }
+        File df = !DEFAULT_CAR_ID.equals(carId) ? carFile(ctx, carId) : null;
+        long stamp = (df != null && df.isFile()) ? df.lastModified() : 0L;
+        String resolvedId = (df != null && df.isFile()) ? carId : DEFAULT_CAR_ID;
+        String key = "active#" + resolvedId + "#" + stamp + "#" + tint + "#" + (headlightsOn ? "on" : "off");
+        Bitmap hit = getCached(key);
+        if (hit != null) return hit;
+
+        Bitmap base = (df != null && df.isFile()) ? decodeSafe(df.getAbsolutePath()) : null;
+        if (base == null) base = loadDefaultAsset(ctx);
         if (base == null) return null;
 
-        int tint = isPro ? prefs.carTintColor() : 0;
-        if (tint != 0) base = applyTint(base, tint);
-        if (headlightsOn) base = applyNightHeadlights(base);
-        return base;
+        Bitmap res = processCar(base, resolvedId, tint, headlightsOn);
+        putCached(key, res);
+        return res;
+    }
+
+    /**
+     * Carga el auto elegido para Highway Motion / Tesla Road:
+     * prefiere render trasero dedicado (filesDir/garage/<id>_rear.webp) si existe;
+     * de lo contrario usa el auto activo con pintura y luces reales.
+     */
+    static Bitmap loadHighwayCarBitmap(Context ctx, boolean headlightsOn) {
+        LauncherPrefs prefs = new LauncherPrefs(ctx);
+        String carId = prefs.garageCarId();
+        int tint = prefs.carTintColor();
+        File rf = carRearFile(ctx, carId);
+        if (rf.isFile()) {
+            String key = "rear#" + carId + "#" + rf.lastModified() + "#" + tint + "#" + (headlightsOn ? "on" : "off");
+            Bitmap hit = getCached(key);
+            if (hit != null) return hit;
+            Bitmap rear = decodeSafe(rf.getAbsolutePath());
+            if (rear != null) {
+                Bitmap res = tint != 0 ? applyPaintColor(rear, carId, tint) : rear;
+                putCached(key, res);
+                return res;
+            }
+        }
+        return loadActiveCarBitmap(ctx, headlightsOn);
+    }
+
+    /** Preview limpio de un modelo (con su color actual si aplica) para el catalogo de Garaje Ecuador. */
+    static Bitmap loadCarPreview(Context ctx, CarModel m) {
+        if (m == null || DEFAULT_CAR_ID.equals(m.id)) return loadDefaultAsset(ctx);
+        File f = carFile(ctx, m.id);
+        if (f.isFile()) return decodeSafe(f.getAbsolutePath());
+        return null;
+    }
+
+    /** Preview en vivo del auto activo (opcionalmente con un color/luces especificos) para el panel superior. */
+    static Bitmap loadPreviewStyled(Context ctx, CarModel m, int tintColor, boolean headlightsOn) {
+        String id = (m == null) ? DEFAULT_CAR_ID : m.id;
+        Bitmap base = loadCarPreview(ctx, m);
+        if (base == null) return null;
+        String key = "prev#" + id + "#" + tintColor + "#" + (headlightsOn ? "on" : "off");
+        Bitmap hit = getCached(key);
+        if (hit != null) return hit;
+        Bitmap res = processCar(base, id, tintColor, headlightsOn);
+        putCached(key, res);
+        return res;
     }
 
     static Bitmap loadDefaultAsset(Context ctx) {
@@ -265,47 +389,431 @@ final class GarageManager {
         }
     }
 
-    static Bitmap loadCarPreview(Context ctx, CarModel m) {
-        if (m == null || DEFAULT_CAR_ID.equals(m.id)) return loadDefaultAsset(ctx);
-        File f = carFile(ctx, m.id);
-        if (f.isFile()) return decodeSafe(f.getAbsolutePath());
-        return null;
+    private static Bitmap processCar(Bitmap base, String carId, int tintColor, boolean headlightsOn) {
+        Bitmap out = base;
+        if (tintColor != 0) out = applyPaintColor(out, carId, tintColor);
+        if (headlightsOn) out = applyNightHeadlights(out, carId);
+        return out;
     }
 
-    private static Bitmap applyTint(Bitmap src, int tintColor) {
-        try {
-            Bitmap out = Bitmap.createBitmap(src.getWidth(), src.getHeight(), Bitmap.Config.ARGB_8888);
-            Canvas c = new Canvas(out);
-            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-            c.drawBitmap(src, 0, 0, p);
-            int soft = Color.argb(62, Color.red(tintColor), Color.green(tintColor), Color.blue(tintColor));
-            ColorFilter cf = new PorterDuffColorFilter(soft, PorterDuff.Mode.SRC_ATOP);
-            p.setColorFilter(cf);
-            c.drawBitmap(src, 0, 0, p);
-            return out;
-        } catch (Throwable t) {
-            return src;
+    private static synchronized Bitmap getCached(String key) {
+        Bitmap b = PROCESSED_CACHE.get(key);
+        if (b != null && b.isRecycled()) {
+            PROCESSED_CACHE.remove(key);
+            return null;
+        }
+        return b;
+    }
+
+    private static synchronized void putCached(String key, Bitmap bmp) {
+        if (bmp != null && !bmp.isRecycled()) {
+            PROCESSED_CACHE.put(key, bmp);
         }
     }
 
-    /** Dibuja un sutil haz de faros LED nocturno sobre cualquier render 3/4 mirando a la izquierda. */
-    private static Bitmap applyNightHeadlights(Bitmap src) {
+    /**
+     * Cambio de color automotriz HSV real:
+     *  - Preserva llantas, aros, parrilla negra, vidrios, faros y calcomanias.
+     *  - Soporta colores cromaticos (Rojo, Azul, Ambar, Verde, Morado),
+     *    Negro Obsidiana (0xFF181C24) y Blanco Perla (0xFFF1F5F9).
+     *  - Mantiene los brillos metalicos y sombras de la carroceria original.
+     */
+    private static Bitmap applyPaintColor(Bitmap src, String carId, int targetColor) {
+        if (src == null || targetColor == 0) return src;
         try {
-            Bitmap out = src.copy(Bitmap.Config.ARGB_8888, true);
-            Canvas c = new Canvas(out);
-            int w = out.getWidth(), h = out.getHeight();
-            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-            float[][] lamps = {{w * 0.14f, h * 0.54f, w * 0.14f}, {w * 0.34f, h * 0.56f, w * 0.16f}};
-            for (float[] l : lamps) {
-                p.setShader(new RadialGradient(l[0], l[1], l[2],
-                        0xBBFFF9DB, 0x00FFF9DB, Shader.TileMode.CLAMP));
-                c.drawCircle(l[0], l[1], l[2], p);
+            int w = src.getWidth(), h = src.getHeight();
+            int[] px = new int[w * h];
+            src.getPixels(px, 0, w, 0, 0, w, h);
+
+            float[] targetHsv = new float[3];
+            Color.colorToHSV(targetColor, targetHsv);
+            boolean isBlack = (targetHsv[2] < 0.25f && targetHsv[1] < 0.35f);
+            boolean isWhite = (targetHsv[2] > 0.88f && targetHsv[1] < 0.12f);
+
+            // Detectar si el auto base es cromatico (ej. Corsa/Picanto rojo) o neutro (Concept/Sail/Hilux)
+            int opaque = 0, chromatic = 0;
+            double sinSum = 0, cosSum = 0;
+            float[] tmp = new float[3];
+            for (int i = 0; i < px.length; i += 7) {
+                int c = px[i];
+                int a = (c >>> 24) & 0xFF;
+                if (a < 180) continue;
+                opaque++;
+                Color.RGBToHSV((c >>> 16) & 0xFF, (c >>> 8) & 0xFF, c & 0xFF, tmp);
+                if (tmp[1] >= 0.30f && tmp[2] >= 0.18f) {
+                    chromatic++;
+                    double rad = Math.toRadians(tmp[0]);
+                    sinSum += Math.sin(rad) * tmp[1];
+                    cosSum += Math.cos(rad) * tmp[1];
+                }
             }
-            p.setShader(null);
+            boolean baseIsChromatic = opaque > 0 && (chromatic / (float) opaque) > 0.08f;
+            float domHue = 0f;
+            if (baseIsChromatic) {
+                domHue = (float) Math.toDegrees(Math.atan2(sinSum, cosSum));
+                if (domHue < 0f) domHue += 360f;
+            }
+
+            // Zonas de ruedas/aros y cabina/vidrios para modelos conocidos (cx, cy, rx, ry)
+            float[][] wheels = wheelMasksFor(carId);
+            float[][] headlights = headlightMasksFor(carId);
+            float[] glassBox = glassBoxFor(carId); // {x0, y0, x1, y1}
+
+            for (int y = 0; y < h; y++) {
+                float ny = y / (float) h;
+                int row = y * w;
+                for (int x = 0; x < w; x++) {
+                    int c = px[row + x];
+                    int a = (c >>> 24) & 0xFF;
+                    if (a < 24) continue;
+                    int r = (c >>> 16) & 0xFF;
+                    int g = (c >>> 8) & 0xFF;
+                    int b = c & 0xFF;
+                    Color.RGBToHSV(r, g, b, tmp);
+                    float hue = tmp[0], sat = tmp[1], val = tmp[2];
+
+                    // Nunca pintar negros profundos (llantas, parrilla, sombra inferior)
+                    if (val < 0.16f) continue;
+
+                    float mask;
+                    if (baseIsChromatic) {
+                        float hd = hueDistance(hue, domHue);
+                        if (hd <= 34f && sat >= 0.18f) {
+                            mask = Math.min(1f, (sat - 0.14f) / 0.22f);
+                        } else if (hd <= 46f && sat >= 0.10f && val >= 0.65f) {
+                            // Brillos especulares sobre pintura roja/color
+                            mask = 0.55f * ((val - 0.60f) / 0.40f);
+                        } else {
+                            continue;
+                        }
+                    } else {
+                        float nx = x / (float) w;
+                        // Excluir solo aros/discos de freno (elipses ajustadas, no guardabarros)
+                        if (insideAnyEllipse(nx, ny, wheels)) continue;
+                        // Excluir cristal de faros
+                        if (insideAnyEllipse(nx, ny, headlights)) continue;
+                        // Excluir ventanas/parabrisas con trapecio inclinado limpio (cero motas de pintura en el vidrio)
+                        if (ny >= 0.088f && ny <= 0.278f) {
+                            float glassLeft = ("toyota_hilux".equals(carId) ? 0.24f : 0.28f) + (0.278f - ny) * 0.58f;
+                            float glassRight = "toyota_hilux".equals(carId) ? 0.75f : 0.85f;
+                            if (nx >= glassLeft && nx <= glassRight) continue;
+                        }
+                        // Excluir sombra/franja semitransparente bajo las llantas
+                        if (ny > 0.72f && a < 170) continue;
+                        // Excluir zonas oscuras de parrilla / tomas de aire frontales sin cortar el bumper
+                        if (nx < 0.36f && ny > 0.54f && ny < 0.84f && val < 0.38f) continue;
+                        // Excluir logos/pinzas con saturacion propia
+                        if (sat > 0.24f) continue;
+                        // Excluir reflejo de vidrio/cromo azulado dentro del parabrisas
+                        if (ny < 0.36f && sat >= 0.075f) continue;
+                        // Carroceria metalica neutra completa (incluye puertas sombreadas V~0.30+)
+                        float lumFactor = clamp01((val - 0.17f) / 0.10f);
+                        float satFactor = clamp01(1f - (sat - 0.12f) / 0.14f);
+                        float alphaFactor = clamp01((a - 165f) / 80f);
+                        mask = lumFactor * satFactor * alphaFactor;
+                        if (mask <= 0.04f) continue;
+                    }
+
+                    // Calcular nuevo color preservando sombreado y reflejos metalicos
+                    float nh, ns, nv;
+                    if (isBlack) {
+                        nh = 220f;
+                        ns = 0.14f;
+                        // Negro obsidiana brillante: conserva reflejos altos, oscurece planos medios
+                        float spec = val > 0.80f ? (val - 0.80f) * 1.45f : 0f;
+                        nv = clamp01(0.06f + val * 0.26f + spec);
+                    } else if (isWhite) {
+                        nh = 215f;
+                        ns = 0.03f;
+                        nv = clamp01(0.56f + val * 0.42f);
+                    } else {
+                        nh = targetHsv[0];
+                        // Menos saturacion en highlights extremos para acabado barniz real
+                        float glossFade = val > 0.80f ? (1f - (val - 0.80f) * 2.2f) : 1f;
+                        ns = clamp01(targetHsv[1] * (0.68f + 0.32f * Math.min(1f, val + 0.15f)) * Math.max(0.28f, glossFade));
+                        if (baseIsChromatic) {
+                            nv = clamp01(val * (0.45f + 0.58f * targetHsv[2]));
+                        } else {
+                            // Autos neutros (Concept gris, Sail plata, Hilux blanco): tonos ricos y profundos
+                            nv = clamp01(val * (0.48f + 0.56f * targetHsv[2]) + (val > 0.84f ? 0.05f : 0f));
+                        }
+                    }
+
+                    tmp[0] = nh;
+                    tmp[1] = ns;
+                    tmp[2] = nv;
+                    int recolored = Color.HSVToColor(a, tmp);
+                    if (mask >= 0.96f) {
+                        px[row + x] = recolored;
+                    } else {
+                        int nr = Math.round(r + (((recolored >>> 16) & 0xFF) - r) * mask);
+                        int ng = Math.round(g + (((recolored >>> 8) & 0xFF) - g) * mask);
+                        int nb = Math.round(b + ((recolored & 0xFF) - b) * mask);
+                        px[row + x] = (a << 24) | (nr << 16) | (ng << 8) | nb;
+                    }
+                }
+            }
+
+            Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            out.setPixels(px, 0, w, 0, 0, w, h);
             return out;
         } catch (Throwable t) {
+            Log.w(TAG, "applyPaintColor fallback", t);
             return src;
         }
+    }
+
+    /**
+     * Dibuja luces volumetricas reales sobre un lienzo expandido:
+     *  - 2 haces trapezoidales proyectados hacia adelante-izquierda.
+     *  - Charco de luz ovalado sobre el asfalto frente al bumper.
+     *  - Nucleos xenon/LED calidos-blancos + destello horizontal anamorfico.
+     *  - Neblineros encendidos y sutil brillo rojo en luces traseras.
+     */
+    private static Bitmap applyNightHeadlights(Bitmap src, String carId) {
+        if (src == null) return null;
+        try {
+            int sw = src.getWidth(), sh = src.getHeight();
+            int padL = Math.round(sw * LIGHT_PAD_L);
+            int padR = Math.round(sw * LIGHT_PAD_R);
+            int padT = Math.round(sh * LIGHT_PAD_T);
+            int padB = Math.round(sh * LIGHT_PAD_B);
+            int cw = sw + padL + padR;
+            int ch = sh + padT + padB;
+
+            Bitmap out = Bitmap.createBitmap(cw, ch, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(out);
+
+            // 1. Coordenadas exactas de faros, neblineros y stop calibradas por modelo
+            LampSpec spec = lampSpecFor(carId);
+            float lx1 = padL + sw * spec.farX,  ly1 = padT + sh * spec.farY;
+            float lx2 = padL + sw * spec.nearX, ly2 = padT + sh * spec.nearY;
+            float tailX = padL + sw * spec.tailX, tailY = padT + sh * spec.tailY;
+
+            // 2. Charco de luz suave sobre el asfalto delante del auto (bajo el vehiculo)
+            Paint poolPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            float poolCx = padL - sw * 0.01f;
+            float poolCy = padT + sh * 0.87f;
+            float poolRx = sw * 0.30f;
+            float poolRy = sh * 0.14f;
+            c.save();
+            c.translate(poolCx, poolCy);
+            c.scale(1f, poolRy / Math.max(1f, poolRx));
+            poolPaint.setShader(new RadialGradient(0, 0, poolRx,
+                    new int[]{0x88FFF6D6, 0x38DDF4FF, 0x00DDF4FF},
+                    new float[]{0f, 0.48f, 1f}, Shader.TileMode.CLAMP));
+            c.drawCircle(0, 0, poolRx, poolPaint);
+            c.restore();
+
+            // 3. Auto encima del charco de luz
+            Paint bmpPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            c.drawBitmap(src, padL, padT, bmpPaint);
+
+            // 4. Haces volumetricos trapezoidales proyectados hacia adelante-izquierda (modo SCREEN)
+            Paint beamPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            beamPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SCREEN));
+
+            drawVolumetricBeam(c, beamPaint, lx1, ly1,
+                    lx1 - sw * 0.24f, ly1 + sh * 0.14f,
+                    lx1 - sw * 0.23f, ly1 + sh * 0.44f,
+                    sw * 0.018f, sw * 0.24f, 0xCCFFF9E6, 0x50DCEEFF);
+
+            drawVolumetricBeam(c, beamPaint, lx2, ly2,
+                    lx2 - sw * 0.33f, ly2 + sh * 0.16f,
+                    lx2 - sw * 0.30f, ly2 + sh * 0.48f,
+                    sw * 0.024f, sw * 0.33f, 0xDDFFFBEA, 0x5CE0F2FE);
+
+            // 5. Halo + nucleo LED/xenon + destello horizontal anamorfico ajustado al faro
+            drawLensFlare(c, beamPaint, lx1, ly1, sw * 0.068f, 0.78f);
+            drawLensFlare(c, beamPaint, lx2, ly2, sw * 0.082f, 0.96f);
+
+            // 6. Neblineros inferiores si el modelo los tiene
+            if (spec.fogNearX > 0f) {
+                float fx = padL + sw * spec.fogNearX, fy = padT + sh * spec.fogNearY;
+                drawLensFlare(c, beamPaint, fx, fy, sw * 0.055f, 0.62f);
+            }
+            if (spec.fogFarX > 0f) {
+                float fx = padL + sw * spec.fogFarX, fy = padT + sh * spec.fogFarY;
+                drawLensFlare(c, beamPaint, fx, fy, sw * 0.045f, 0.50f);
+            }
+
+            // 7. Sutil brillo rojo en luz trasera visible
+            float tailR = sw * 0.052f;
+            beamPaint.setShader(new RadialGradient(tailX, tailY, tailR,
+                    new int[]{0xCCFF2A4A, 0x55FF1E3C, 0x00FF1E3C},
+                    new float[]{0f, 0.40f, 1f}, Shader.TileMode.CLAMP));
+            c.drawCircle(tailX, tailY, tailR, beamPaint);
+            beamPaint.setShader(null);
+            beamPaint.setXfermode(null);
+
+            return out;
+        } catch (Throwable t) {
+            Log.w(TAG, "applyNightHeadlights fallback", t);
+            return src;
+        }
+    }
+
+    private static void drawVolumetricBeam(Canvas c, Paint p,
+                                           float ox, float oy,
+                                           float topEndX, float topEndY,
+                                           float botEndX, float botEndY,
+                                           float startHalfH, float len,
+                                           int coreColor, int midColor) {
+        Path path = new Path();
+        path.moveTo(ox, oy - startHalfH * 0.65f);
+        path.lineTo(topEndX, topEndY);
+        path.lineTo(botEndX, botEndY);
+        path.lineTo(ox, oy + startHalfH * 0.85f);
+        path.close();
+
+        float endMidX = (topEndX + botEndX) * 0.5f;
+        float endMidY = (topEndY + botEndY) * 0.5f;
+        p.setShader(new LinearGradient(ox, oy, endMidX, endMidY,
+                new int[]{coreColor, midColor, 0x00CFE8FF},
+                new float[]{0f, 0.36f, 1f}, Shader.TileMode.CLAMP));
+        c.drawPath(path, p);
+        p.setShader(null);
+    }
+
+    private static void drawLensFlare(Canvas c, Paint p, float cx, float cy, float radius, float power) {
+        int aCore = Math.round(255 * Math.min(1f, power));
+        int aMid = Math.round(170 * Math.min(1f, power));
+        int aEdge = Math.round(90 * Math.min(1f, power));
+
+        // Halo circular suave
+        p.setShader(new RadialGradient(cx, cy, radius,
+                new int[]{Color.argb(aCore, 255, 254, 240),
+                        Color.argb(aMid, 224, 242, 254),
+                        Color.argb(0, 186, 230, 253)},
+                new float[]{0f, 0.30f, 1f}, Shader.TileMode.CLAMP));
+        c.drawCircle(cx, cy, radius, p);
+
+        // Destello horizontal anamorfico
+        float sx = radius * 1.45f;
+        float sy = radius * 0.14f;
+        c.save();
+        c.translate(cx, cy);
+        c.scale(1f, sy / Math.max(1f, sx));
+        p.setShader(new RadialGradient(0, 0, sx,
+                new int[]{Color.argb(aCore, 255, 255, 255),
+                        Color.argb(aEdge, 190, 232, 255),
+                        0x00BEE8FF},
+                new float[]{0f, 0.35f, 1f}, Shader.TileMode.CLAMP));
+        c.drawCircle(0, 0, sx, p);
+        c.restore();
+
+        // Nucleo brillante concentrado
+        p.setShader(new RadialGradient(cx, cy, radius * 0.24f,
+                new int[]{Color.argb(aCore, 255, 255, 255), 0x00FFFFFF},
+                new float[]{0f, 1f}, Shader.TileMode.CLAMP));
+        c.drawCircle(cx, cy, radius * 0.24f, p);
+        p.setShader(null);
+    }
+
+    private static final class LampSpec {
+        final float farX, farY, nearX, nearY, fogFarX, fogFarY, fogNearX, fogNearY, tailX, tailY;
+
+        LampSpec(float farX, float farY, float nearX, float nearY,
+                 float fogFarX, float fogFarY, float fogNearX, float fogNearY,
+                 float tailX, float tailY) {
+            this.farX = farX;
+            this.farY = farY;
+            this.nearX = nearX;
+            this.nearY = nearY;
+            this.fogFarX = fogFarX;
+            this.fogFarY = fogFarY;
+            this.fogNearX = fogNearX;
+            this.fogNearY = fogNearY;
+            this.tailX = tailX;
+            this.tailY = tailY;
+        }
+    }
+
+    private static LampSpec lampSpecFor(String carId) {
+        if ("chevrolet_sail".equals(carId)) {
+            return new LampSpec(0.042f, 0.456f, 0.380f, 0.458f, 0f, 0f, 0.362f, 0.728f, 0.974f, 0.455f);
+        }
+        if ("kia_picanto".equals(carId)) {
+            return new LampSpec(0.068f, 0.448f, 0.396f, 0.452f, 0.056f, 0.725f, 0.284f, 0.742f, 0.922f, 0.435f);
+        }
+        if ("chevrolet_corsa".equals(carId)) {
+            return new LampSpec(0.048f, 0.488f, 0.366f, 0.505f, 0f, 0f, 0.350f, 0.735f, 0.975f, 0.445f);
+        }
+        if ("toyota_hilux".equals(carId)) {
+            return new LampSpec(0.032f, 0.452f, 0.308f, 0.448f, 0f, 0f, 0.308f, 0.655f, 0.976f, 0.432f);
+        }
+        // kazevel_default y fallback para futuros modelos 3/4 mirando a la izquierda
+        return new LampSpec(0.048f, 0.440f, 0.362f, 0.456f, 0f, 0f, 0f, 0f, 0.972f, 0.400f);
+    }
+
+    private static float[][] wheelMasksFor(String carId) {
+        if ("chevrolet_sail".equals(carId)) {
+            return new float[][]{
+                    {0.532f, 0.778f, 0.086f, 0.185f},
+                    {0.906f, 0.680f, 0.062f, 0.155f},
+                    {0.130f, 0.785f, 0.065f, 0.105f}
+            };
+        }
+        if ("toyota_hilux".equals(carId)) {
+            return new float[][]{
+                    {0.448f, 0.772f, 0.092f, 0.195f},
+                    {0.875f, 0.692f, 0.072f, 0.165f},
+                    {0.118f, 0.790f, 0.068f, 0.105f}
+            };
+        }
+        // kazevel_default: elipses ajustadas al centro de cada rin/llanta sin tocar puertas ni guardabarros
+        return new float[][]{
+                {0.532f, 0.718f, 0.084f, 0.215f},
+                {0.916f, 0.618f, 0.056f, 0.175f},
+                {0.132f, 0.805f, 0.064f, 0.095f}
+        };
+    }
+
+    private static float[][] headlightMasksFor(String carId) {
+        if ("chevrolet_sail".equals(carId)) {
+            return new float[][]{
+                    {0.382f, 0.460f, 0.088f, 0.058f},
+                    {0.042f, 0.456f, 0.040f, 0.048f}
+            };
+        }
+        if ("toyota_hilux".equals(carId)) {
+            return new float[][]{
+                    {0.308f, 0.448f, 0.082f, 0.052f},
+                    {0.036f, 0.452f, 0.036f, 0.048f}
+            };
+        }
+        return new float[][]{
+                {0.358f, 0.458f, 0.082f, 0.038f},
+                {0.046f, 0.440f, 0.032f, 0.032f}
+        };
+    }
+
+    private static float[] glassBoxFor(String carId) {
+        if ("toyota_hilux".equals(carId)) {
+            return new float[]{0.22f, 0.08f, 0.74f, 0.34f};
+        }
+        if ("chevrolet_sail".equals(carId)) {
+            return new float[]{0.24f, 0.08f, 0.86f, 0.34f};
+        }
+        return new float[]{0.26f, 0.06f, 0.86f, 0.33f};
+    }
+
+    private static boolean insideAnyEllipse(float x, float y, float[][] ellipses) {
+        for (float[] e : ellipses) {
+            float dx = (x - e[0]) / e[2];
+            float dy = (y - e[1]) / e[3];
+            if (dx * dx + dy * dy <= 1f) return true;
+        }
+        return false;
+    }
+
+    private static float hueDistance(float h1, float h2) {
+        float d = Math.abs(h1 - h2) % 360f;
+        return d > 180f ? 360f - d : d;
+    }
+
+    private static float clamp01(float v) {
+        return v < 0f ? 0f : (v > 1f ? 1f : v);
     }
 
     private static Bitmap decodeSafe(String path) {
@@ -332,10 +840,11 @@ final class GarageManager {
                         o.optString("name"),
                         o.optString("brand"),
                         o.optString("category", "Sedán"),
-                        "pro".equalsIgnoreCase(o.optString("tier", "free")),
+                        false, // TODOS los modelos base de Garaje Ecuador son GRATIS
                         o.optBoolean("ready", false),
                         o.optBoolean("hasSeasonalPack", false),
-                        o.optString("file", "")
+                        o.optString("file", ""),
+                        o.optString("rearFile", "")
                 ));
             }
         } catch (Exception e) {

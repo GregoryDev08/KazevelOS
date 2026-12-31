@@ -142,7 +142,8 @@ final class TierManager {
 
         String perks = "• Los 6 temas premium (Sound Stage Pro 3D, Highway Motion, Modular 2.0, Cyber, Overland y JDM)\n"
                 + "• Los 6 estilos de velocímetro deslizables\n"
-                + "• Catálogo completo Garaje Ecuador + variantes automáticas por fecha\n"
+                + "• Variantes automáticas por fecha (Navidad, Año Viejo, Carnaval, Halloween)\n"
+                + "• Todos los modelos y colores de Garaje Ecuador ya son GRATIS\n"
                 + "• Modo Valet, historial de viajes, Car Audio remoto y voz neural opcional";
         TextView body = mkTxt(a, perks, 12f, false, 0xFFCBD5E1);
         body.setLineSpacing(sp.px(2), 1.15f);
