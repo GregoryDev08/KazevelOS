@@ -743,19 +743,9 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
         openPlayerSource();
     }
 
-    /** Imagen del vehiculo (variante/pack/foto propia) recortada a su contorno, para el tema Luxury. */
+    /** Imagen del vehiculo activo (Garaje Ecuador / foto propia / auto neutro) recortada al contorno. */
     Bitmap luxuryCarBitmap() {
-        if (prefs.useCustomCarPhoto()) {
-            Bitmap custom = loadFile(LauncherPrefs.customCarPhotoFile(this));
-            if (custom != null) return custom;
-        }
-        String variant = prefs.effectiveCarVariant();
-        Bitmap bm = null;
-        for (String name : new String[]{variant, "corsa"}) {
-            bm = RemoteManager.loadPackBitmap(name + "_off.png", Bitmap.Config.ARGB_8888);
-            if (bm == null) bm = loadAsset(name + "_off.png", Bitmap.Config.ARGB_8888);
-            if (bm != null) break;
-        }
+        Bitmap bm = GarageManager.loadActiveCarBitmap(this, false);
         return bm == null ? null : cropToContent(bm);
     }
 
@@ -803,31 +793,38 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
     }
 
     private void showCar(boolean on) {
-        if (prefs.useCustomCarPhoto()) {
-            File custom = LauncherPrefs.customCarPhotoFile(this);
-            String customKey = "custom#" + custom.lastModified();
-            if (customKey.equals(carKey)) return;
-            Bitmap cbm = loadFile(custom);
-            if (cbm != null) {
-                car.setImageBitmap(cbm);
-                carKey = customKey;
-                return;
-            }
-        }
-        String variant = prefs.effectiveCarVariant(); // por fecha (automatico) o la elegida a mano
-        String key = variant + (on ? "#on" : "#off");
+        String key = (prefs.useCustomCarPhoto() ? ("custom#" + LauncherPrefs.customCarPhotoFile(this).lastModified())
+                : (prefs.garageCarId() + "#" + prefs.carTintColor() + "#" + prefs.seasonalVariantsEnabled()
+                + "#" + (TierManager.isPro(this) ? "pro" : "free") + "#" + (on ? "on" : "off")));
         if (key.equals(carKey)) return;
-        String suffix = on ? "_on.png" : "_off.png";
-        Bitmap bm = RemoteManager.loadPackBitmap(variant + suffix, Bitmap.Config.ARGB_8888);
-        if (bm == null) bm = RemoteManager.loadPackBitmap("corsa" + suffix, Bitmap.Config.ARGB_8888);
-        if (bm == null) bm = loadAsset(variant + suffix, Bitmap.Config.ARGB_8888);
-        if (bm == null) bm = loadAsset("corsa" + suffix, Bitmap.Config.ARGB_8888);
+        Bitmap bm = GarageManager.loadActiveCarBitmap(this, on);
         if (bm != null) {
-            car.setImageBitmap(bm);
+            car.setImageBitmap(fitIntoClassicCanvas(bm));
             carKey = key;
         } else {
             car.setImageDrawable(null);
         }
+    }
+
+    /** Centra cualquier render recortado de Garaje Ecuador en el lienzo 16:9 clasico sin tapar reloj ni velocimetro. */
+    private static Bitmap fitIntoClassicCanvas(Bitmap src) {
+        int sw = src.getWidth(), sh = src.getHeight();
+        if (sw <= 0 || sh <= 0) return src;
+        // Si ya viene como lienzo 16:9 con margenes amplios (packs antiguos de temporada), dejar tal cual.
+        float ar = sw / (float) sh;
+        if (ar >= 1.65f && sw >= 900) return src;
+        int cw = 1024, ch = 576;
+        Bitmap out = Bitmap.createBitmap(cw, ch, Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c = new android.graphics.Canvas(out);
+        float maxW = cw * 0.44f, maxH = ch * 0.48f;
+        float sc = Math.min(maxW / sw, maxH / sh);
+        int dw = Math.max(1, Math.round(sw * sc));
+        int dh = Math.max(1, Math.round(sh * sc));
+        int left = Math.round((cw - dw) * 0.47f);
+        int top = Math.round(ch * 0.77f - dh);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG | android.graphics.Paint.FILTER_BITMAP_FLAG);
+        c.drawBitmap(src, null, new android.graphics.Rect(left, top, left + dw, top + dh), p);
+        return out;
     }
 
     private void recolor(boolean night) {

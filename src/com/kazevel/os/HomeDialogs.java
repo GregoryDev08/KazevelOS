@@ -334,8 +334,13 @@ final class HomeDialogs {
         }
     }
 
-    /** Las 7 variantes del auto con vista previa real, foto propia y rango de fechas automaticas. */
+    /** Abre el nuevo Garaje Ecuador (auto neutro base, modelos descargables Free/Pro y foto propia). */
     static void showCarPicker(final WebHomeActivity a) {
+        GarageDialog.show(a);
+    }
+
+    /** Mantiene el selector clasico de variantes por fecha solo como respaldo. */
+    static void showLegacyCarPicker(final WebHomeActivity a) {
         final SakuraDialog sd = new SakuraDialog(a, "Diseño del vehículo", 0.78f);
         final String today = LauncherPrefs.variantForDate(java.util.Calendar.getInstance());
         final boolean usingCustom = a.prefs.useCustomCarPhoto() && LauncherPrefs.customCarPhotoFile(a).isFile();
