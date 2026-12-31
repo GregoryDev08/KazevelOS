@@ -346,6 +346,26 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun toggleAmp() {
+        if (!SppClientManager.toggleAmp()) {
+            emitNotConnected()
+        }
+    }
+
+    fun triggerLoudness() {
+        if (SppClientManager.triggerLoudness()) {
+            emitMessage("Loudness activado en DSP")
+        } else {
+            emitNotConnected()
+        }
+    }
+
+    fun openEqualizer() {
+        if (!SppClientManager.openEqualizer()) {
+            emitNotConnected()
+        }
+    }
+
     fun playPause() {
         if (!SppClientManager.playPause()) emitNotConnected()
     }

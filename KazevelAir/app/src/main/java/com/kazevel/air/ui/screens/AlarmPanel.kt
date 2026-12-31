@@ -586,7 +586,13 @@ fun AlarmSettings(
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Editar / Avanzado", color = KazevelColors.TextPrimary, fontSize = 12.sp)
+                Text(
+                    text = "Avanzado",
+                    color = KazevelColors.TextPrimary,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
             Button(
                 onClick = onRequestPermissions,
@@ -597,7 +603,13 @@ fun AlarmSettings(
                     contentColor = KazevelColors.Cyan
                 )
             ) {
-                Text("Permisos BLE", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = "Permisos BLE",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
         }
 

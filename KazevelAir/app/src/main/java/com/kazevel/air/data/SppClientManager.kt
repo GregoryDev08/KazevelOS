@@ -569,6 +569,23 @@ object SppClientManager {
         return if (_status.value.muted) unmute() else mute()
     }
 
+    fun setAmp(on: Boolean): Boolean {
+        return sendJson(JSONObject().put("cmd", if (on) "amp_on" else "amp_off"))
+    }
+
+    fun toggleAmp(): Boolean {
+        val next = !_status.value.ampOn
+        val ok = sendJson(JSONObject().put("cmd", "amp").put("val", next))
+        if (ok) {
+            _status.value = _status.value.copy(ampOn = next)
+        }
+        return ok
+    }
+
+    fun triggerLoudness(): Boolean = sendJson(JSONObject().put("cmd", "loudness"))
+
+    fun openEqualizer(): Boolean = sendJson(JSONObject().put("cmd", "open_eq"))
+
     fun playPause(): Boolean = sendJson(JSONObject().put("cmd", "play_pause"))
 
     fun next(): Boolean = sendJson(JSONObject().put("cmd", "next"))
@@ -1025,6 +1042,7 @@ object SppClientManager {
                         maxVol = maxVol,
                         muted = obj.optBoolean("muted", prev.muted),
                         mcu = obj.optBoolean("mcu", prev.mcu),
+                        ampOn = obj.optBoolean("amp", prev.ampOn),
                         source = obj.optString("source", prev.source).lowercase(Locale.ROOT),
                         sourceLabel = obj.optString("sourceLabel", prev.sourceLabel),
                         playing = obj.optBoolean("playing", prev.playing),

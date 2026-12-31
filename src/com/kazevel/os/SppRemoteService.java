@@ -603,6 +603,14 @@ public class SppRemoteService extends Service implements NowPlaying.Listener {
                     else mcu.toggleExternalAmp();
                     break;
                 }
+                case "loudness": {
+                    LoudnessInit.apply(SppRemoteService.this);
+                    break;
+                }
+                case "open_eq": {
+                    launchTarget(prefs.shortcutTarget(LauncherPrefs.SHORTCUT_EQ));
+                    break;
+                }
                 case "play_pause":
                 case "play":
                 case "pause": {

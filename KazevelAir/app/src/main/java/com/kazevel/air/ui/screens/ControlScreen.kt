@@ -108,6 +108,9 @@ fun ControlScreen(
     onVolumeDown: () -> Unit,
     onVolumeSet: (Int) -> Unit,
     onToggleMute: () -> Unit,
+    onToggleAmp: () -> Unit,
+    onLoudness: () -> Unit,
+    onOpenEq: () -> Unit,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     onPrev: () -> Unit,
@@ -322,6 +325,122 @@ fun ControlScreen(
                                 fontWeight = FontWeight.Bold
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        // 2b. Car Audio Remote Card (AMP ON/OFF, Loudness, EQ)
+        GlassCard(
+            modifier = Modifier.fillMaxWidth(),
+            borderColor = if (status.ampOn && isConnected) KazevelColors.Emerald.copy(alpha = 0.45f)
+            else KazevelColors.BorderSubtle
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "CAR AUDIO · POTENCIA",
+                    color = KazevelColors.TextSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp
+                )
+                StatusPill(
+                    label = if (status.speedKmh > 0) "${status.speedKmh} km/h"
+                    else if (status.ampOn) "AMP ON" else "AMP OFF",
+                    accent = if (status.ampOn) KazevelColors.Emerald else KazevelColors.Red,
+                    showDot = true
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .weight(1.3f)
+                        .height(48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (status.ampOn) KazevelColors.EmeraldDim else KazevelColors.RedDim,
+                    border = BorderStroke(
+                        1.dp,
+                        if (status.ampOn) KazevelColors.Emerald.copy(alpha = 0.65f)
+                        else KazevelColors.Red.copy(alpha = 0.65f)
+                    ),
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onToggleAmp()
+                    }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = if (status.ampOn) "AMP ENCENDIDO" else "AMP APAGADO",
+                            color = if (status.ampOn) KazevelColors.Emerald else KazevelColors.Red,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .weight(0.95f)
+                        .height(48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    color = KazevelColors.CardHighlight,
+                    border = BorderStroke(1.dp, KazevelColors.BorderStrong),
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onOpenEq()
+                    }
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.GraphicEq,
+                            contentDescription = "Ecualizador",
+                            tint = KazevelColors.Cyan,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = "EQ",
+                            color = KazevelColors.TextPrimary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .weight(0.95f)
+                        .height(48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    color = KazevelColors.CardHighlight,
+                    border = BorderStroke(1.dp, KazevelColors.BorderStrong),
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onLoudness()
+                    }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "LOUD",
+                            color = KazevelColors.TextPrimary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             }

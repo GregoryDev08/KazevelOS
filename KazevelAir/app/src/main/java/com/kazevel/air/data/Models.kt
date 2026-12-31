@@ -17,6 +17,7 @@ data class RadioStatus(
     val maxVol: Int = 40,
     val muted: Boolean = false,
     val mcu: Boolean = false,
+    val ampOn: Boolean = false,
     val source: String = "bt",
     val sourceLabel: String = "Sin fuente",
     val playing: Boolean = false,
