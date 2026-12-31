@@ -31,8 +31,10 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Mapa en vivo (osmdroid). Usa ecuador.map (Mapsforge, sin internet) y, si no existe y el usuario lo permite,
@@ -85,17 +87,14 @@ final class MiniMap {
         try {
             org.osmdroid.config.IConfigurationProvider cfg = Configuration.getInstance();
             cfg.setUserAgentValue(ctx.getPackageName());
-            File base = new File(ctx.getCacheDir(), "osmdroid");
-            File tiles = new File(base, "tiles");
-            //noinspection ResultOfMethodCallIgnored
-            tiles.mkdirs();
-            cfg.setOsmdroidBasePath(base);
+            File tiles = MapStyles.tileCacheDir(ctx);
+            cfg.setOsmdroidBasePath(tiles.getParentFile());
             cfg.setOsmdroidTileCache(tiles);
-            cfg.setTileFileSystemCacheMaxBytes(80L * 1024 * 1024);
-            cfg.setTileFileSystemCacheTrimBytes(60L * 1024 * 1024);
+            cfg.setTileFileSystemCacheMaxBytes(400L * 1024 * 1024);
+            cfg.setTileFileSystemCacheTrimBytes(350L * 1024 * 1024);
 
             map = new MapView(c);
-            map.setUseDataConnection(false);
+            map.setUseDataConnection(new LauncherPrefs(ctx).onlineMap());
             map.setMultiTouchControls(!mini);
             // El mapa se mueve entre el diseno clasico y los temas: sin esto osmdroid lo destruye al sacarlo
             map.setDestroyMode(false);
@@ -140,56 +139,39 @@ final class MiniMap {
 
     // ---------- Fuente de mosaicos: ecuador.map (offline) ----------
 
-    private List<File> candidateFiles() {
-        List<File> list = new ArrayList<>();
+    private List<File> allInstalledMapFiles() {
+        Map<String, File> unique = new LinkedHashMap<>();
+        List<File> dirs = new ArrayList<>();
+        dirs.add(MapStyles.vectorMapsDir(ctx));
         File appExt = ctx.getExternalFilesDir(null);
         if (appExt != null) {
-            list.add(new File(appExt, "ecuador.map"));
-            list.add(new File(appExt, "osmdroid/ecuador.map"));
+            dirs.add(appExt);
+            dirs.add(new File(appExt, "osmdroid"));
         }
-        list.add(new File(OFFLINE_MAP));
+        dirs.add(new File("/sdcard/osmdroid"));
         File ext = Environment.getExternalStorageDirectory();
         if (ext != null) {
-            list.add(new File(ext, "osmdroid/ecuador.map"));
-            list.add(new File(ext, "ecuador.map"));
-            list.add(new File(ext, "Download/ecuador.map"));
+            dirs.add(new File(ext, "osmdroid"));
+            dirs.add(ext);
+            dirs.add(new File(ext, "Download"));
         }
-        list.add(new File("/sdcard/ecuador.map"));
-        list.add(new File("/sdcard/Download/ecuador.map"));
-
-        File[] dirs = {appExt, new File("/sdcard/osmdroid"), ext != null ? new File(ext, "osmdroid") : null};
         for (File d : dirs) {
             if (d == null || !d.isDirectory()) continue;
             File[] files = d.listFiles();
             if (files == null) continue;
             for (File item : files) {
-                if (item.isFile() && item.getName().toLowerCase(Locale.ROOT).endsWith(".map")) {
-                    list.add(item);
+                if (item.isFile() && item.length() > 100_000L && item.canRead()
+                        && item.getName().toLowerCase(Locale.ROOT).endsWith(".map")) {
+                    try {
+                        unique.put(item.getCanonicalPath(), item);
+                    } catch (IOException ignored) {
+                        unique.put(item.getAbsolutePath(), item);
+                    }
                 }
             }
         }
-        return list;
-    }
-
-    private File findMapFile() {
-        String why = "Sin mapa offline (copia ecuador.map en /sdcard/osmdroid/)";
-        for (File f : candidateFiles()) {
-            try {
-                if (!f.exists()) continue;
-                if (!f.isFile() || f.length() <= 0) {
-                    why = f.getName() + " vacio";
-                } else if (!f.canRead()) {
-                    why = "Sin permiso para leer " + f.getPath();
-                } else {
-                    return f;
-                }
-            } catch (SecurityException e) {
-                why = "Sin permiso de almacenamiento";
-            }
-        }
-        if (!offline && failedStamp == -1) Log.w(TAG, "Mapa offline no disponible: " + why);
-        missingReason = why;
-        return null;
+        if (unique.isEmpty()) missingReason = "Sin mapa vectorial (.map)";
+        return new ArrayList<>(unique.values());
     }
 
     private String missingReason = "";
@@ -234,33 +216,27 @@ final class MiniMap {
         map.invalidate();
     }
 
+    private String activeStyleId = "";
+
     private void applySource() {
         if (map == null) return;
-        File f = findMapFile();
-        if (f == null) {
-            boolean allowed = new LauncherPrefs(ctx).onlineMap();
-            map.setUseDataConnection(allowed);
-            if (allowed) {
-                if (!online) {
-                    map.setTileSource(org.osmdroid.tileprovider.tilesource.TileSourceFactory.MAPNIK);
-                    online = true;
-                    applyFilter();
-                }
-            }
-            if (mini && NavState.get(ctx).destination() != null) {
-                showStatus(NavState.get(ctx).summary());
-            } else if (allowed) {
-                hideStatus();
-            } else {
-                showStatus(missingReason);
-            }
-        }
-        if (f != null) {
-            long stamp = f.lastModified() + f.length();
-            if (offline || stamp == failedStamp) return;
+        LauncherPrefs lp = new LauncherPrefs(ctx);
+        String wantStyle = lp.mapStyle();
+        boolean isNight = night != null && night;
+        boolean allowNet = lp.onlineMap();
+
+        List<File> maps = allInstalledMapFiles();
+        boolean preferVector = MapStyles.STYLE_VECTOR.equals(wantStyle) || (!allowNet && !maps.isEmpty() && MapStyles.STYLE_AUTO.equals(wantStyle));
+
+        if (preferVector && !maps.isEmpty()) {
+            long stamp = 0L;
+            for (File f : maps) stamp += f.lastModified() + f.length();
+            if (offline && stamp == failedStamp && wantStyle.equals(activeStyleId)) return;
             map.setUseDataConnection(false);
-            if (useMapsforge(f)) {
+            if (useMapsforge(maps.toArray(new File[0]))) {
                 offline = true;
+                activeStyleId = wantStyle;
+                failedStamp = stamp;
                 hideStatus();
                 applyFilter();
                 map.invalidate();
@@ -268,31 +244,68 @@ final class MiniMap {
             }
             failedStamp = stamp;
         }
+
+        // Estilos modernos con teselas persistentes (funcionan offline si se descargó la zona)
+        String resolvedKey = MapStyles.STYLE_VECTOR.equals(wantStyle)
+                ? (isNight ? MapStyles.STYLE_NIGHT : MapStyles.STYLE_DAY)
+                : wantStyle;
+        String effectiveKey = resolvedKey + "#" + (isNight ? "N" : "D");
+        if (offline || !online || !effectiveKey.equals(activeStyleId)) {
+            if (offline) {
+                // Volver a un TileProvider estándar de osmdroid para usar caché SqlTileWriter + internet
+                map.setTileProvider(new org.osmdroid.tileprovider.MapTileProviderBasic(ctx));
+            }
+            map.setTileSource(MapStyles.sourceForStyle(resolvedKey, isNight));
+            offline = false;
+            online = true;
+            activeStyleId = effectiveKey;
+        }
+        map.setUseDataConnection(allowNet);
+        applyFilter();
+        if (mini && NavState.get(ctx).destination() != null) {
+            showStatus(NavState.get(ctx).summary());
+        } else {
+            hideStatus();
+        }
+        map.invalidate();
     }
 
-    private boolean useMapsforge(File f) {
+    void applyMapStyle(String styleId) {
+        new LauncherPrefs(ctx).setMapStyle(styleId);
+        activeStyleId = "";
+        failedStamp = -1;
+        applySource();
+    }
+
+    void animateTo(GeoPoint pt, double zoomLevel) {
+        if (map == null || pt == null) return;
+        try {
+            map.getController().setZoom(zoomLevel);
+            map.getController().animateTo(pt);
+        } catch (Throwable ignored) { }
+    }
+
+    private boolean useMapsforge(File[] files) {
         try {
             if (!graphicFactoryReady) {
                 AndroidGraphicFactory.createInstance((Application) ctx.getApplicationContext());
                 graphicFactoryReady = true;
             }
-            // Verificar que el XML del tema abre correctamente antes de crear el proveedor
             try (InputStream test = ctx.getAssets().open(THEME_FILE)) {
                 if (test.read() < 0) throw new IOException("Tema vacio: " + THEME_FILE);
             }
             XmlRenderTheme theme = new AssetTheme(ctx.getApplicationContext(), THEME_FILE);
             MapsForgeTileSource source =
-                    MapsForgeTileSource.createFromFiles(new File[]{f}, theme, "rendertheme");
+                    MapsForgeTileSource.createFromFiles(files, theme, "rendertheme");
             MapsForgeTileProvider provider =
                     new MapsForgeTileProvider(new SimpleRegisterReceiver(ctx), source, null);
             map.setTileProvider(provider);
             map.setUseDataConnection(false);
             map.getController().setZoom(zoom);
-            Log.i(TAG, "Mapa offline cargado (" + (f.length() / (1024 * 1024)) + " MB): " + f.getPath()
-                    + " con tema " + THEME_FILE);
+            Log.i(TAG, "Mapas vectoriales offline cargados: " + files.length + " archivo(s)");
             return true;
         } catch (Throwable t) {
-            Log.e(TAG, "FALLO al cargar " + f.getPath() + ": " + t.getMessage(), t);
+            Log.e(TAG, "FALLO al cargar mapas offline: " + t.getMessage(), t);
             showStatus("Error mapa: " + t.getClass().getSimpleName());
             return false;
         }
@@ -381,9 +394,10 @@ final class MiniMap {
     private void applyFilter() {
         if (map == null) return;
         try {
-            boolean n = night != null && night;
-            if (n && nightFilter == null) nightFilter = buildNightFilter();
-            map.getOverlayManager().getTilesOverlay().setColorFilter(n ? nightFilter : null);
+            // Solo invertir colores sobre mapas vectoriales Mapsforge; Carto Dark/Voyager/Satélite son nativos.
+            boolean invert = offline && night != null && night;
+            if (invert && nightFilter == null) nightFilter = buildNightFilter();
+            map.getOverlayManager().getTilesOverlay().setColorFilter(invert ? nightFilter : null);
             map.invalidate();
         } catch (Throwable t) {
             Log.e(TAG, "no se pudo aplicar el filtro de tema", t);
@@ -393,7 +407,11 @@ final class MiniMap {
     void setNight(boolean n) {
         if (map == null || (night != null && night == n)) return;
         night = n;
-        applyFilter();
+        if (MapStyles.STYLE_AUTO.equals(new LauncherPrefs(ctx).mapStyle())) {
+            applySource();
+        } else {
+            applyFilter();
+        }
     }
 
     // ---------- GPS y ciclo de vida ----------

@@ -7,6 +7,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
+import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -19,14 +20,21 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
 
 /**
- * Destino y ruta activos, compartidos por la pantalla de mapa y los minimapas, y lugares guardados.
- * La busqueda usa Nominatim (OpenStreetMap) y las rutas el servidor publico de OSRM; ambos necesitan internet.
- * Sin conexion se conserva la ultima ruta calculada y, si no la hay, se indica distancia y rumbo en linea recta.
+ * Motor de navegación Pro de Kazevel OS:
+ * - Rutas alternativas (hasta 3) desde OSRM con ETA real, maniobras e íconos direccionales.
+ * - Guía por voz automática (400 m, 120 m y llegada) usando VoiceAnnouncer / SystemTts.
+ * - Reportes viales estilo Waze (Policía, Tráfico, Accidente, Peligro, Bache) con alerta a 300 m.
+ * - Búsqueda de lugares y categorías (Nominatim) + Casa/Trabajo + persistencia offline.
  */
 final class NavState {
 
@@ -45,13 +53,52 @@ final class NavState {
         }
     }
 
-    private static final class Step {
+    static final class Step {
         final String text;
-        final int index; // punto de la ruta donde ocurre la maniobra
+        final String street;
+        final String icon;
+        final int index;
 
-        Step(String text, int index) {
+        Step(String text, String street, String icon, int index) {
             this.text = text;
+            this.street = street;
+            this.icon = icon;
             this.index = index;
+        }
+    }
+
+    static final class RouteOption {
+        final List<GeoPoint> points;
+        final List<Step> steps;
+        final double meters;
+        final double seconds;
+        final String viaLabel;
+
+        RouteOption(List<GeoPoint> points, List<Step> steps, double meters, double seconds, String viaLabel) {
+            this.points = points;
+            this.steps = steps;
+            this.meters = meters;
+            this.seconds = seconds;
+            this.viaLabel = viaLabel;
+        }
+    }
+
+    static final class Incident {
+        final String id, type, label;
+        final double lat, lon;
+        final long createdAt;
+
+        Incident(String id, String type, String label, double lat, double lon, long createdAt) {
+            this.id = id;
+            this.type = type;
+            this.label = label;
+            this.lat = lat;
+            this.lon = lon;
+            this.createdAt = createdAt;
+        }
+
+        GeoPoint point() {
+            return new GeoPoint(lat, lon);
         }
     }
 
@@ -66,6 +113,7 @@ final class NavState {
     private static final String SEARCH_URL = "https://nominatim.openstreetmap.org/search";
     private static final String ROUTE_URL = "https://router.project-osrm.org/route/v1/driving/";
     private static final String TAG = "NavState";
+    private static final long INCIDENT_TTL_MS = 2L * 60 * 60_000L;
 
     private static NavState instance;
 
@@ -74,28 +122,41 @@ final class NavState {
         return instance;
     }
 
+    private final Context appCtx;
     private final SharedPreferences p;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<Listener> listeners = new ArrayList<>();
+    private final List<RouteOption> alternatives = new ArrayList<>();
+    private int selectedIdx = 0;
+
     private final List<GeoPoint> route = new ArrayList<>();
     private final List<Step> steps = new ArrayList<>();
     private Place destination;
     private double routeSeconds, routeMeters;
     private double remainingMeters = -1;
+    private double remainingSeconds = -1;
     private String instruction = "";
+    private String followingInst = "";
+    private String nextIcon = "⬆";
+    private String nextDist = "";
+    private String nextStreet = "";
     private String status = "";
     private Location last;
     private long lastRouteRequest;
     private int requestId;
     private boolean routing;
 
+    private final Set<String> spokenStepKeys = new HashSet<>();
+    private final Set<String> alertedIncidents = new HashSet<>();
+
     private NavState(Context c) {
-        p = c.getSharedPreferences("nav", Context.MODE_PRIVATE);
+        appCtx = c.getApplicationContext();
+        p = appCtx.getSharedPreferences("nav", Context.MODE_PRIVATE);
         restore();
     }
 
     void addListener(Listener l) {
-        listeners.add(l);
+        if (!listeners.contains(l)) listeners.add(l);
     }
 
     void removeListener(Listener l) {
@@ -106,16 +167,34 @@ final class NavState {
         for (Listener l : new ArrayList<>(listeners)) l.onNavChanged();
     }
 
-    Place destination() {
-        return destination;
+    Place destination() { return destination; }
+    List<GeoPoint> route() { return route; }
+    List<RouteOption> alternatives() { return alternatives; }
+    int selectedRouteIndex() { return selectedIdx; }
+
+    String instruction() { return instruction; }
+    String followingInstruction() { return followingInst; }
+    String nextManeuverIcon() { return nextIcon; }
+    String nextManeuverDistance() { return nextDist; }
+    String nextManeuverStreet() { return nextStreet; }
+    double remainingMeters() { return remainingMeters >= 0 ? remainingMeters : routeMeters; }
+    double remainingSeconds() { return remainingSeconds >= 0 ? remainingSeconds : routeSeconds; }
+
+    String remainingDistance() {
+        if (destination == null || route.isEmpty()) return "";
+        return distance(remainingMeters());
     }
 
-    List<GeoPoint> route() {
-        return route;
+    String remainingDuration() {
+        if (destination == null || route.isEmpty()) return "";
+        long min = Math.max(1, Math.round(remainingSeconds() / 60));
+        return min >= 60 ? (min / 60) + " h " + (min % 60) + " min" : min + " min";
     }
 
-    String instruction() {
-        return instruction;
+    String etaClock() {
+        if (destination == null || route.isEmpty() || remainingSeconds() <= 0) return "--:--";
+        long etaMs = System.currentTimeMillis() + Math.round(remainingSeconds() * 1000.0);
+        return new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(etaMs));
     }
 
     /** "3,2 km · 7 min" hasta el destino; vacio sin destino. */
@@ -128,10 +207,7 @@ final class NavState {
             Location.distanceBetween(last.getLatitude(), last.getLongitude(), destination.lat, destination.lon, d);
             return distance(d[0]) + " en línea recta" + (status.isEmpty() ? "" : " · " + status);
         }
-        double meters = remainingMeters >= 0 ? remainingMeters : routeMeters;
-        double seconds = routeMeters > 0 ? routeSeconds * meters / routeMeters : 0;
-        long min = Math.max(1, Math.round(seconds / 60));
-        return distance(meters) + " · " + (min >= 60 ? (min / 60) + " h " + (min % 60) + " min" : min + " min");
+        return remainingDistance() + " · " + remainingDuration();
     }
 
     static String distance(double meters) {
@@ -139,15 +215,41 @@ final class NavState {
         return String.format(new Locale("es"), "%.1f km", meters / 1000);
     }
 
+    void selectAlternative(int idx) {
+        if (idx < 0 || idx >= alternatives.size()) return;
+        selectedIdx = idx;
+        RouteOption opt = alternatives.get(idx);
+        route.clear();
+        route.addAll(opt.points);
+        steps.clear();
+        steps.addAll(opt.steps);
+        routeMeters = opt.meters;
+        routeSeconds = opt.seconds;
+        remainingMeters = opt.meters;
+        remainingSeconds = opt.seconds;
+        spokenStepKeys.clear();
+        save();
+        if (last != null) updateProgress(last);
+        changed();
+    }
+
     // ---------- Destino y ruta ----------
 
     void navigateTo(Place place) {
         destination = place;
+        alternatives.clear();
+        selectedIdx = 0;
         route.clear();
         steps.clear();
+        spokenStepKeys.clear();
         instruction = "";
+        followingInst = "";
+        nextIcon = "⬆";
+        nextDist = "";
+        nextStreet = "";
         status = "";
         remainingMeters = -1;
+        remainingSeconds = -1;
         addRecent(place);
         save();
         requestRoute();
@@ -158,33 +260,46 @@ final class NavState {
         destination = null;
         requestId++;
         routing = false;
+        alternatives.clear();
+        selectedIdx = 0;
         route.clear();
         steps.clear();
+        spokenStepKeys.clear();
         instruction = "";
+        followingInst = "";
+        nextIcon = "⬆";
+        nextDist = "";
+        nextStreet = "";
         status = "";
         remainingMeters = -1;
+        remainingSeconds = -1;
         save();
         changed();
     }
 
-    /** Posicion nueva del GPS: avanza las indicaciones y recalcula si el auto se sale de la ruta. */
+    /** Posicion nueva del GPS: avanza maniobras, voz, alertas de incidentes y recalcula fuera de ruta. */
     void onLocation(Location l) {
         if (l == null) return;
         boolean first = last == null;
         last = new Location(l);
+        checkNearbyIncidents(l);
         if (destination == null) return;
+
         float[] d = new float[2];
         Location.distanceBetween(l.getLatitude(), l.getLongitude(), destination.lat, destination.lon, d);
-        if (d[0] < 35) {
+        if (d[0] < 38) {
             String name = destination.name;
             stop();
             int comma = name.indexOf(',');
             final String arrived = "Llegaste a " + (comma > 0 ? name.substring(0, comma) : name);
             instruction = arrived;
+            nextIcon = "🏁";
+            speakIfEnabled(arrived);
             changed();
             main.postDelayed(() -> {
                 if (instruction.equals(arrived)) {
                     instruction = "";
+                    nextIcon = "⬆";
                     changed();
                 }
             }, 15_000L);
@@ -195,6 +310,11 @@ final class NavState {
             changed();
             return;
         }
+        updateProgress(l);
+        changed();
+    }
+
+    private void updateProgress(Location l) {
         int nearest = 0;
         double best = Double.MAX_VALUE;
         for (int i = 0; i < route.size() - 1; i++) {
@@ -204,24 +324,78 @@ final class NavState {
                 nearest = i;
             }
         }
-        if (best > 70 && SystemClock.elapsedRealtime() - lastRouteRequest > 20_000L) requestRoute();
+        if (best > 70 && SystemClock.elapsedRealtime() - lastRouteRequest > 20_000L) {
+            speakIfEnabled("Recalculando ruta");
+            requestRoute();
+        }
         double meters = meters(l.getLatitude(), l.getLongitude(), route.get(nearest + 1));
         for (int i = nearest + 1; i < route.size() - 1; i++) {
             meters += meters(route.get(i).getLatitude(), route.get(i).getLongitude(), route.get(i + 1));
         }
         remainingMeters = meters;
+        remainingSeconds = routeMeters > 0 ? routeSeconds * (meters / routeMeters) : routeSeconds;
+
         instruction = "";
-        for (Step s : steps) {
+        followingInst = "";
+        nextDist = "";
+        nextStreet = "";
+        nextIcon = "⬆";
+
+        for (int sIdx = 0; sIdx < steps.size(); sIdx++) {
+            Step s = steps.get(sIdx);
             if (s.index > nearest) {
                 double to = meters(l.getLatitude(), l.getLongitude(), route.get(nearest + 1));
                 for (int i = nearest + 1; i < Math.min(s.index, route.size() - 1); i++) {
                     to += meters(route.get(i).getLatitude(), route.get(i).getLongitude(), route.get(i + 1));
                 }
-                instruction = "En " + distance(to) + ": " + s.text;
+                nextDist = distance(to);
+                nextIcon = s.icon;
+                nextStreet = s.street.isEmpty() ? s.text : s.street;
+                instruction = "En " + nextDist + ": " + s.text;
+                if (sIdx + 1 < steps.size()) {
+                    followingInst = "Después: " + steps.get(sIdx + 1).text;
+                }
+                maybeSpeakStep(sIdx, s, to);
                 break;
             }
         }
-        changed();
+    }
+
+    private void maybeSpeakStep(int stepIdx, Step step, double distMeters) {
+        if (distMeters <= 400 && distMeters > 160) {
+            String key = stepIdx + "_400";
+            if (spokenStepKeys.add(key)) {
+                speakIfEnabled("En " + distance(distMeters) + ", " + step.text);
+            }
+        } else if (distMeters <= 120) {
+            String key = stepIdx + "_120";
+            if (spokenStepKeys.add(key)) {
+                speakIfEnabled("Ahora, " + step.text);
+            }
+        }
+    }
+
+    private void speakIfEnabled(String text) {
+        try {
+            LauncherPrefs lp = new LauncherPrefs(appCtx);
+            if (!lp.navVoiceEnabled()) return;
+            new VoiceAnnouncer(appCtx).speak(text, lp.selectedVoiceId(), lp.voiceSpeed(), null);
+        } catch (Throwable ignored) { }
+    }
+
+    private void checkNearbyIncidents(Location l) {
+        List<Incident> inc = activeIncidents();
+        for (Incident item : inc) {
+            if (alertedIncidents.contains(item.id)) continue;
+            float[] d = new float[1];
+            Location.distanceBetween(l.getLatitude(), l.getLongitude(), item.lat, item.lon, d);
+            if (d[0] <= 300f) {
+                alertedIncidents.add(item.id);
+                final String msg = "Alerta cercana: " + item.label + " a " + Math.round(d[0]) + " m";
+                main.post(() -> Toast.makeText(appCtx, "⚠ " + msg, Toast.LENGTH_LONG).show());
+                speakIfEnabled(msg);
+            }
+        }
     }
 
     private static double meters(double lat, double lon, GeoPoint b) {
@@ -230,7 +404,6 @@ final class NavState {
         return d[0];
     }
 
-    /** Distancia (m) de un punto al tramo a-b, con aproximacion plana valida a escala de calles. */
     private static double segmentMeters(double lat, double lon, GeoPoint a, GeoPoint b) {
         double kx = 111320 * Math.cos(Math.toRadians(lat));
         double ax = (a.getLongitude() - lon) * kx, ay = (a.getLatitude() - lat) * 110540;
@@ -252,27 +425,41 @@ final class NavState {
         routing = true;
         final int id = ++requestId;
         final String url = ROUTE_URL + last.getLongitude() + "," + last.getLatitude() + ";" + to.lon + "," + to.lat
-                + "?overview=full&geometries=geojson&steps=true";
+                + "?alternatives=true&overview=full&geometries=geojson&steps=true";
         new Thread(() -> {
-            final List<GeoPoint> points = new ArrayList<>();
-            final List<Step> found = new ArrayList<>();
-            double seconds = 0, meters = 0;
+            final List<RouteOption> foundRoutes = new ArrayList<>();
             String error = "";
             try {
-                JSONObject r = new JSONObject(download(url)).getJSONArray("routes").getJSONObject(0);
-                seconds = r.getDouble("duration");
-                meters = r.getDouble("distance");
-                JSONArray legs = r.getJSONArray("legs");
-                for (int i = 0; i < legs.length(); i++) {
-                    JSONArray st = legs.getJSONObject(i).getJSONArray("steps");
-                    for (int k = 0; k < st.length(); k++) {
-                        JSONObject step = st.getJSONObject(k);
-                        if (k > 0) found.add(new Step(describe(step), Math.max(0, points.size() - 1)));
-                        JSONArray c = step.getJSONObject("geometry").getJSONArray("coordinates");
-                        for (int n = points.isEmpty() ? 0 : 1; n < c.length(); n++) {
-                            JSONArray xy = c.getJSONArray(n);
-                            points.add(new GeoPoint(xy.getDouble(1), xy.getDouble(0)));
+                JSONArray routes = new JSONObject(download(url)).getJSONArray("routes");
+                int max = Math.min(3, routes.length());
+                for (int ri = 0; ri < max; ri++) {
+                    JSONObject r = routes.getJSONObject(ri);
+                    double seconds = r.getDouble("duration");
+                    double meters = r.getDouble("distance");
+                    List<GeoPoint> points = new ArrayList<>();
+                    List<Step> foundSteps = new ArrayList<>();
+                    String via = "";
+                    JSONArray legs = r.getJSONArray("legs");
+                    for (int i = 0; i < legs.length(); i++) {
+                        JSONObject leg = legs.getJSONObject(i);
+                        if (via.isEmpty()) via = leg.optString("summary", "");
+                        JSONArray st = leg.getJSONArray("steps");
+                        for (int k = 0; k < st.length(); k++) {
+                            JSONObject step = st.getJSONObject(k);
+                            if (k > 0) {
+                                String[] desc = describeDetailed(step);
+                                foundSteps.add(new Step(desc[0], desc[1], desc[2], Math.max(0, points.size() - 1)));
+                            }
+                            JSONArray c = step.getJSONObject("geometry").getJSONArray("coordinates");
+                            for (int n = points.isEmpty() ? 0 : 1; n < c.length(); n++) {
+                                JSONArray xy = c.getJSONArray(n);
+                                points.add(new GeoPoint(xy.getDouble(1), xy.getDouble(0)));
+                            }
                         }
+                    }
+                    if (points.size() > 1) {
+                        foundRoutes.add(new RouteOption(points, foundSteps, meters, seconds,
+                                via.isEmpty() ? ("Ruta " + (ri + 1)) : via));
                     }
                 }
             } catch (IOException e) {
@@ -281,61 +468,128 @@ final class NavState {
                 Log.w(TAG, "respuesta de ruta no valida", e);
                 error = "no se encontró ruta";
             }
-            final double s = seconds, m = meters;
             final String err = error;
             main.post(() -> {
                 if (id != requestId) return;
                 routing = false;
                 status = err;
-                if (err.isEmpty() && points.size() > 1) {
-                    route.clear();
-                    route.addAll(points);
-                    steps.clear();
-                    steps.addAll(found);
-                    routeSeconds = s;
-                    routeMeters = m;
-                    remainingMeters = -1;
-                    save();
+                if (err.isEmpty() && !foundRoutes.isEmpty()) {
+                    alternatives.clear();
+                    alternatives.addAll(foundRoutes);
+                    selectAlternative(0);
+                } else {
+                    changed();
                 }
-                changed();
             });
         }, "route").start();
         changed();
     }
 
-    private static String describe(JSONObject step) throws JSONException {
+    /** Devuelve {texto completo, nombre de calle, ícono direccional}. */
+    private static String[] describeDetailed(JSONObject step) throws JSONException {
         JSONObject m = step.getJSONObject("maneuver");
         String type = m.optString("type");
         String mod = m.optString("modifier");
-        String street = step.optString("name");
+        String street = step.optString("name").trim();
         String side = mod.contains("left") ? "a la izquierda" : mod.contains("right") ? "a la derecha" : "";
+        String icon = "⬆";
         String text;
-        if (type.equals("arrive")) return "llegas a tu destino";
+        if (type.equals("arrive")) return new String[]{"llegas a tu destino", street, "🏁"};
         if (type.startsWith("roundabout") || type.equals("rotary")) {
             int exit = m.optInt("exit", 0);
+            icon = "↺";
             text = exit > 0 ? "en la rotonda toma la salida " + exit : "entra a la rotonda";
         } else if (mod.equals("uturn")) {
+            icon = "↺";
             text = "da la vuelta en U";
         } else if (side.isEmpty()) {
+            icon = "⬆";
             text = "sigue recto";
         } else if (mod.startsWith("slight") || type.equals("fork") || type.equals("merge")) {
+            icon = mod.contains("left") ? "↖" : "↗";
             text = "mantente " + side;
         } else {
+            icon = mod.contains("left") ? "↰" : "↱";
             text = (mod.startsWith("sharp") ? "gira cerrado " : "gira ") + side;
         }
-        return street.isEmpty() ? text : text + " en " + street;
+        String full = street.isEmpty() ? text : (text + " en " + street);
+        return new String[]{full, street, icon};
     }
 
-    // ---------- Busqueda ----------
+    // ---------- Incidentes viales estilo Waze ----------
+
+    void addIncident(String type, double lat, double lon) {
+        String label;
+        switch (type) {
+            case "policia": label = "Policía / Control"; break;
+            case "trafico": label = "Tráfico pesado"; break;
+            case "accidente": label = "Accidente"; break;
+            case "peligro": label = "Peligro en vía"; break;
+            case "bache": label = "Bache / Obra"; break;
+            default: label = "Reporte vial"; break;
+        }
+        List<Incident> all = activeIncidents();
+        all.add(0, new Incident(UUID.randomUUID().toString(), type, label, lat, lon, System.currentTimeMillis()));
+        while (all.size() > 40) all.remove(all.size() - 1);
+        saveIncidents(all);
+        changed();
+    }
+
+    List<Incident> activeIncidents() {
+        List<Incident> out = new ArrayList<>();
+        long now = System.currentTimeMillis();
+        try {
+            JSONArray a = new JSONArray(p.getString("incidents", "[]"));
+            boolean pruned = false;
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o == null) continue;
+                long ts = o.optLong("ts", 0L);
+                if (now - ts > INCIDENT_TTL_MS) { pruned = true; continue; }
+                out.add(new Incident(
+                        o.optString("id"),
+                        o.optString("type"),
+                        o.optString("label"),
+                        o.optDouble("lat"),
+                        o.optDouble("lon"),
+                        ts
+                ));
+            }
+            if (pruned) saveIncidents(out);
+        } catch (JSONException ignored) { }
+        return out;
+    }
+
+    private void saveIncidents(List<Incident> list) {
+        JSONArray a = new JSONArray();
+        for (Incident inc : list) {
+            try {
+                a.put(new JSONObject()
+                        .put("id", inc.id)
+                        .put("type", inc.type)
+                        .put("label", inc.label)
+                        .put("lat", inc.lat)
+                        .put("lon", inc.lon)
+                        .put("ts", inc.createdAt));
+            } catch (JSONException ignored) { }
+        }
+        p.edit().putString("incidents", a.toString()).apply();
+    }
+
+    // ---------- Busqueda y categorias POI ----------
+
+    void searchCategory(String categoryQuery, Location near, Results out) {
+        search(categoryQuery, near, out);
+    }
 
     void search(final String query, final Location near, final Results out) {
         new Thread(() -> {
             final List<Place> places = new ArrayList<>();
             String error = null;
             try {
-                String url = SEARCH_URL + "?format=json&limit=12&accept-language=es&q="
+                String url = SEARCH_URL + "?format=json&limit=15&accept-language=es&q="
                         + URLEncoder.encode(query, "UTF-8");
-                if (near != null) { // prioriza resultados cercanos (area aproximada de ~50 km)
+                if (near != null) {
                     double lat = Math.round(near.getLatitude() * 10) / 10.0;
                     double lon = Math.round(near.getLongitude() * 10) / 10.0;
                     url += "&viewbox=" + (lon - 0.5) + "," + (lat + 0.5) + "," + (lon + 0.5) + "," + (lat - 0.5);
@@ -344,13 +598,12 @@ final class NavState {
                 for (int i = 0; i < a.length(); i++) {
                     JSONObject o = a.getJSONObject(i);
                     String name = o.getString("display_name");
-                    // OpenStreetMap puede repetir el nombre (ciudad y canton): vale el primero, el mas relevante
                     boolean repeated = false;
                     for (Place pl : places) repeated |= pl.name.equalsIgnoreCase(name);
                     if (!repeated) places.add(new Place(name, o.getDouble("lat"), o.getDouble("lon")));
                 }
             } catch (IOException e) {
-                error = "Sin internet: usa un lugar guardado o mantén pulsado el mapa.";
+                error = "Sin internet: usa un lugar guardado, mapa offline o mantén pulsado el mapa.";
             } catch (JSONException e) {
                 error = "No se pudo leer la respuesta de la búsqueda.";
             }
@@ -376,13 +629,16 @@ final class NavState {
 
     // ---------- Lugares guardados y recientes ----------
 
-    List<Place> saved() {
-        return read("saved");
+    Place findSavedByName(String name) {
+        if (name == null) return null;
+        for (Place pl : saved()) {
+            if (pl.name.equalsIgnoreCase(name)) return pl;
+        }
+        return null;
     }
 
-    List<Place> recent() {
-        return read("recent");
-    }
+    List<Place> saved() { return read("saved"); }
+    List<Place> recent() { return read("recent"); }
 
     void addSaved(Place place) {
         List<Place> l = saved();
@@ -469,6 +725,8 @@ final class NavState {
             }
             routeMeters = p.getFloat("route_m", 0);
             routeSeconds = p.getFloat("route_s", 0);
+            remainingMeters = routeMeters;
+            remainingSeconds = routeSeconds;
         } catch (JSONException | NumberFormatException e) {
             Log.w(TAG, "ruta guardada no valida", e);
             destination = null;
