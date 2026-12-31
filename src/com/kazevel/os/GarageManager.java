@@ -116,16 +116,16 @@ final class GarageManager {
         OFFLINE_CATALOG.add(new CarModel("kia_picanto", "Kia Picanto", "Kia", "Hatch", false, true, false, "cars/kia_picanto.webp", ""));
         OFFLINE_CATALOG.add(new CarModel("chevrolet_corsa", "Chevrolet Corsa Evolution", "Chevrolet", "Sedán", false, true, true, "cars/chevrolet_corsa.webp", ""));
         OFFLINE_CATALOG.add(new CarModel("toyota_hilux", "Toyota Hilux 4×4", "Toyota", "4×4", false, true, false, "cars/toyota_hilux.webp", ""));
-        OFFLINE_CATALOG.add(new CarModel("chevrolet_aveo", "Chevrolet Aveo Family", "Chevrolet", "Sedán", false, false, false, "cars/chevrolet_aveo.webp", ""));
-        OFFLINE_CATALOG.add(new CarModel("chevrolet_spark_gt", "Chevrolet Spark GT", "Chevrolet", "Hatch", false, false, false, "cars/chevrolet_spark_gt.webp", ""));
-        OFFLINE_CATALOG.add(new CarModel("hyundai_grand_i10", "Hyundai Grand i10", "Hyundai", "Hatch", false, false, false, "cars/hyundai_grand_i10.webp", ""));
-        OFFLINE_CATALOG.add(new CarModel("kia_rio", "Kia Rio / Soluto", "Kia", "Sedán", false, false, false, "cars/kia_rio.webp", ""));
-        OFFLINE_CATALOG.add(new CarModel("suzuki_swift", "Suzuki Swift Sport", "Suzuki", "Hatch", false, false, false, "cars/suzuki_swift.webp", ""));
-        OFFLINE_CATALOG.add(new CarModel("kia_sportage", "Kia Sportage", "Kia", "SUV", false, false, false, "cars/kia_sportage.webp", ""));
-        OFFLINE_CATALOG.add(new CarModel("hyundai_tucson", "Hyundai Tucson", "Hyundai", "SUV", false, false, false, "cars/hyundai_tucson.webp", ""));
-        OFFLINE_CATALOG.add(new CarModel("suzuki_grand_vitara", "Grand Vitara SZ", "Suzuki", "SUV", false, false, false, "cars/suzuki_grand_vitara.webp", ""));
-        OFFLINE_CATALOG.add(new CarModel("chevrolet_dmax", "Chevrolet D-Max 4×4", "Chevrolet", "4×4", false, false, false, "cars/chevrolet_dmax.webp", ""));
-        OFFLINE_CATALOG.add(new CarModel("honda_civic", "Honda Civic Tuning", "Honda", "Tuning", false, false, false, "cars/honda_civic.webp", ""));
+        OFFLINE_CATALOG.add(new CarModel("chevrolet_aveo", "Chevrolet Aveo Family", "Chevrolet", "Sedán", false, true, false, "cars/chevrolet_aveo.webp", ""));
+        OFFLINE_CATALOG.add(new CarModel("chevrolet_spark_gt", "Chevrolet Spark GT", "Chevrolet", "Hatch", false, true, false, "cars/chevrolet_spark_gt.webp", ""));
+        OFFLINE_CATALOG.add(new CarModel("hyundai_grand_i10", "Hyundai Grand i10", "Hyundai", "Hatch", false, true, false, "cars/hyundai_grand_i10.webp", ""));
+        OFFLINE_CATALOG.add(new CarModel("kia_rio", "Kia Rio / Soluto", "Kia", "Sedán", false, true, false, "cars/kia_rio.webp", ""));
+        OFFLINE_CATALOG.add(new CarModel("suzuki_swift", "Suzuki Swift Sport", "Suzuki", "Hatch", false, true, false, "cars/suzuki_swift.webp", ""));
+        OFFLINE_CATALOG.add(new CarModel("kia_sportage", "Kia Sportage", "Kia", "SUV", false, true, false, "cars/kia_sportage.webp", ""));
+        OFFLINE_CATALOG.add(new CarModel("hyundai_tucson", "Hyundai Tucson", "Hyundai", "SUV", false, true, false, "cars/hyundai_tucson.webp", ""));
+        OFFLINE_CATALOG.add(new CarModel("suzuki_grand_vitara", "Grand Vitara SZ", "Suzuki", "SUV", false, true, false, "cars/suzuki_grand_vitara.webp", ""));
+        OFFLINE_CATALOG.add(new CarModel("chevrolet_dmax", "Chevrolet D-Max 4×4", "Chevrolet", "4×4", false, true, false, "cars/chevrolet_dmax.webp", ""));
+        OFFLINE_CATALOG.add(new CarModel("honda_civic", "Honda Civic Tuning", "Honda", "Tuning", false, true, false, "cars/honda_civic.webp", ""));
     }
 
     /** Cache LRU pequeño para evitar recalcular el repintado HSV en cada redraw. */
@@ -493,9 +493,11 @@ final class GarageManager {
                         // Excluir cristal de faros
                         if (insideAnyEllipse(nx, ny, headlights)) continue;
                         // Excluir ventanas/parabrisas con trapecio inclinado limpio (cero motas de pintura en el vidrio)
-                        if (ny >= 0.088f && ny <= 0.278f) {
-                            float glassLeft = ("toyota_hilux".equals(carId) ? 0.24f : 0.28f) + (0.278f - ny) * 0.58f;
-                            float glassRight = "toyota_hilux".equals(carId) ? 0.75f : 0.85f;
+                        boolean isTall = isTallBody(carId);
+                        float gBot = isTall ? 0.34f : 0.29f;
+                        if (ny >= 0.075f && ny <= gBot) {
+                            float glassLeft = (isTall ? 0.23f : 0.27f) + (gBot - ny) * 0.56f;
+                            float glassRight = ("toyota_hilux".equals(carId) || "chevrolet_dmax".equals(carId)) ? 0.76f : 0.87f;
                             if (nx >= glassLeft && nx <= glassRight) continue;
                         }
                         // Excluir sombra/franja semitransparente bajo las llantas
@@ -729,9 +731,17 @@ final class GarageManager {
         }
     }
 
+    private static boolean isTallBody(String carId) {
+        return "toyota_hilux".equals(carId)
+                || "chevrolet_dmax".equals(carId)
+                || "kia_sportage".equals(carId)
+                || "hyundai_tucson".equals(carId)
+                || "suzuki_grand_vitara".equals(carId);
+    }
+
     private static LampSpec lampSpecFor(String carId) {
-        if ("chevrolet_sail".equals(carId)) {
-            return new LampSpec(0.042f, 0.456f, 0.380f, 0.458f, 0f, 0f, 0.362f, 0.728f, 0.974f, 0.455f);
+        if ("chevrolet_sail".equals(carId) || "chevrolet_aveo".equals(carId)) {
+            return new LampSpec(0.042f, 0.456f, 0.375f, 0.460f, 0f, 0f, 0.355f, 0.728f, 0.974f, 0.455f);
         }
         if ("kia_picanto".equals(carId)) {
             return new LampSpec(0.068f, 0.448f, 0.396f, 0.452f, 0.056f, 0.725f, 0.284f, 0.742f, 0.922f, 0.435f);
@@ -742,26 +752,67 @@ final class GarageManager {
         if ("toyota_hilux".equals(carId)) {
             return new LampSpec(0.032f, 0.452f, 0.308f, 0.448f, 0f, 0f, 0.308f, 0.655f, 0.976f, 0.432f);
         }
+        if ("chevrolet_dmax".equals(carId)) {
+            return new LampSpec(0.036f, 0.442f, 0.312f, 0.448f, 0f, 0f, 0.300f, 0.675f, 0.978f, 0.445f);
+        }
+        if ("chevrolet_spark_gt".equals(carId)) {
+            return new LampSpec(0.042f, 0.448f, 0.392f, 0.456f, 0f, 0f, 0.340f, 0.695f, 0.958f, 0.420f);
+        }
+        if ("hyundai_grand_i10".equals(carId)) {
+            return new LampSpec(0.046f, 0.448f, 0.376f, 0.460f, 0f, 0f, 0.316f, 0.715f, 0.968f, 0.378f);
+        }
+        if ("kia_rio".equals(carId)) {
+            return new LampSpec(0.036f, 0.448f, 0.338f, 0.456f, 0f, 0f, 0.296f, 0.652f, 0.976f, 0.405f);
+        }
+        if ("suzuki_swift".equals(carId)) {
+            return new LampSpec(0.048f, 0.455f, 0.378f, 0.462f, 0f, 0f, 0.330f, 0.720f, 0.962f, 0.415f);
+        }
+        if ("kia_sportage".equals(carId)) {
+            return new LampSpec(0.040f, 0.458f, 0.348f, 0.465f, 0f, 0f, 0.312f, 0.698f, 0.980f, 0.405f);
+        }
+        if ("hyundai_tucson".equals(carId)) {
+            return new LampSpec(0.042f, 0.468f, 0.388f, 0.478f, 0f, 0f, 0.402f, 0.625f, 0.978f, 0.378f);
+        }
+        if ("suzuki_grand_vitara".equals(carId)) {
+            return new LampSpec(0.048f, 0.482f, 0.318f, 0.492f, 0f, 0f, 0.268f, 0.690f, 0.976f, 0.440f);
+        }
+        if ("honda_civic".equals(carId)) {
+            return new LampSpec(0.042f, 0.488f, 0.365f, 0.495f, 0f, 0f, 0.330f, 0.748f, 0.978f, 0.382f);
+        }
         // kazevel_default y fallback para futuros modelos 3/4 mirando a la izquierda
         return new LampSpec(0.048f, 0.440f, 0.362f, 0.456f, 0f, 0f, 0f, 0f, 0.972f, 0.400f);
     }
 
     private static float[][] wheelMasksFor(String carId) {
-        if ("chevrolet_sail".equals(carId)) {
+        if ("chevrolet_sail".equals(carId) || "chevrolet_aveo".equals(carId)) {
             return new float[][]{
-                    {0.532f, 0.778f, 0.086f, 0.185f},
-                    {0.906f, 0.680f, 0.062f, 0.155f},
+                    {0.525f, 0.778f, 0.088f, 0.185f},
+                    {0.905f, 0.680f, 0.064f, 0.155f},
                     {0.130f, 0.785f, 0.065f, 0.105f}
             };
         }
-        if ("toyota_hilux".equals(carId)) {
+        if ("toyota_hilux".equals(carId) || "chevrolet_dmax".equals(carId)) {
             return new float[][]{
-                    {0.448f, 0.772f, 0.092f, 0.195f},
-                    {0.875f, 0.692f, 0.072f, 0.165f},
+                    {0.448f, 0.772f, 0.095f, 0.195f},
+                    {0.875f, 0.692f, 0.075f, 0.165f},
                     {0.118f, 0.790f, 0.068f, 0.105f}
             };
         }
-        // kazevel_default: elipses ajustadas al centro de cada rin/llanta sin tocar puertas ni guardabarros
+        if (isTallBody(carId)) {
+            return new float[][]{
+                    {0.492f, 0.768f, 0.094f, 0.195f},
+                    {0.906f, 0.678f, 0.068f, 0.168f},
+                    {0.125f, 0.788f, 0.068f, 0.112f}
+            };
+        }
+        if ("chevrolet_spark_gt".equals(carId) || "hyundai_grand_i10".equals(carId) || "suzuki_swift".equals(carId)) {
+            return new float[][]{
+                    {0.505f, 0.775f, 0.086f, 0.188f},
+                    {0.922f, 0.715f, 0.062f, 0.165f},
+                    {0.125f, 0.805f, 0.065f, 0.105f}
+            };
+        }
+        // kazevel_default, kia_rio, honda_civic y fallback
         return new float[][]{
                 {0.532f, 0.718f, 0.084f, 0.215f},
                 {0.916f, 0.618f, 0.056f, 0.175f},
@@ -770,21 +821,21 @@ final class GarageManager {
     }
 
     private static float[][] headlightMasksFor(String carId) {
-        if ("chevrolet_sail".equals(carId)) {
+        if ("chevrolet_sail".equals(carId) || "chevrolet_aveo".equals(carId)) {
             return new float[][]{
-                    {0.382f, 0.460f, 0.088f, 0.058f},
+                    {0.378f, 0.460f, 0.088f, 0.058f},
                     {0.042f, 0.456f, 0.040f, 0.048f}
             };
         }
-        if ("toyota_hilux".equals(carId)) {
+        if ("toyota_hilux".equals(carId) || "chevrolet_dmax".equals(carId) || "suzuki_grand_vitara".equals(carId)) {
             return new float[][]{
-                    {0.308f, 0.448f, 0.082f, 0.052f},
-                    {0.036f, 0.452f, 0.036f, 0.048f}
+                    {0.308f, 0.456f, 0.084f, 0.056f},
+                    {0.038f, 0.456f, 0.038f, 0.050f}
             };
         }
         return new float[][]{
-                {0.358f, 0.458f, 0.082f, 0.038f},
-                {0.046f, 0.440f, 0.032f, 0.032f}
+                {0.362f, 0.460f, 0.084f, 0.044f},
+                {0.046f, 0.448f, 0.036f, 0.038f}
         };
     }
 
