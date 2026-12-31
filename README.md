@@ -46,7 +46,7 @@
 - **APK ultraligero (~4–5 MB):** motor de voz neural completamente opcional para instalar al instante en cualquier radio Android.
 - **Sound Stage Pro 1:1 (Car Audio):** chasis 3D fotorealista en dos estéticas — **Open Show (Cyan/Magenta)** y **SPL Carbon (Red/Lime)** — con perilla cromada, espectro VU en vivo y control real del amplificador.
 - **Centro de Control v3:** carrusel visual deslizable con miniaturas reales de los 10 temas (cero muros de texto), cabecera con toggles rápidos y probador en vivo de velocímetro.
-- **Garaje Ecuador bajo demanda:** viene con el auto neutro **Kazevel Concept** de fábrica y permite descargar modelos populares de Ecuador (~35 KB c/u) o cargar tu propia foto.
+- **Garaje Ecuador bajo demanda:** viene con el auto neutro **Kazevel Concept** de fábrica. **Todos los modelos**, **8 colores de pintura automotriz HSV** y **luces volumétricas reales** son gratis (~35 KB c/u); tu auto elegido también aparece en **Highway Motion**. Solo las variantes automáticas por fecha requieren Kazevel Pro.
 
 ---
 
@@ -57,7 +57,8 @@
 | **Peso base** | ~4–5 MB | ~4–5 MB |
 | **Temas visuales** | 4 temas base (Clásico, Split-Drive, Bento AMOLED, Luxury) | **10 temas completos** (+ Sound Stage Pro 3D, Highway Motion, Modular 2.0, Cyber, Overland y JDM) |
 | **Velocímetros deslizables** | 2 estilos (Esfera y HUD Digital) | **6 estilos** (incluye Anillo Audio SPL) |
-| **Garaje Ecuador** | Auto neutro + 5 modelos base | **Catálogo completo (14+ modelos)** + tinte de color |
+| **Garaje Ecuador** | **Todos los modelos gratis** | **Todos los modelos gratis** |
+| **Pintura HSV (8 colores) y luces dinámicas** | **Incluido** | **Incluido** |
 | **Variantes por fecha** | — | **Incluido** (Navidad, Año Viejo, Carnaval, Halloween, San Valentín) |
 | **Foto propia PNG/JPG** | Incluido | Incluido |
 | **Viajes y Modo Valet** | — | **Incluido** |
