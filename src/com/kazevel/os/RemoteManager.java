@@ -174,9 +174,11 @@ final class RemoteManager {
 
                 prefs.setLastSyncTime(System.currentTimeMillis());
 
-                String estado = root.optString("estado", "ACTIVO").toUpperCase(Locale.ROOT);
+                String estado = root.optString("estado", "FREE").toUpperCase(Locale.ROOT);
+                String plan = root.optString("plan", "").toUpperCase(Locale.ROOT);
                 String cliente = root.optString("cliente", "");
                 prefs.setLicenseStatus(estado);
+                if (!plan.isEmpty()) prefs.setPlanTier(plan);
                 if (!cliente.isEmpty()) prefs.setClientName(cliente);
 
                 boolean uiChanged = false;

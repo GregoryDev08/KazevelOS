@@ -83,6 +83,7 @@ final class ControlCenterDialog {
     private final TextView hdrAmpPill;
     private final TextView hdrVolPill;
     private final TextView hdrDayNightPill;
+    private final TextView hdrTierPill;
 
     private int currentTab;
     private String searchQuery = "";
@@ -166,9 +167,14 @@ final class ControlCenterDialog {
             refreshHeaderPills();
             if (currentTab == 0) selectTab(0);
         });
-        quickStrip.addView(hdrAmpPill, lpMarginEnd(sp.px(6)));
-        quickStrip.addView(hdrVolPill, lpMarginEnd(sp.px(6)));
-        quickStrip.addView(hdrDayNightPill);
+        hdrTierPill = quickPill("FREE", 0xFFF59E0B, () -> TierManager.showProDialog(a, null, () -> {
+            refreshHeaderPills();
+            selectTab(currentTab);
+        }));
+        quickStrip.addView(hdrAmpPill, lpMarginEnd(sp.px(5)));
+        quickStrip.addView(hdrVolPill, lpMarginEnd(sp.px(5)));
+        quickStrip.addView(hdrDayNightPill, lpMarginEnd(sp.px(5)));
+        quickStrip.addView(hdrTierPill);
         LinearLayout.LayoutParams lpQs = new LinearLayout.LayoutParams(0, -2, 1f);
         lpQs.setMarginStart(sp.px(10));
         lpQs.setMarginEnd(sp.px(10));
@@ -325,6 +331,11 @@ final class ControlCenterDialog {
         hdrDayNightPill.setText(tl);
         hdrDayNightPill.setTextColor(LauncherPrefs.THEME_DAY.equals(tm) ? 0xFFFDE68A : Color.WHITE);
         hdrDayNightPill.setBackground(roundRect(0x28334155, 0x55F59E0B, sp.px(14)));
+
+        boolean pro = TierManager.isPro(a);
+        hdrTierPill.setText(pro ? "★ PRO" : "FREE");
+        hdrTierPill.setTextColor(pro ? 0xFF1A1200 : 0xFFFDE68A);
+        hdrTierPill.setBackground(roundRect(pro ? 0xFFF59E0B : 0x26F59E0B, 0xFFF59E0B, sp.px(14)));
     }
 
     private TextView quickPill(String label, int color, Runnable r) {
@@ -530,7 +541,7 @@ final class ControlCenterDialog {
         LinearLayout carBtns = new LinearLayout(a);
         carBtns.setOrientation(LinearLayout.HORIZONTAL);
         carBtns.setPadding(sp.px(8), 0, 0, 0);
-        addActionBtn(carBtns, "Auto / Foto", ACCENT, () -> { dialog.dismiss(); HomeDialogs.showCarPicker(a); });
+        addActionBtn(carBtns, "Garaje", ACCENT, () -> { dialog.dismiss(); HomeDialogs.showCarPicker(a); });
         addActionBtn(carBtns, "ZIP", 0xFF1E293B, () -> { dialog.dismiss(); HomeDialogs.showZipImporter(a); });
         carCard.addView(carBtns, new LinearLayout.LayoutParams(0, -2, 1f));
         bottomRow.addView(carCard, lpWeight(0.95f, sp.px(8)));
@@ -555,12 +566,23 @@ final class ControlCenterDialog {
     }
 
     private View buildCarouselCard(ThemeConfig.StyleInfo info, boolean selected, String mood, int w, int h) {
+        final boolean isProTheme = TierManager.isThemePro(info.id);
+        final boolean locked = isProTheme && !TierManager.isPro(a);
         FrameLayout card = new FrameLayout(a);
         card.setClickable(true);
         clipRound(card, sp.px(16));
-        card.setBackground(roundRect(0xFF0A111F, selected ? CYAN : 0x33FFFFFF, sp.px(16)));
+        card.setBackground(roundRect(0xFF0A111F, selected ? CYAN : (isProTheme ? 0x66F59E0B : 0x33FFFFFF), sp.px(16)));
         card.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            if (locked) {
+                TierManager.showProDialog(a, shortThemeName(info.name), () -> {
+                    prefs.setThemeStyle(info.id);
+                    a.reloadPackAndTheme();
+                    refreshHeaderPills();
+                    selectTab(0);
+                });
+                return;
+            }
             prefs.setThemeStyle(info.id);
             a.reloadPackAndTheme();
             selectTab(0);
@@ -579,6 +601,16 @@ final class ControlCenterDialog {
             iv.setImageResource(R.mipmap.ic_launcher);
         }
         card.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+
+        // Badge superior GRATIS / PRO
+        TextView tierBadge = txt(isProTheme ? (locked ? "★ PRO" : "PRO") : "GRATIS", 8.5f, true,
+                isProTheme ? 0xFF1A1200 : 0xFF04101A);
+        tierBadge.setPadding(sp.px(8), sp.px(3), sp.px(8), sp.px(3));
+        tierBadge.setBackground(roundRect(isProTheme ? 0xFFF59E0B : 0xFF10B981, Color.TRANSPARENT, sp.px(10)));
+        FrameLayout.LayoutParams lpTb = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+        lpTb.topMargin = sp.px(8);
+        lpTb.setMarginEnd(sp.px(8));
+        card.addView(tierBadge, lpTb);
 
         // Scrim degradado inferior para legibilidad limpia del nombre
         LinearLayout scrim = new LinearLayout(a);
@@ -674,7 +706,17 @@ final class ControlCenterDialog {
         SpeedometerView.Style[] all = SpeedometerView.Style.values();
         for (int i = 0; i < all.length; i++) {
             final SpeedometerView.Style st = all[i];
-            addChip(rStyles, shortNames[i], preview.style() == st, () -> {
+            final String sn = shortNames[i];
+            final boolean stLocked = TierManager.isGaugeStylePro(st) && !TierManager.isPro(a);
+            addChip(rStyles, sn + (stLocked ? " ★" : ""), preview.style() == st, () -> {
+                if (stLocked) {
+                    TierManager.showProDialog(a, "Velocímetro " + sn, () -> {
+                        preview.setStyle(st, true, true);
+                        a.reloadPackAndTheme();
+                        selectTab(1);
+                    });
+                    return;
+                }
                 preview.setStyle(st, true, true);
                 a.reloadPackAndTheme();
                 selectTab(1);
@@ -983,6 +1025,16 @@ final class ControlCenterDialog {
         tiles.addView(tileBtn(R.drawable.nv_phone, "Licencia y QR", 0xFF0E7490, () -> { dialog.dismiss(); SettingsDialog.showClassic(a, 4); }), lpWeight(1f, sp.px(8)));
         tiles.addView(tileBtn(R.drawable.nv_gear, "Ajustes Clásicos", 0xFF1E293B, () -> { dialog.dismiss(); SettingsDialog.showClassic(a, 0); }), lpWeight(1f, 0));
         contentHost.addView(tiles, lpCard());
+
+        LinearLayout planCard = card(TierManager.isPro(a) ? "★ Kazevel Pro activo" : "Plan Free · Actualiza a Kazevel Pro",
+                TierManager.isPro(a)
+                        ? "Todos los temas, velocímetros, Garaje Ecuador y variantes por fecha desbloqueados."
+                        : "Desbloquea los 6 temas Pro, 14+ modelos de autos, temporadas, Valet y voz neural opcional.");
+        LinearLayout rPlan = row();
+        addActionBtn(rPlan, TierManager.isPro(a) ? "Gestionar licencia" : "★ Activar Kazevel Pro", 0xFFF59E0B,
+                () -> TierManager.showProDialog(a, null, () -> { refreshHeaderPills(); selectTab(7); }));
+        planCard.addView(rPlan);
+        contentHost.addView(planCard, lpCard());
     }
 
     // ---------- Helpers UI ----------

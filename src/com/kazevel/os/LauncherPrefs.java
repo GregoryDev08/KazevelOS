@@ -734,11 +734,59 @@ final class LauncherPrefs {
     }
 
     String licenseStatus() {
-        return p.getString("license_status", "ACTIVO");
+        return p.getString("license_status", "FREE");
     }
 
     void setLicenseStatus(String status) {
         p.edit().putString("license_status", status).apply();
+    }
+
+    String planTier() {
+        return p.getString("plan_tier", "FREE");
+    }
+
+    void setPlanTier(String tier) {
+        p.edit().putString("plan_tier", tier == null ? "FREE" : tier).apply();
+    }
+
+    boolean proUnlocked() {
+        return p.getBoolean("pro_unlocked", false);
+    }
+
+    void setProUnlocked(boolean unlocked) {
+        p.edit().putBoolean("pro_unlocked", unlocked).apply();
+    }
+
+    boolean neuralVoiceOptIn() {
+        return p.getBoolean("neural_voice_opt_in", false);
+    }
+
+    void setNeuralVoiceOptIn(boolean on) {
+        p.edit().putBoolean("neural_voice_opt_in", on).apply();
+    }
+
+    String garageCarId() {
+        return p.getString("garage_car_id", GarageManager.DEFAULT_CAR_ID);
+    }
+
+    void setGarageCarId(String id) {
+        p.edit().putString("garage_car_id", (id == null || id.isEmpty()) ? GarageManager.DEFAULT_CAR_ID : id).apply();
+    }
+
+    boolean seasonalVariantsEnabled() {
+        return p.getBoolean("seasonal_variants_on", false);
+    }
+
+    void setSeasonalVariantsEnabled(boolean on) {
+        p.edit().putBoolean("seasonal_variants_on", on).apply();
+    }
+
+    int carTintColor() {
+        return p.getInt("car_tint_color", 0);
+    }
+
+    void setCarTintColor(int color) {
+        p.edit().putInt("car_tint_color", color).apply();
     }
 
     String clientName() {
