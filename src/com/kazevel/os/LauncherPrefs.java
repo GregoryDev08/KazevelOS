@@ -1069,6 +1069,15 @@ final class LauncherPrefs {
         p.edit().putString("road_atmosphere", atm).apply();
     }
 
+    /** Preset de Modular Grid 2.0: tesla_road, bento_map, clean_light o car_audio. */
+    String modularPreset() {
+        return p.getString("modular_grid_preset", "bento_map");
+    }
+
+    void setModularPreset(String preset) {
+        p.edit().putString("modular_grid_preset", preset).apply();
+    }
+
     String stockRadio() {
         return p.getString("radio_stock", "");
     }

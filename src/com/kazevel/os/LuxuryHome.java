@@ -401,7 +401,8 @@ final class LuxuryHome extends PctLayout implements ThemeOverlay {
 
     @Override
     public void setMusic(CharSequence title, CharSequence subtitle, Bitmap art, boolean playing) {
-        song.setText(title);
+        String clean = title != null ? title.toString().trim() : "";
+        song.setText(clean.isEmpty() || clean.equalsIgnoreCase("Not Provided") ? "Sin reproducción" : clean);
         artist.setText(subtitle);
         if (art != null) {
             cover.clearColorFilter();

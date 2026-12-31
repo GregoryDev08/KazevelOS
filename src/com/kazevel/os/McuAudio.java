@@ -78,6 +78,9 @@ final class McuAudio {
     private boolean systemBound;
     private int lastNonZeroVol = 10;
     private volatile boolean hardwareMuted;
+    private volatile Boolean localAmpState;
+    private volatile Boolean pendingAmpWrite;
+    private int lastGlobalAmpVal = -1;
     private volatile long lastLocalWriteMs;
     private volatile long lastHideBarMs;
     private volatile int lastLocalVol = -1;
@@ -166,7 +169,14 @@ final class McuAudio {
         @Override
         public void onServiceConnected(ComponentName name, IBinder service) {
             systemBinder = service;
-            Log.i(TAG, "ISystem conectado: amp=" + isExternalAmpOn());
+            Boolean pending = pendingAmpWrite;
+            if (pending != null) {
+                pendingAmpWrite = null;
+                boolean ok = transactExternalAmp(service, pending);
+                Log.i(TAG, "ISystem conectado: aplicado pendiente amp=" + (pending ? "ON" : "OFF") + " ok=" + ok);
+            } else {
+                Log.i(TAG, "ISystem conectado: amp=" + isExternalAmpOn());
+            }
         }
 
         @Override
@@ -269,44 +279,73 @@ final class McuAudio {
 
     // ---------- Amplificador de potencia externo ----------
 
-    boolean isExternalAmpOn() {
+    synchronized boolean isExternalAmpOn() {
+        int val = -1;
         try {
-            int val = Settings.Global.getInt(ctx.getContentResolver(), KEY_EXTERNAL_AMP, -1);
-            if (val >= 0) {
-                boolean on = val == 1;
-                new LauncherPrefs(ctx).setExternalAmpCached(on);
-                return on;
-            }
+            val = Settings.Global.getInt(ctx.getContentResolver(), KEY_EXTERNAL_AMP, -1);
         } catch (Exception ignored) { }
-        return new LauncherPrefs(ctx).externalAmpCached();
+
+        if (localAmpState == null) {
+            boolean init = (val >= 0) ? (val == 1) : new LauncherPrefs(ctx).externalAmpCached();
+            localAmpState = init;
+            lastGlobalAmpVal = val;
+            return init;
+        }
+        // Si otra app (p. ej. Configuraciones -> Configuracion del coche) cambio external_amp_switch, sincroniza
+        if (val >= 0 && val != lastGlobalAmpVal) {
+            lastGlobalAmpVal = val;
+            localAmpState = (val == 1);
+            new LauncherPrefs(ctx).setExternalAmpCached(localAmpState);
+        }
+        return localAmpState;
+    }
+
+    private boolean transactExternalAmp(IBinder sys, boolean on) {
+        if (sys == null || !sys.isBinderAlive()) return false;
+        Parcel data = Parcel.obtain(), reply = Parcel.obtain();
+        try {
+            data.writeInterfaceToken(DESC_ISYSTEM);
+            data.writeInt(on ? 1 : 0);
+            sys.transact(TX_SET_EXTERNAL_AMP, data, reply, 0);
+            reply.readException();
+            return true;
+        } catch (Exception e) {
+            Log.w(TAG, "setExternalPowerAmplifier(" + on + ") fallo", e);
+            return false;
+        } finally {
+            data.recycle();
+            reply.recycle();
+        }
     }
 
     synchronized boolean setExternalAmp(boolean on) {
-        bindIfNeeded();
-        boolean ok = false;
-        IBinder sys = systemBinder;
-        if (sys != null && sys.isBinderAlive()) {
-            Parcel data = Parcel.obtain(), reply = Parcel.obtain();
-            try {
-                data.writeInterfaceToken(DESC_ISYSTEM);
-                data.writeInt(on ? 1 : 0);
-                sys.transact(TX_SET_EXTERNAL_AMP, data, reply, 0);
-                reply.readException();
-                ok = true;
-            } catch (Exception e) {
-                Log.w(TAG, "setExternalPowerAmplifier fallo", e);
-            } finally {
-                data.recycle();
-                reply.recycle();
-            }
-        }
-        try {
-            Settings.Global.putInt(ctx.getContentResolver(), KEY_EXTERNAL_AMP, on ? 1 : 0);
-            ok = true;
-        } catch (Exception ignored) { }
+        // Actualiza estado local primero para que pulsaciones consecutivas no lean un valor viejo de Settings.Global
+        localAmpState = on;
         new LauncherPrefs(ctx).setExternalAmpCached(on);
-        Log.i(TAG, "Amplificador externo -> " + (on ? "ON" : "OFF") + " (ok=" + ok + ")");
-        return ok;
+
+        bindIfNeeded();
+        boolean binderOk = transactExternalAmp(systemBinder, on);
+        if (!binderOk) {
+            pendingAmpWrite = on;
+        } else {
+            pendingAmpWrite = null;
+        }
+
+        // Al encender, asegura limpiar CAR_AMP_MUTE(108) en el DSP/MCU por si quedo silenciado al apagar
+        if (on && audioBinder != null && audioBinder.isBinderAlive()) {
+            setIAudioParam(PARAM_CAR_AMP_MUTE, 0);
+        }
+
+        boolean globalOk = false;
+        try {
+            globalOk = Settings.Global.putInt(ctx.getContentResolver(), KEY_EXTERNAL_AMP, on ? 1 : 0);
+            if (globalOk) lastGlobalAmpVal = on ? 1 : 0;
+        } catch (Exception e) {
+            Log.d(TAG, "Settings.Global external_amp_switch requiere WRITE_SECURE_SETTINGS");
+        }
+        Log.i(TAG, "Amplificador externo -> " + (on ? "ON" : "OFF")
+                + " (binderOk=" + binderOk + ", globalOk=" + globalOk + ")");
+        return binderOk || globalOk;
     }
 
     synchronized boolean toggleExternalAmp() {

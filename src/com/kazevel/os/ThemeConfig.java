@@ -70,8 +70,8 @@ final class ThemeConfig {
                     "Estilo todoterreno negro mate y naranja: altitud, brújula y coordenadas GPS, odometría y combustible."),
             new StyleInfo(STYLE_JDM, "JDM Midnight Street",
                     "Autopista nocturna japonesa con 3 relojes analógicos estilo Defi: velocidad, combustible y rendimiento."),
-            new StyleInfo(STYLE_MODULAR, "Modular Adaptive Glass (Beta)",
-                    "Tema adaptable a cualquier pantalla con módulos movibles/redimensionables y base multiventana para Waze/Maps.")
+            new StyleInfo(STYLE_MODULAR, "Modular Grid 2.0",
+                    "Rejilla adaptable con 4 diseños listos en 1 toque: Tesla Road, Bento Map, Clean Light y Car Audio.")
     };
 
     final String styleId;
