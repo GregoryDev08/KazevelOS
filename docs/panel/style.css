@@ -738,6 +738,60 @@ textarea:focus,
 .badge-red    { background: var(--accent-rose-soft);    color: #fda4af;               border: 1px solid rgba(244, 63, 94, 0.3); }
 .badge-sky    { background: var(--accent-sky-soft);     color: var(--accent-sky);     border: 1px solid rgba(56, 189, 248, 0.3); }
 .badge-purple { background: var(--accent-purple-soft);  color: #d8b4fe;               border: 1px solid rgba(168, 85, 247, 0.3); }
+.badge-gold   { background: rgba(245, 158, 11, 0.22); color: #fcd34d;               border: 1px solid rgba(245, 158, 11, 0.5); }
+
+/* ============================================================================
+   CÓDIGOS PRO GENERADOR
+   ============================================================================ */
+.codes-gen-card {
+  margin-bottom: 16px;
+}
+
+.codes-generator-grid {
+  display: grid;
+  grid-template-columns: 0.7fr 1.2fr 1fr 1.3fr 1fr;
+  gap: 12px;
+  align-items: end;
+}
+
+.codes-generator-grid .form-group {
+  margin-bottom: 0;
+}
+
+.generated-box {
+  margin-top: 16px;
+  padding: 14px;
+  background: rgba(0, 229, 255, 0.06);
+  border: 1px solid rgba(0, 229, 255, 0.32);
+  border-radius: var(--radius-md);
+}
+
+.generated-box-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.generated-codes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.generated-code-chip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--bg-base);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
 
 .action-group {
   display: inline-flex;
@@ -893,7 +947,8 @@ textarea:focus,
   }
   .dashboard-grid,
   .bottom-grid,
-  .deploy-layout {
+  .deploy-layout,
+  .codes-generator-grid {
     grid-template-columns: 1fr;
   }
 }

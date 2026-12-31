@@ -13,6 +13,8 @@ const state = {
   token: sessionStorage.getItem(SESSION_TOKEN_KEY) || "",
   dispositivos: [],
   releases: [],
+  codigos: [],
+  lastGenerated: [],
   logs: [],
   serverTime: "",
   charts: {
@@ -89,6 +91,19 @@ function bindEvents() {
     document.getElementById(id).addEventListener("input", renderReleasesTable);
     document.getElementById(id).addEventListener("change", renderReleasesTable);
   });
+
+  // Filtros & Acciones Códigos Pro
+  const genForm = document.getElementById("form-generate-codes");
+  if (genForm) genForm.addEventListener("submit", handleGenerateCodes);
+  const fCodeSearch = document.getElementById("filter-code-search");
+  const fCodeStatus = document.getElementById("filter-code-status");
+  if (fCodeSearch) fCodeSearch.addEventListener("input", renderCodesView);
+  if (fCodeStatus) fCodeStatus.addEventListener("change", renderCodesView);
+
+  const codesTbody = document.getElementById("codes-tbody");
+  if (codesTbody) codesTbody.addEventListener("click", handleCodeActionClick);
+  const genList = document.getElementById("generated-codes-list");
+  if (genList) genList.addEventListener("click", handleCodeActionClick);
 
   // Filtros & Acciones Logs
   document.getElementById("filter-log-search").addEventListener("input", renderLogsTable);
@@ -218,6 +233,7 @@ function switchView(viewName) {
     dashboard: ["Dashboard General", "Resumen en tiempo real de unidades, licencias y versiones"],
     devices:   ["Dispositivos y Clientes", "Administra radios registrados, licencias, ediciones y packs gráficos"],
     releases:  ["Actualizaciones (Releases APK)", "Publica, pausa o edita compilaciones por cada edición de cliente"],
+    codes:     ["Códigos Pro de un solo uso", "Genera, entrega por WhatsApp y revoca activaciones vinculadas por equipo"],
     deploy:    ["Asignar OTA y Mensajes", "Despliega una edición o envía un mensaje a dispositivos seleccionados"],
     logs:      ["Auditoría y Logs", "Historial en vivo de conexiones desde los vehículos y cambios web"]
   };
@@ -255,17 +271,22 @@ async function loadDashboardData(silent) {
 function applyServerState(data) {
   state.dispositivos = data.dispositivos || [];
   state.releases = data.releases || [];
+  state.codigos = data.codigos || [];
   state.logs = data.logs || [];
   state.serverTime = data.server_time || "";
 
+  const availCodes = state.codigos.filter(c => c.estado === "DISPONIBLE").length;
   document.getElementById("badge-devices-count").textContent = state.dispositivos.length;
   document.getElementById("badge-releases-count").textContent = state.releases.length;
+  const codesBadge = document.getElementById("badge-codes-count");
+  if (codesBadge) codesBadge.textContent = availCodes;
   document.getElementById("last-sync-time").textContent = "Sincronizado: " + (state.serverTime || "Ahora");
 
   populateEditionSelectors();
   renderDashboard();
   renderDevicesTable();
   renderReleasesTable();
+  renderCodesView();
   renderDeployChecklist();
   renderLogsTable();
 }
@@ -316,6 +337,7 @@ function renderDashboard() {
   const rels = state.releases;
 
   const activeDevs = devs.filter(d => d.estado_licencia === "ACTIVO").length;
+  const proDevs = devs.filter(d => ["PRO", "PREMIUM", "VIP"].includes(String(d.plan || "").toUpperCase())).length;
   const restrictedDevs = devs.filter(d => d.estado_licencia !== "ACTIVO").length;
   const unassignedDevs = devs.filter(d => !d.edicion || d.edicion === "SIN_ASIGNAR").length;
   const activeRels = rels.filter(r => r.estado === "ACTIVA").length;
@@ -324,7 +346,7 @@ function renderDashboard() {
   const distinctEds = new Set(rels.filter(r => r.estado === "ACTIVA").map(r => r.edicion)).size;
 
   document.getElementById("kpi-total-devices").textContent = devs.length;
-  document.getElementById("kpi-active-devices").textContent = `${activeDevs} activos`;
+  document.getElementById("kpi-active-devices").textContent = `${activeDevs} activos · ${proDevs} Pro`;
   document.getElementById("kpi-restricted-devices").textContent = restrictedDevs;
   document.getElementById("kpi-unassigned-devices").textContent = `${unassignedDevs} sin edición`;
   document.getElementById("kpi-active-releases").textContent = activeRels;
@@ -470,7 +492,10 @@ function renderDevicesTable() {
         <strong>${escapeHtml(d.cliente || "Sin asignar")}</strong>
         <span class="sub-text">${escapeHtml(d.vehiculo || "Vehículo no especificado")} ${d.telefono ? "· " + escapeHtml(d.telefono) : ""}</span>
       </td>
-      <td>${renderLicenseBadge(d.estado_licencia)}</td>
+      <td>
+        ${renderLicenseBadge(d.estado_licencia)}
+        <div style="margin-top:4px">${renderPlanBadge(d.plan)}</div>
+      </td>
       <td>
         <span class="badge ${d.edicion === "SIN_ASIGNAR" ? "badge-red" : "badge-sky"}">${escapeHtml(d.edicion)}</span>
       </td>
@@ -504,6 +529,7 @@ function openDeviceModal(deviceId) {
     document.getElementById("dev-vehiculo").value = "";
     document.getElementById("dev-telefono").value = "";
     document.getElementById("dev-licencia").value = "ACTIVO";
+    document.getElementById("dev-plan").value = "FREE";
     document.getElementById("dev-canal").value = "STABLE";
     document.getElementById("dev-edicion-select").value = "SIN_ASIGNAR";
     document.getElementById("dev-pack-url").value = "";
@@ -519,6 +545,7 @@ function openDeviceModal(deviceId) {
     document.getElementById("dev-vehiculo").value = dev.vehiculo;
     document.getElementById("dev-telefono").value = dev.telefono;
     document.getElementById("dev-licencia").value = dev.estado_licencia;
+    document.getElementById("dev-plan").value = ["PRO", "VIP"].includes(String(dev.plan || "").toUpperCase()) ? String(dev.plan).toUpperCase() : "FREE";
     document.getElementById("dev-canal").value = dev.canal_ota;
     const sel = document.getElementById("dev-edicion-select");
     if (Array.from(sel.options).some(o => o.value === dev.edicion)) {
@@ -549,6 +576,7 @@ async function handleSaveDevice(e) {
       vehiculo: document.getElementById("dev-vehiculo").value.trim(),
       telefono: document.getElementById("dev-telefono").value.trim(),
       estado_licencia: document.getElementById("dev-licencia").value,
+      plan: document.getElementById("dev-plan").value,
       edicion: customEd || selectedEd || "SIN_ASIGNAR",
       canal_ota: document.getElementById("dev-canal").value,
       pack_url: document.getElementById("dev-pack-url").value.trim(),
@@ -918,6 +946,218 @@ async function handleClearLogs() {
   } catch (err) {
     showToast(err.message, true);
   }
+}
+
+// ============================================================================
+// CÓDIGOS PRO DE UN SOLO USO
+// ============================================================================
+function renderCodesView() {
+  const tbody = document.getElementById("codes-tbody");
+  if (!tbody) return;
+
+  const codes = state.codigos || [];
+  const avail = codes.filter(c => c.estado === "DISPONIBLE").length;
+  const used = codes.filter(c => c.estado === "USADO").length;
+  const revoked = codes.filter(c => c.estado === "REVOCADO").length;
+
+  document.getElementById("kpi-codes-available").textContent = avail;
+  document.getElementById("kpi-codes-used").textContent = used;
+  document.getElementById("kpi-codes-revoked").textContent = revoked;
+  document.getElementById("kpi-codes-total").textContent = codes.length;
+
+  const q = (document.getElementById("filter-code-search").value || "").trim().toLowerCase();
+  const fSt = document.getElementById("filter-code-status").value || "";
+
+  const filtered = codes.filter(c => {
+    if (fSt && c.estado !== fSt) return false;
+    if (q) {
+      const hay = `${c.codigo} ${c.estado} ${c.device_id} ${c.cliente} ${c.notas} ${c.expira_en}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" class="sub-text">No hay códigos Pro registrados con esos filtros.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(c => {
+    const devLine = c.device_id
+      ? `<span class="mono-id">${escapeHtml(c.device_id)}</span>`
+      : `<span class="sub-text">Sin vincular</span>`;
+    const cliLine = c.cliente ? `<span class="sub-text">${escapeHtml(c.cliente)}</span>` : "";
+    const vigLine = c.expira_en
+      ? `<strong>Hasta ${escapeHtml(c.expira_en)}</strong>`
+      : `<span class="text-emerald">Permanente</span>`;
+    const dateSub = c.usado_en
+      ? `<span class="sub-text">Usado: ${escapeHtml(c.usado_en)}</span>`
+      : `<span class="sub-text">Creado: ${escapeHtml(c.creado_en || "—")}</span>`;
+
+    const revokeBtn = c.estado !== "REVOCADO"
+      ? `<button type="button" class="btn btn-secondary btn-sm" data-code-action="revoke" data-code="${escapeHtml(c.codigo)}">Revocar</button>`
+      : "";
+
+    return `
+      <tr>
+        <td>
+          <span class="mono-id">${escapeHtml(c.codigo)}</span>
+          <span class="sub-text">${escapeHtml(c.plan || "PRO")}</span>
+        </td>
+        <td>${renderCodeStatusBadge(c.estado)}</td>
+        <td>${devLine}${cliLine}</td>
+        <td>${vigLine}${dateSub}</td>
+        <td><span class="sub-text">${escapeHtml(c.notas || "—")}</span></td>
+        <td class="text-right">
+          <div class="action-group">
+            <button type="button" class="btn btn-secondary btn-sm" data-code-action="copy" data-code="${escapeHtml(c.codigo)}" title="Copiar código">📋</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-code-action="wa" data-code="${escapeHtml(c.codigo)}" data-cliente="${escapeHtml(c.cliente || "")}" data-expira="${escapeHtml(c.expira_en || "")}" title="Copiar mensaje de WhatsApp">💬</button>
+            ${revokeBtn}
+            <button type="button" class="btn btn-danger btn-sm" data-code-action="delete" data-code="${escapeHtml(c.codigo)}" title="Eliminar código">✕</button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function renderGeneratedCodesBox(list) {
+  const box = document.getElementById("generated-codes-box");
+  const listEl = document.getElementById("generated-codes-list");
+  if (!box || !listEl) return;
+  if (!list || list.length === 0) {
+    box.classList.add("hidden");
+    listEl.innerHTML = "";
+    return;
+  }
+  box.classList.remove("hidden");
+  listEl.innerHTML = list.map(c => `
+    <div class="generated-code-chip">
+      <div>
+        <span class="mono-id">${escapeHtml(c.codigo)}</span>
+        <span class="sub-text">${c.expira_en ? "Vence: " + escapeHtml(c.expira_en) : "Permanente"}${c.cliente ? " · " + escapeHtml(c.cliente) : ""}</span>
+      </div>
+      <div class="action-group">
+        <button type="button" class="btn btn-secondary btn-sm" data-code-action="copy" data-code="${escapeHtml(c.codigo)}">📋 Copiar</button>
+        <button type="button" class="btn btn-primary btn-sm" data-code-action="wa" data-code="${escapeHtml(c.codigo)}" data-cliente="${escapeHtml(c.cliente || "")}" data-expira="${escapeHtml(c.expira_en || "")}">💬 WhatsApp</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+async function handleGenerateCodes(e) {
+  e.preventDefault();
+  const btn = document.getElementById("btn-generate-codes");
+  const payload = {
+    action: "generate_codes",
+    cantidad: parseInt(document.getElementById("gen-code-count").value || "1", 10) || 1,
+    plan: "PRO",
+    cliente: document.getElementById("gen-code-client").value.trim(),
+    dias_vigencia: parseInt(document.getElementById("gen-code-days").value || "0", 10) || 0,
+    notas: document.getElementById("gen-code-notes").value.trim()
+  };
+
+  btn.disabled = true;
+  btn.querySelector("span").textContent = "Generando...";
+  try {
+    const data = await apiRequest(payload);
+    state.lastGenerated = data.generated || [];
+    applyServerState(data);
+    renderGeneratedCodesBox(state.lastGenerated);
+    document.getElementById("gen-code-client").value = "";
+    document.getElementById("gen-code-notes").value = "";
+    showToast(`${state.lastGenerated.length} código(s) Pro generado(s)`);
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.querySelector("span").textContent = "+ Generar código(s) Pro";
+  }
+}
+
+function handleCodeActionClick(e) {
+  const btn = e.target.closest("[data-code-action]");
+  if (!btn) return;
+  const action = btn.dataset.codeAction;
+  const code = btn.dataset.code || "";
+  if (action === "copy") copyCodeText(code);
+  else if (action === "wa") copyWhatsAppSnippet(code, btn.dataset.cliente || "", btn.dataset.expira || "");
+  else if (action === "revoke") handleRevokeCode(code);
+  else if (action === "delete") handleDeleteCode(code);
+}
+
+async function handleRevokeCode(codigo) {
+  if (!confirm(`¿Revocar el código ${codigo}? Si está activo en un vehículo, volverá al plan FREE al sincronizar.`)) return;
+  try {
+    const data = await apiRequest({ action: "revoke_code", codigo: codigo, downgrade_device: true });
+    applyServerState(data);
+    showToast(`Código ${codigo} revocado`);
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+async function handleDeleteCode(codigo) {
+  if (!confirm(`¿Eliminar permanentemente el código ${codigo}? Si está usado, el equipo vinculado volverá a FREE.`)) return;
+  try {
+    const data = await apiRequest({ action: "delete_code", codigo: codigo });
+    applyServerState(data);
+    showToast(`Código ${codigo} eliminado`);
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+function copyTextToClipboard(text, okMsg) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text)
+      .then(() => showToast(okMsg))
+      .catch(() => fallbackCopyText(text, okMsg));
+  } else {
+    fallbackCopyText(text, okMsg);
+  }
+}
+
+function fallbackCopyText(text, okMsg) {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try {
+    document.execCommand("copy");
+    showToast(okMsg);
+  } catch (_) {
+    showToast("No se pudo copiar automáticamente", true);
+  } finally {
+    ta.remove();
+  }
+}
+
+function copyCodeText(codigo) {
+  copyTextToClipboard(codigo, `Código copiado: ${codigo}`);
+}
+
+function copyWhatsAppSnippet(codigo, cliente, expira) {
+  const saludo = cliente ? `Hola ${cliente}, ` : "Hola, ";
+  const vig = expira ? `Vigencia hasta: ${expira}.` : "Licencia permanente para tu vehículo.";
+  const msg = `${saludo}aquí tienes tu código único de activación de *Kazevel Pro*:\n\n🔑 *${codigo}*\n\n${vig}\nPara activarlo: conecta tu radio a Wi-Fi, abre *Centro de Control → Activar Kazevel Pro*, pega este código y presiona *Activar código*. (Válido para 1 solo equipo.)`;
+  copyTextToClipboard(msg, "Mensaje de WhatsApp copiado");
+}
+
+function renderCodeStatusBadge(status) {
+  if (status === "DISPONIBLE") return `<span class="badge badge-green">DISPONIBLE</span>`;
+  if (status === "USADO") return `<span class="badge badge-amber">USADO</span>`;
+  return `<span class="badge badge-red">${escapeHtml(status || "REVOCADO")}</span>`;
+}
+
+function renderPlanBadge(plan) {
+  const p = String(plan || "FREE").toUpperCase();
+  if (p === "PRO" || p === "PREMIUM" || p === "VIP") {
+    return `<span class="badge badge-gold">★ ${escapeHtml(p)}</span>`;
+  }
+  return `<span class="badge badge-sky">FREE</span>`;
 }
 
 // ============================================================================

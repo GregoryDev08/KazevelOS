@@ -104,6 +104,11 @@
           <span>Actualizaciones (APK)</span>
           <span id="badge-releases-count" class="nav-pill">0</span>
         </button>
+        <button class="nav-item" data-view="codes">
+          <span class="nav-icon">🔑</span>
+          <span>Códigos Pro</span>
+          <span id="badge-codes-count" class="nav-pill">0</span>
+        </button>
         <button class="nav-item" data-view="deploy">
           <span class="nav-icon">🎯</span>
           <span>Asignar OTA / Mensajes</span>
@@ -317,6 +322,102 @@
       </section>
 
       <!-- =================================================================== -->
+      <!-- VISTA 3.5: CÓDIGOS PRO DE UN SOLO USO                               -->
+      <!-- =================================================================== -->
+      <section id="view-codes" class="view-section hidden">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">DISPONIBLES</div>
+            <div id="kpi-codes-available" class="kpi-value text-emerald">0</div>
+            <div class="kpi-meta">Listos para entregar</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">USADOS / ACTIVOS</div>
+            <div id="kpi-codes-used" class="kpi-value text-amber">0</div>
+            <div class="kpi-meta">Vinculados a un equipo</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">REVOCADOS</div>
+            <div id="kpi-codes-revoked" class="kpi-value">0</div>
+            <div class="kpi-meta">Bloqueados / anulados</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">TOTAL EMITIDOS</div>
+            <div id="kpi-codes-total" class="kpi-value text-sky">0</div>
+            <div class="kpi-meta">Historial en pestaña Codigos</div>
+          </div>
+        </div>
+
+        <div class="panel-card codes-gen-card">
+          <div class="panel-header">
+            <h3>Generar códigos Kazevel Pro de un solo uso</h3>
+            <span class="panel-badge">Formato KZV-XXXX-XXXX</span>
+          </div>
+          <form id="form-generate-codes" class="codes-generator-grid">
+            <div class="form-group">
+              <label for="gen-code-count">Cantidad (1–20)</label>
+              <input type="number" id="gen-code-count" min="1" max="20" value="1" required />
+            </div>
+            <div class="form-group">
+              <label for="gen-code-client">Cliente (opcional)</label>
+              <input type="text" id="gen-code-client" placeholder="Ej. Juan Pérez" />
+            </div>
+            <div class="form-group">
+              <label for="gen-code-days">Vigencia en días (0 = Permanente)</label>
+              <input type="number" id="gen-code-days" min="0" max="3650" value="0" />
+            </div>
+            <div class="form-group">
+              <label for="gen-code-notes">Notas (opcional)</label>
+              <input type="text" id="gen-code-notes" placeholder="Ej. Pago transferencia #123" />
+            </div>
+            <div class="form-group codes-gen-submit">
+              <button type="submit" id="btn-generate-codes" class="btn btn-primary btn-block">
+                <span>+ Generar código(s) Pro</span>
+              </button>
+            </div>
+          </form>
+
+          <div id="generated-codes-box" class="generated-box hidden">
+            <div class="generated-box-header">
+              <strong>✓ Códigos recién generados</strong>
+              <span class="sub-text">Cada código funciona una sola vez y queda vinculado al equipo que lo active.</span>
+            </div>
+            <div id="generated-codes-list" class="generated-codes-list"></div>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="search-box">
+            <input type="text" id="filter-code-search" placeholder="Buscar por código, cliente, ID radio o notas..." />
+          </div>
+          <select id="filter-code-status" class="select-control">
+            <option value="">Todos los estados</option>
+            <option value="DISPONIBLE">DISPONIBLE</option>
+            <option value="USADO">USADO</option>
+            <option value="REVOCADO">REVOCADO</option>
+          </select>
+        </div>
+
+        <div class="panel-card">
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Código</th>
+                  <th>Estado</th>
+                  <th>Dispositivo / Cliente</th>
+                  <th>Vigencia / Fechas</th>
+                  <th>Notas</th>
+                  <th class="text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="codes-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
       <!-- VISTA 4: ASIGNAR ACTUALIZACIÓN O MENSAJE A DISPOSITIVO              -->
       <!-- =================================================================== -->
       <section id="view-deploy" class="view-section hidden">
@@ -439,6 +540,7 @@
             <label for="dev-telefono">Teléfono / WhatsApp</label>
             <input type="text" id="dev-telefono" placeholder="Ej. 0999773926" />
           </div>
+        <div class="form-grid-2">
           <div class="form-group">
             <label for="dev-licencia">Estado de Licencia</label>
             <select id="dev-licencia" class="select-control full-width">
@@ -448,12 +550,20 @@
             </select>
           </div>
           <div class="form-group">
-            <label for="dev-canal">Canal OTA</label>
-            <select id="dev-canal" class="select-control full-width">
-              <option value="STABLE">STABLE</option>
-              <option value="BETA">BETA</option>
+            <label for="dev-plan">Plan Kazevel</label>
+            <select id="dev-plan" class="select-control full-width">
+              <option value="FREE">FREE</option>
+              <option value="PRO">PRO ★</option>
+              <option value="VIP">VIP ★</option>
             </select>
           </div>
+        </div>
+        <div class="form-group">
+          <label for="dev-canal">Canal OTA</label>
+          <select id="dev-canal" class="select-control full-width">
+            <option value="STABLE">STABLE</option>
+            <option value="BETA">BETA</option>
+          </select>
         </div>
 
         <div class="form-group">
