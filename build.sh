@@ -210,7 +210,7 @@ if [ "$EDITION" = "safe" ]; then
     MANIFEST_FILE=build/AndroidManifest.safe.xml
     python -c 'import re
 src = open("AndroidManifest.xml", "r", encoding="utf-8").read()
-src = re.sub(r"\s*<uses-permission\s+android:name=\"android\.permission\.(REQUEST_INSTALL_PACKAGES|RECORD_AUDIO)\"\s*/>", "", src)
+src = re.sub(r"\s*<uses-permission\s+android:name=\"android\.permission\.(REQUEST_INSTALL_PACKAGES|RECORD_AUDIO|WRITE_SECURE_SETTINGS)\"\s*/>", "", src)
 src = re.sub(r"\s*<service\s+android:name=\"\.(NavAccessibilityService|MediaListener)\".*?</service>", "", src, flags=re.DOTALL)
 open("'"$MANIFEST_FILE"'", "w", encoding="utf-8").write(src)
 print("Manifiesto Safe generado (sin Accesibilidad, MediaListener, RECORD_AUDIO ni REQUEST_INSTALL_PACKAGES)")
