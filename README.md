@@ -43,10 +43,13 @@
 
 ## Novedades destacadas
 
-- **APK ultraligero (~4–5 MB):** motor de voz neural completamente opcional para instalar al instante en cualquier radio Android.
-- **Sound Stage Pro 1:1 (Car Audio):** chasis 3D fotorealista en dos estéticas — **Open Show (Cyan/Magenta)** y **SPL Carbon (Red/Lime)** — con perilla cromada, espectro VU en vivo y control real del amplificador.
-- **Centro de Control v3:** carrusel visual deslizable con miniaturas reales de los 10 temas (cero muros de texto), cabecera con toggles rápidos y probador en vivo de velocímetro.
-- **Garaje Ecuador bajo demanda:** viene con el auto neutro **Kazevel Concept** de fábrica. **Todos los modelos**, **8 colores de pintura automotriz HSV** y **luces volumétricas reales** son gratis (~35 KB c/u); tu auto elegido también aparece en **Highway Motion**. Solo las variantes automáticas por fecha requieren Kazevel Pro.
+- **APK ultraligero (~4 MB):** motor de voz neural completamente opcional para instalar al instante en cualquier radio, tablet o celular Android.
+- **Kazevel Navegador Pro:** interfaz estilo Waze/Google Maps con **5 estilos** (*Auto, Noche, Día, Satélite y Vector Offline*), hasta **3 rutas alternativas**, guía por voz, reportes viales y descarga offline por **países (.map)**, **ciudades** o **radio marcado en el mapa**.
+- **Combustible inteligente y OBD-II Pro:** motor adaptativo que aprende tu consumo real (`km/gal`) con cada tanqueada, escáner **ELM327 en vivo** con alertas preventivas (`°C`, batería, DTC) y cronómetro deportivo **`0–100 / ¼M`**.
+- **Video + Waze, Rastreo y Filtro Nocturno:** reproductor de video local con memoria dentro de *Modular* y *Split-Drive*, rastreo GPS remoto opcional con **geocerca y Modo Robo**, y oscurecimiento nocturno anti-encandilamiento.
+- **Mi Celular tipo smartphone real:** centro interactivo con controles rápidos (`Linterna`, `No Molestar`, `Timbre`, `Buscar`), favoritos, llamada activa y respuestas rápidas.
+- **Sound Stage Pro 1:1 y Centro de Control v3:** chasis 3D (*Open Show* y *SPL Carbon*), carrusel visual de los 10 temas y configuración unificada.
+- **Garaje Ecuador bajo demanda:** todos los modelos (~35 KB c/u), 8 colores de pintura HSV, luces dinámicas y **tu propia foto** dentro de *Mi Garaje*. Solo las variantes automáticas por fecha requieren Kazevel Pro.
 
 ---
 
@@ -83,8 +86,8 @@ Abre en **horizontal por defecto** y en *Centro de Control → Pantalla* puedes 
   <img src="brand/kazevel_ecosystem_hero.webp" alt="Ecosistema Kazevel OS y Kazevel Air" width="100%" />
 </p>
 
-- **Kazevel OS** (Radio / Tablet / Celular): pantalla completa inmersiva, navegación integrada (Waze / Google Maps), Barra *Liquid Glass*, reloj con cronómetro y temporizador, recordatorios de mantenimiento y actualizaciones automáticas.
-- **Kazevel Air** (Celular Android): dial táctil de volumen, fuentes `BT / USB / FM`, tarjeta remota de Car Audio, auto estacionado, widgets de inicio y alarma Bluetooth opcional (**desactivada de fábrica**).
+- **Kazevel OS** (Radio / Tablet / Celular): pantalla completa inmersiva, **Kazevel Navegador Pro** con mapas offline multi-país y por radio, *Video + Waze*, **OBD-II Pro**, cronómetro `0–100 / ¼M`, filtro nocturno, *Liquid Glass* con *Recientes*, rastreo/geocerca opcional y actualizaciones OTA con barra de progreso.
+- **Kazevel Air v2.0** (Celular Android): barra flotante *Isla con Luz* + botón central radial **`+`** personalizable, **Mi Garaje** (foto propia + catálogo Ecuador), **rendimiento real adaptativo** con gráfica y reporte mensual, **compartir al auto** (`Kazevel Map`, `Casa`/`Trabajo`), auto estacionado con widget renovado y alarma Bluetooth opcional (**desactivada de fábrica**).
 
 ---
 
