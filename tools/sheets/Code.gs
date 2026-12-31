@@ -27,6 +27,9 @@ function doGet(e) {
   if (action === "redeem") {
     return handleRedeemCode_(params);
   }
+  if (action === "track_ping" || action === "track_register" || action === "track_status" || action === "track_cmd") {
+    return handleTrackingAction_(action, params);
+  }
   if (action && action.startsWith("admin_")) {
     return handleAdminAction_(params);
   }
@@ -49,6 +52,9 @@ function doPost(e) {
   }
   if (action === "redeem") {
     return handleRedeemCode_(params);
+  }
+  if (action === "track_ping" || action === "track_register" || action === "track_status" || action === "track_cmd") {
+    return handleTrackingAction_(action, params);
   }
   if (action && action !== "sync") {
     return handleAdminAction_(params);
@@ -1067,6 +1073,125 @@ function downgradeDeviceById_(shDev, deviceId, expectedCode) {
       if (map["pro_expira"] !== undefined) shDev.getRange(i + 2, map["pro_expira"] + 1).setValue("");
     }
     break;
+  }
+}
+
+function handleTrackingAction_(action, p) {
+  const deviceId = String(p.id || p.device_id || "").trim().toUpperCase();
+  if (!deviceId) return jsonResponse_({ ok: false, error: "Falta device_id." });
+  const nowStr = Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd HH:mm:ss");
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sh = ensureSheet_(ss, "Rastreo", [
+      "device_id", "pin_hash", "estado_robo", "lat", "lon",
+      "velocidad", "encendido", "mensaje_alerta", "comando_pendiente", "ultimo_ping",
+      "ultimo_evento", "evento_ts"
+    ]);
+    ensureColumn_(sh, "ultimo_evento");
+    ensureColumn_(sh, "evento_ts");
+    const map = getHeaderMap_(sh);
+    const totalCols = Math.max(sh.getLastColumn(), Object.keys(map).length);
+    const last = sh.getLastRow();
+    let rowIdx = -1;
+    let row = null;
+    if (last >= 2) {
+      const vals = sh.getRange(2, 1, last - 1, totalCols).getValues();
+      for (let i = 0; i < vals.length; i++) {
+        if (String(vals[i][map["device_id"]] || "").trim().toUpperCase() === deviceId) {
+          rowIdx = i + 2;
+          row = vals[i];
+          break;
+        }
+      }
+    }
+
+    if (action === "track_register") {
+      const pinHash = String(p.pin_hash || "").trim().toLowerCase();
+      if (!pinHash) return jsonResponse_({ ok: false, error: "Falta pin_hash." });
+      if (rowIdx === -1) {
+        rowIdx = findFirstEmptyRow_(sh, map["device_id"] + 1);
+        row = new Array(totalCols).fill("");
+        row[map["device_id"]] = deviceId;
+        row[map["estado_robo"]] = "NORMAL";
+      }
+      row[map["pin_hash"]] = pinHash;
+      row[map["ultimo_ping"]] = nowStr;
+      sh.getRange(rowIdx, 1, 1, totalCols).setValues([row]);
+      return jsonResponse_({ ok: true, registered: true, device_id: deviceId });
+    }
+
+    if (action === "track_ping") {
+      if (rowIdx === -1) {
+        rowIdx = findFirstEmptyRow_(sh, map["device_id"] + 1);
+        row = new Array(totalCols).fill("");
+        row[map["device_id"]] = deviceId;
+        row[map["estado_robo"]] = "NORMAL";
+      }
+      if (p.lat !== undefined && p.lat !== "") row[map["lat"]] = p.lat;
+      if (p.lon !== undefined && p.lon !== "") row[map["lon"]] = p.lon;
+      if (p.spd !== undefined && p.spd !== "") row[map["velocidad"]] = p.spd;
+      row[map["encendido"]] = String(p.ign || "1");
+      if (p.event !== undefined && String(p.event).trim() !== "") {
+        row[map["ultimo_evento"]] = String(p.event).trim();
+        row[map["evento_ts"]] = nowStr;
+      }
+      const cmd = String(row[map["comando_pendiente"]] || "").trim().toUpperCase();
+      const estadoRobo = String(row[map["estado_robo"]] || "NORMAL").trim().toUpperCase();
+      const msg = String(row[map["mensaje_alerta"]] || "").trim();
+      row[map["comando_pendiente"]] = "";
+      row[map["ultimo_ping"]] = nowStr;
+      sh.getRange(rowIdx, 1, 1, totalCols).setValues([row]);
+      return jsonResponse_({ ok: true, estado_robo: estadoRobo, mensaje_alerta: msg, comando: cmd });
+    }
+
+    // Acciones autenticadas con PIN de dueño
+    const pinHash = String(p.pin_hash || "").trim().toLowerCase();
+    if (rowIdx === -1) return jsonResponse_({ ok: false, error: "Equipo no registrado en Rastreo." });
+    const storedHash = String(row[map["pin_hash"]] || "").trim().toLowerCase();
+    if (!storedHash || pinHash !== storedHash) {
+      return jsonResponse_({ ok: false, error: "PIN de dueño incorrecto." });
+    }
+
+    if (action === "track_cmd") {
+      const cmd = String(p.cmd || "").trim().toUpperCase();
+      const msg = String(p.mensaje || "").trim();
+      if (cmd === "LOCK") {
+        row[map["estado_robo"]] = "LOCKED";
+        row[map["mensaje_alerta"]] = msg;
+      } else if (cmd === "UNLOCK") {
+        row[map["estado_robo"]] = "NORMAL";
+        row[map["mensaje_alerta"]] = "";
+      } else if (cmd === "ALERT") {
+        row[map["mensaje_alerta"]] = msg;
+        row[map["comando_pendiente"]] = "ALERT";
+      } else if (cmd === "SIREN") {
+        row[map["comando_pendiente"]] = "SIREN";
+      } else {
+        return jsonResponse_({ ok: false, error: "Comando no válido." });
+      }
+      sh.getRange(rowIdx, 1, 1, totalCols).setValues([row]);
+    }
+
+    return jsonResponse_({
+      ok: true,
+      device_id: deviceId,
+      estado_robo: String(row[map["estado_robo"]] || "NORMAL").trim().toUpperCase(),
+      lat: row[map["lat"]],
+      lon: row[map["lon"]],
+      velocidad: row[map["velocidad"]],
+      encendido: row[map["encendido"]],
+      mensaje_alerta: String(row[map["mensaje_alerta"]] || "").trim(),
+      ultimo_ping: formatDateTime_(row[map["ultimo_ping"]]),
+      ultimo_evento: map["ultimo_evento"] !== undefined ? String(row[map["ultimo_evento"]] || "").trim() : "",
+      evento_ts: map["evento_ts"] !== undefined ? formatDateTime_(row[map["evento_ts"]]) : ""
+    });
+  } catch (err) {
+    return jsonResponse_({ ok: false, error: "Error Rastreo: " + err.message });
+  } finally {
+    lock.releaseLock();
   }
 }
 
