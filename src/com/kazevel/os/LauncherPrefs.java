@@ -1078,6 +1078,15 @@ final class LauncherPrefs {
         p.edit().putString("modular_grid_preset", preset).apply();
     }
 
+    /** Edicion tuning de Sound Stage Pro: open_show (Cyan/Magenta) o spl_carbon (Red/Lime). */
+    String soundStageMood() {
+        return p.getString("sound_stage_mood", "open_show");
+    }
+
+    void setSoundStageMood(String mood) {
+        p.edit().putString("sound_stage_mood", mood).apply();
+    }
+
     String stockRadio() {
         return p.getString("radio_stock", "");
     }
