@@ -138,6 +138,11 @@ final class GarageManager {
                 }
             };
 
+    private static final java.util.concurrent.ExecutorService PREVIEW_POOL =
+            java.util.concurrent.Executors.newFixedThreadPool(2);
+    private static final java.util.Set<String> IN_FLIGHT_PREVIEWS =
+            java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+
     private static List<CarModel> cachedCatalog;
 
     private GarageManager() { }
@@ -220,6 +225,33 @@ final class GarageManager {
             }
             if (cb != null) main.post(() -> cb.onDone(false, "Mostrando catálogo local"));
         }, "GarageCatalog").start();
+    }
+
+    /**
+     * Descarga en segundo plano (max 2 hilos) la miniatura/modelo (~30 KB) para que Garaje Ecuador
+     * muestre fotos reales de todos los autos sin aumentar el peso del APK.
+     */
+    static void ensurePreviewAsync(final Context ctx, final CarModel model, final Callback cb) {
+        if (model == null || !model.ready || DEFAULT_CAR_ID.equals(model.id) || isDownloaded(ctx, model)) {
+            return;
+        }
+        if (!IN_FLIGHT_PREVIEWS.add(model.id)) return;
+        final Context app = ctx.getApplicationContext();
+        final Handler main = new Handler(Looper.getMainLooper());
+        PREVIEW_POOL.execute(() -> {
+            boolean ok = false;
+            try {
+                ok = downloadFile(BASE_WEB_URL + model.file, carFile(app, model.id));
+                if (!ok) {
+                    ok = downloadFile("https://raw.githubusercontent.com/GregoryDev08/KazevelOS/main/garage/" + model.file,
+                            carFile(app, model.id));
+                }
+            } finally {
+                IN_FLIGHT_PREVIEWS.remove(model.id);
+            }
+            final boolean done = ok;
+            if (cb != null) main.post(() -> cb.onDone(done, model.id));
+        });
     }
 
     static void downloadCarAsync(final Context ctx, final CarModel model, final Callback cb) {
@@ -488,17 +520,17 @@ final class GarageManager {
                         }
                     } else {
                         float nx = x / (float) w;
-                        // Excluir solo aros/discos de freno (elipses ajustadas, no guardabarros)
-                        if (insideAnyEllipse(nx, ny, wheels)) continue;
-                        // Excluir cristal de faros
+                        // Excluir solo aros/llantas/discos de freno (sin morder guardabarros pintados)
+                        if (insideAnyEllipse(nx, ny, wheels) && val < 0.72f) continue;
+                        // Excluir cristal de faros (sin filtrar cuña blanca al capó)
                         if (insideAnyEllipse(nx, ny, headlights)) continue;
-                        // Excluir ventanas/parabrisas con trapecio inclinado limpio (cero motas de pintura en el vidrio)
+                        // Excluir ventanas/parabrisas con trapecio inclinado limpio (preservando pilares A pintados)
                         boolean isTall = isTallBody(carId);
                         float gBot = isTall ? 0.34f : 0.29f;
                         if (ny >= 0.075f && ny <= gBot) {
                             float glassLeft = (isTall ? 0.23f : 0.27f) + (gBot - ny) * 0.56f;
                             float glassRight = ("toyota_hilux".equals(carId) || "chevrolet_dmax".equals(carId)) ? 0.76f : 0.87f;
-                            if (nx >= glassLeft && nx <= glassRight) continue;
+                            if (nx >= glassLeft && nx <= glassRight && val < 0.62f) continue;
                         }
                         // Excluir sombra/franja semitransparente bajo las llantas
                         if (ny > 0.72f && a < 170) continue;
@@ -507,7 +539,7 @@ final class GarageManager {
                         // Excluir logos/pinzas con saturacion propia
                         if (sat > 0.24f) continue;
                         // Excluir reflejo de vidrio/cromo azulado dentro del parabrisas
-                        if (ny < 0.36f && sat >= 0.075f) continue;
+                        if (ny < 0.36f && sat >= 0.075f && val < 0.66f) continue;
                         // Carroceria metalica neutra completa (incluye puertas sombreadas V~0.30+)
                         float lumFactor = clamp01((val - 0.17f) / 0.10f);
                         float satFactor = clamp01(1f - (sat - 0.12f) / 0.14f);
@@ -812,30 +844,43 @@ final class GarageManager {
                     {0.125f, 0.805f, 0.065f, 0.105f}
             };
         }
-        // kazevel_default, kia_rio, honda_civic y fallback
+        if ("honda_civic".equals(carId)) {
+            return new float[][]{
+                    {0.500f, 0.758f, 0.072f, 0.205f},
+                    {0.918f, 0.652f, 0.048f, 0.165f},
+                    {0.125f, 0.810f, 0.056f, 0.088f}
+            };
+        }
+        // kazevel_default, kia_rio y fallback
         return new float[][]{
-                {0.532f, 0.718f, 0.084f, 0.215f},
-                {0.916f, 0.618f, 0.056f, 0.175f},
-                {0.132f, 0.805f, 0.064f, 0.095f}
+                {0.532f, 0.718f, 0.072f, 0.200f},
+                {0.916f, 0.618f, 0.048f, 0.165f},
+                {0.132f, 0.805f, 0.058f, 0.088f}
         };
     }
 
     private static float[][] headlightMasksFor(String carId) {
         if ("chevrolet_sail".equals(carId) || "chevrolet_aveo".equals(carId)) {
             return new float[][]{
-                    {0.378f, 0.460f, 0.088f, 0.058f},
-                    {0.042f, 0.456f, 0.040f, 0.048f}
+                    {0.378f, 0.466f, 0.078f, 0.042f},
+                    {0.042f, 0.460f, 0.036f, 0.038f}
             };
         }
         if ("toyota_hilux".equals(carId) || "chevrolet_dmax".equals(carId) || "suzuki_grand_vitara".equals(carId)) {
             return new float[][]{
-                    {0.308f, 0.456f, 0.084f, 0.056f},
-                    {0.038f, 0.456f, 0.038f, 0.050f}
+                    {0.308f, 0.462f, 0.074f, 0.042f},
+                    {0.038f, 0.460f, 0.034f, 0.038f}
+            };
+        }
+        if ("honda_civic".equals(carId)) {
+            return new float[][]{
+                    {0.360f, 0.508f, 0.066f, 0.026f},
+                    {0.042f, 0.494f, 0.030f, 0.024f}
             };
         }
         return new float[][]{
-                {0.362f, 0.460f, 0.084f, 0.044f},
-                {0.046f, 0.448f, 0.036f, 0.038f}
+                {0.362f, 0.466f, 0.072f, 0.028f},
+                {0.046f, 0.452f, 0.032f, 0.028f}
         };
     }
 

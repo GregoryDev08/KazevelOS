@@ -763,6 +763,15 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
         return GarageManager.loadHighwayCarBitmap(this, currentCarLightsOn);
     }
 
+    /** true si el bitmap de carretera trae margen extra izquierdo para haces volumetricos de faros. */
+    boolean highwayCarHasLightPad() {
+        if (!currentCarLightsOn) return false;
+        if (GarageManager.carRearFile(this, prefs.garageCarId()).isFile()) return false;
+        boolean seasonalOn = TierManager.isPro(this) && prefs.seasonalVariantsEnabled()
+                && GarageManager.seasonalFile(this, prefs.garageCarId(), prefs.effectiveCarVariant(), true).isFile();
+        return !seasonalOn;
+    }
+
     /** Recorta los bordes transparentes de un PNG (los autos son lienzos 16:9 completos). */
     private static Bitmap cropToContent(Bitmap src) {
         int w = src.getWidth();
@@ -1289,8 +1298,9 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
     private void updateMusic() {
         NowPlaying.Source s = nowPlaying.current();
         NowPlaying.Track t = s == null ? null : nowPlaying.track(s);
-        boolean empty = t == null || t.title.isEmpty();
-        song.setText(empty ? "Nada sonando" : t.title);
+        String rawTitle = (t == null || t.title == null) ? "" : t.title.trim();
+        boolean empty = rawTitle.isEmpty() || rawTitle.equalsIgnoreCase("Not Provided");
+        song.setText(empty ? "Nada sonando" : rawTitle);
         artist.setText(empty
                 ? (listenerEnabled() ? "Toca para abrir la música" : "Toca: falta acceso a notificaciones")
                 : t.artist);

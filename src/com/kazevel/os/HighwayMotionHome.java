@@ -362,13 +362,13 @@ final class HighwayMotionHome extends FrameLayout implements ThemeOverlay {
         shell.setPadding(sp.padPx + sp.safeLeftPx, topPad, sp.padPx + sp.safeRightPx, sp.padPx + sp.safeBottomPx);
         tripText.setText(String.format(Locale.US, "TRIP %.1f km", prefs.trip()));
         dockVol.syncVisibility(prefs);
-        road.setCarRearBitmap(a.highwayCarBitmap());
+        road.setCarRearBitmap(a.highwayCarBitmap(), a.highwayCarHasLightPad());
         updateVoltageOnlyIfReal();
     }
 
     @Override
     public void invalidateCar() {
-        road.setCarRearBitmap(a.highwayCarBitmap());
+        road.setCarRearBitmap(a.highwayCarBitmap(), a.highwayCarHasLightPad());
     }
 
     @Override

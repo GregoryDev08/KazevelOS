@@ -358,15 +358,30 @@ final class GarageDialog {
         top.addView(tier);
         c.addView(top);
 
-        // Preview image
+        // Preview image (carga perezosa desde la nube si aun no esta en disco, 0 KB en el APK)
         ImageView iv = new ImageView(a);
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        final TextView stateTv = txt(active ? "● ACTIVO"
+                : (!m.ready ? "Próximamente"
+                : (downloaded ? "Usar modelo" : "Cargando vista...")),
+                9.5f, true, active ? 0xFF00F0FF : (!m.ready ? 0xFF64748B : 0xFF34D399));
         Bitmap preview = GarageManager.loadCarPreview(a, m);
         if (preview != null) {
             iv.setImageBitmap(preview);
         } else {
             iv.setImageResource(R.drawable.ic_car_placeholder);
-            iv.setAlpha(m.ready ? 0.85f : 0.4f);
+            iv.setAlpha(m.ready ? 0.65f : 0.35f);
+            if (m.ready) {
+                GarageManager.ensurePreviewAsync(a, m, (ok, id) -> {
+                    if (!ok || !dialog.isShowing()) return;
+                    Bitmap loaded = GarageManager.loadCarPreview(a, m);
+                    if (loaded != null) {
+                        iv.setImageBitmap(loaded);
+                        iv.setAlpha(1f);
+                        if (!active) stateTv.setText("Usar modelo");
+                    }
+                });
+            }
         }
         c.addView(iv, new LinearLayout.LayoutParams(-1, 0, 1f));
 
@@ -374,12 +389,7 @@ final class GarageDialog {
         TextView nm = txt(m.name, 11.5f, true, Color.WHITE);
         nm.setSingleLine(true);
         c.addView(nm);
-
-        String st = active ? "● ACTIVO"
-                : (!m.ready ? "Próximamente"
-                : (downloaded ? "Usar modelo" : "⬇ Descargar (~35 KB)"));
-        int stCol = active ? 0xFF00F0FF : (!m.ready ? 0xFF64748B : 0xFF34D399);
-        c.addView(txt(st, 9.5f, true, stCol));
+        c.addView(stateTv);
 
         c.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
@@ -387,7 +397,7 @@ final class GarageDialog {
                 Toast.makeText(a, m.name + " estará disponible pronto en la nube", Toast.LENGTH_SHORT).show();
                 return;
             }
-            if (downloaded) {
+            if (GarageManager.isDownloaded(a, m)) {
                 applyCar(m);
             } else {
                 Toast.makeText(a, "Descargando " + m.name + "...", Toast.LENGTH_SHORT).show();

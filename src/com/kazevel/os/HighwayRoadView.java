@@ -61,6 +61,7 @@ final class HighwayRoadView extends View {
     private boolean showSpeedOverlay;
     private boolean useMph;
     private Bitmap carRearBitmap;
+    private boolean carHasLightPad;
     private String tripText;
 
     private int cachedW, cachedH;
@@ -125,7 +126,12 @@ final class HighwayRoadView extends View {
     }
 
     void setCarRearBitmap(Bitmap bmp) {
+        setCarRearBitmap(bmp, false);
+    }
+
+    void setCarRearBitmap(Bitmap bmp, boolean hasLightPad) {
         carRearBitmap = bmp;
+        carHasLightPad = hasLightPad;
         invalidate();
     }
 
@@ -358,13 +364,13 @@ final class HighwayRoadView extends View {
         if (carRearBitmap != null && !carRearBitmap.isRecycled()) {
             float bw = Math.max(1f, carRearBitmap.getWidth());
             float bh = Math.max(1f, carRearBitmap.getHeight());
-            float maxW = w * 0.38f;
+            float maxW = w * (carHasLightPad ? 0.38f : 0.34f);
             float maxH = h * 0.34f;
             float sc = Math.min(maxW / bw, maxH / bh);
             float dw = bw * sc;
             float dh = bh * sc;
             float cy = h * 0.70f;
-            float left = cx - dw * 0.55f;
+            float left = cx - dw * (carHasLightPad ? 0.555f : 0.50f);
             float top = cy - dh * 0.50f;
 
             // Sombra de contacto suave bajo las ruedas
