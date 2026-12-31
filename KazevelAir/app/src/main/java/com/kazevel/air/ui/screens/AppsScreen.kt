@@ -32,6 +32,10 @@ import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -82,10 +86,13 @@ fun AppsScreen(
     onGoHome: () -> Unit,
     onLaunchSlot: (slot: String, label: String) -> Unit,
     onLaunchApp: (RadioApp) -> Unit,
+    onSendLinkOrPlace: (String) -> Unit = {},
+    onNavigateKazevel: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
     val isConnected = connectionState is ConnectionState.Connected
+    var quickLinkText by remember { mutableStateOf("") }
     // Doble barrera contra claves duplicadas si el radio envía actividades repetidas
     val safeApps = remember(apps) {
         apps.distinctBy { "${it.pkg.lowercase(Locale.ROOT)}#${it.label.lowercase(Locale.ROOT)}" }
@@ -106,7 +113,7 @@ fun AppsScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 92.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Title & Refresh
@@ -220,6 +227,117 @@ fun AppsScreen(
                                 maxLines = 1
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        // Enviar enlace o dirección directamente al radio
+        GlassCard(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(12.dp)
+        ) {
+            Text(
+                text = "ENVIAR ENLACE O DIRECCIÓN AL RADIO",
+                color = KazevelColors.Cyan,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.1.sp
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = quickLinkText,
+                    onValueChange = { quickLinkText = it },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    placeholder = {
+                        Text(
+                            text = "URL, Maps o dirección…",
+                            color = KazevelColors.TextMuted,
+                            fontSize = 12.sp
+                        )
+                    },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = KazevelColors.BgDeep,
+                        unfocusedContainerColor = KazevelColors.BgDeep,
+                        focusedBorderColor = KazevelColors.Cyan,
+                        unfocusedBorderColor = KazevelColors.BorderSubtle,
+                        focusedTextColor = KazevelColors.TextPrimary,
+                        unfocusedTextColor = KazevelColors.TextPrimary,
+                        cursorColor = KazevelColors.Cyan
+                    )
+                )
+                Button(
+                    onClick = {
+                        val txt = quickLinkText.trim()
+                        if (txt.isNotEmpty()) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onSendLinkOrPlace(txt)
+                            quickLinkText = ""
+                        }
+                    },
+                    enabled = quickLinkText.isNotBlank(),
+                    modifier = Modifier.height(50.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = KazevelColors.Cyan,
+                        contentColor = Color(0xFF04101D)
+                    ),
+                    contentPadding = PaddingValues(horizontal = 12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.Send,
+                        contentDescription = "Enviar",
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Surface(
+                    modifier = Modifier.weight(1.3f).height(34.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    color = KazevelColors.Emerald.copy(alpha = 0.18f),
+                    border = BorderStroke(1.dp, KazevelColors.Emerald.copy(alpha = 0.45f)),
+                    onClick = {
+                        val txt = quickLinkText.trim()
+                        if (txt.isNotEmpty()) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onNavigateKazevel(txt)
+                            quickLinkText = ""
+                        }
+                    }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("Ir en Kazevel Map", color = KazevelColors.Emerald, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Surface(
+                    modifier = Modifier.weight(0.8f).height(34.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    color = KazevelColors.BgDeep,
+                    border = BorderStroke(1.dp, KazevelColors.BorderSubtle),
+                    onClick = { onNavigateKazevel("Casa") }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("Casa", color = KazevelColors.TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                Surface(
+                    modifier = Modifier.weight(0.8f).height(34.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    color = KazevelColors.BgDeep,
+                    border = BorderStroke(1.dp, KazevelColors.BorderSubtle),
+                    onClick = { onNavigateKazevel("Trabajo") }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("Trabajo", color = KazevelColors.TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

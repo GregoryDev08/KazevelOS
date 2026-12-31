@@ -72,6 +72,7 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
                 <action android:name="android.bluetooth.a2dp.profile.action.CONNECTION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
@@ -107,6 +108,11 @@
         <!-- Recordatorio inteligente al desconectarse del radio -->
         <receiver
             android:name=".data.AlarmReminderReceiver"
+            android:exported="false" />
+
+        <!-- Verificación periódica de alertas de encendido y geocerca antirrobo -->
+        <receiver
+            android:name=".data.TrackingAlertReceiver"
             android:exported="false" />
 
         <!-- Mosaicos nativos para la barra rápida de Android / Samsung One UI -->

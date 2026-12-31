@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.telecom.TelecomManager
@@ -26,6 +27,47 @@ object PhoneUtilitiesHelper {
 
     @Volatile
     private var torchOn = false
+
+    fun isTorchOn(): Boolean = torchOn
+
+    fun isDndEnabled(context: Context): Boolean {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return false
+        return runCatching {
+            nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
+        }.getOrDefault(false)
+    }
+
+    fun getRingerModeName(context: Context): String {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return "NORMAL"
+        return when (runCatching { am.ringerMode }.getOrDefault(AudioManager.RINGER_MODE_NORMAL)) {
+            AudioManager.RINGER_MODE_VIBRATE -> "VIBRATE"
+            AudioManager.RINGER_MODE_SILENT -> "SILENT"
+            else -> "NORMAL"
+        }
+    }
+
+    fun cycleRingerMode(context: Context): Pair<Boolean, String> {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            ?: return false to "Audio no disponible"
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        val canSilence = nm?.isNotificationPolicyAccessGranted == true
+        val next = when (runCatching { am.ringerMode }.getOrDefault(AudioManager.RINGER_MODE_NORMAL)) {
+            AudioManager.RINGER_MODE_NORMAL -> AudioManager.RINGER_MODE_VIBRATE
+            AudioManager.RINGER_MODE_VIBRATE -> if (canSilence) AudioManager.RINGER_MODE_SILENT else AudioManager.RINGER_MODE_NORMAL
+            else -> AudioManager.RINGER_MODE_NORMAL
+        }
+        return try {
+            am.ringerMode = next
+            val label = when (next) {
+                AudioManager.RINGER_MODE_VIBRATE -> "Timbre en Vibrar"
+                AudioManager.RINGER_MODE_SILENT -> "Timbre en Silencio"
+                else -> "Timbre Normal"
+            }
+            true to label
+        } catch (e: Exception) {
+            false to "Permiso requerido para cambiar timbre"
+        }
+    }
 
     fun toggleTorch(context: Context): Pair<Boolean, String> {
         val cm = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager

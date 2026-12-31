@@ -9,7 +9,9 @@ import android.content.Intent
 import android.os.Build
 
 /**
- * Receiver para detectar conexión Bluetooth A2DP/ACL con el radio favorito y disparar auto-reconexión SPP.
+ * Receiver para detectar conexión y desconexión Bluetooth A2DP/ACL con el radio favorito:
+ * - Al conectar: dispara auto-reconexión SPP.
+ * - Al desconectar: guarda automáticamente la ubicación de estacionamiento.
  */
 class BluetoothAutoConnectReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -21,6 +23,10 @@ class BluetoothAutoConnectReceiver : BroadcastReceiver() {
                 runCatching { SppClientManager.onExternalDeviceConnected(device, "ACL") }
             }
 
+            BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
+                runCatching { SppClientManager.onExternalDeviceDisconnected(context, device, "ACL") }
+            }
+
             BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED -> {
                 val state = intent.getIntExtra(
                     BluetoothProfile.EXTRA_STATE,
@@ -28,6 +34,8 @@ class BluetoothAutoConnectReceiver : BroadcastReceiver() {
                 )
                 if (state == BluetoothProfile.STATE_CONNECTED) {
                     runCatching { SppClientManager.onExternalDeviceConnected(device, "A2DP") }
+                } else if (state == BluetoothProfile.STATE_DISCONNECTED) {
+                    runCatching { SppClientManager.onExternalDeviceDisconnected(context, device, "A2DP") }
                 }
             }
         }

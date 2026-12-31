@@ -12,8 +12,8 @@ import org.json.JSONObject
 import java.util.TimeZone
 
 /**
- * Recolecta estado ligero del celular (batería, carga, red, operador y hora/zona horaria)
- * para enviarlo por Bluetooth SPP a Kazevel OS.
+ * Recolecta estado ligero del celular (batería, carga, red, operador, hora y estado real
+ * de linterna/No Molestar/timbre) para enviarlo por Bluetooth SPP a Kazevel OS.
  */
 object PhoneStateMonitor {
 
@@ -44,6 +44,9 @@ object PhoneStateMonitor {
             .put("name", Build.MODEL ?: "Celular")
             .put("phoneTimeMs", System.currentTimeMillis())
             .put("tzId", TimeZone.getDefault().id)
+            .put("torchOn", PhoneUtilitiesHelper.isTorchOn())
+            .put("dndOn", PhoneUtilitiesHelper.isDndEnabled(context))
+            .put("ringerMode", PhoneUtilitiesHelper.getRingerModeName(context))
     }
 
     @Suppress("DEPRECATION")

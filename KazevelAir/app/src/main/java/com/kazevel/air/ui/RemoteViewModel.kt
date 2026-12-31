@@ -86,6 +86,172 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun setNavBarStyle(style: String) {
+        viewModelScope.launch {
+            prefsRepo.setNavBarStyle(style)
+        }
+    }
+
+    fun setRadialActionsCsv(csv: String) {
+        viewModelScope.launch {
+            prefsRepo.setRadialActionsCsv(csv)
+        }
+    }
+
+    fun setTrackAlertsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setTrackAlertsEnabled(enabled)
+            val p = preferences.value
+            val shouldRun = enabled && p.trackingDeviceId.isNotBlank() && p.trackingPin.isNotBlank()
+            com.kazevel.air.data.TrackingMonitor.syncSchedule(getApplication(), shouldRun)
+        }
+    }
+
+    fun selectGarageCar(carId: String, syncRadio: Boolean = true) {
+        viewModelScope.launch {
+            prefsRepo.setSelectedGarageCar(carId)
+            if (syncRadio && carId != com.kazevel.air.data.GarageRepository.CUSTOM_CAR_ID && SppClientManager.isConnected()) {
+                SppClientManager.setRadioGarageCar(carId)
+                _snackbarEvents.tryEmit("Vehículo actualizado en el garaje y en el radio")
+            } else {
+                _snackbarEvents.tryEmit("Vehículo activo actualizado en tu garaje")
+            }
+        }
+    }
+
+    fun importCustomCarPhoto(uri: android.net.Uri) {
+        viewModelScope.launch {
+            val ok = com.kazevel.air.data.GarageRepository.saveCustomCarPhoto(getApplication(), uri)
+            if (ok) {
+                prefsRepo.bumpCustomCarPhotoVersion()
+                prefsRepo.setSelectedGarageCar(com.kazevel.air.data.GarageRepository.CUSTOM_CAR_ID)
+                _snackbarEvents.tryEmit("Foto de tu auto guardada en Mi Garaje")
+            } else {
+                _snackbarEvents.tryEmit("No se pudo cargar la imagen seleccionada")
+            }
+        }
+    }
+
+    fun setRadioScreenDim(dimPct: Int, brightPct: Int = -1) {
+        if (SppClientManager.setRadioScreenDim(dimPct, brightPct)) {
+            _snackbarEvents.tryEmit(if (dimPct == 0) "Filtro nocturno desactivado" else "Filtro nocturno al $dimPct%")
+        } else {
+            emitNotConnected()
+        }
+    }
+
+    fun onTrackEventSeen(eventName: String, eventTs: String) {
+        if (eventName.isBlank() || eventTs.isBlank()) return
+        val prefs = preferences.value
+        if (eventTs == prefs.lastTrackEventTs) return
+        viewModelScope.launch {
+            prefsRepo.setLastTrackEventTs(eventTs)
+            val pretty = when {
+                eventName.startsWith("GEOFENCE_MOVED:") ->
+                    "Vehículo movido (${eventName.substringAfter(":")})"
+                eventName == "IGNITION" -> "Radio / vehículo encendido"
+                else -> eventName
+            }
+            prefsRepo.appendVehicleEvent("track", "Alerta de rastreo", "$pretty · $eventTs")
+            if (prefs.trackAlertsEnabled) {
+                com.kazevel.air.data.LocalAlertNotifier.show(getApplication(), "Alerta del vehículo", pretty, 4107)
+            }
+        }
+    }
+
+    fun recordFuelFill(usd: Float, liters: Float, odoKm: Int, fullTank: Boolean) {
+        if (liters <= 0f) {
+            _snackbarEvents.tryEmit("Ingresa una cantidad válida")
+            return
+        }
+        val entry = com.kazevel.air.data.FuelFillEntry(
+            fecha = com.kazevel.air.data.FuelIntelligence.currentDateKey(),
+            mes = com.kazevel.air.data.FuelIntelligence.currentMonthKey(),
+            dollars = usd.coerceAtLeast(0f),
+            liters = liters,
+            km = odoKm.coerceAtLeast(0),
+            fullTank = fullTank,
+            ts = System.currentTimeMillis()
+        )
+        viewModelScope.launch {
+            prefsRepo.appendFuelFill(entry)
+            val gal = liters / com.kazevel.air.data.FuelIntelligence.LITERS_PER_GALLON
+            prefsRepo.appendVehicleEvent(
+                "fuel",
+                if (fullTank) "Tanque lleno registrado" else "Carga parcial registrada",
+                String.format(java.util.Locale.US, "$%.2f · %.2f gal · %,d km", usd, gal, odoKm)
+            )
+        }
+        if (SppClientManager.isConnected()) {
+            SppClientManager.sendFuelFill(usd, liters, odoKm, fullTank)
+            _snackbarEvents.tryEmit("Tanqueada guardada y enviada al radio")
+        } else {
+            _snackbarEvents.tryEmit("Tanqueada guardada localmente")
+        }
+        com.kazevel.air.widget.MyCarWidget.requestRefresh(getApplication())
+    }
+
+    fun clearVehicleEvents() {
+        viewModelScope.launch { prefsRepo.clearVehicleEvents() }
+    }
+
+    fun sendLinkOrAddressToRadio(raw: String) {
+        val clean = raw.trim()
+        if (clean.isBlank()) return
+        if (clean.startsWith("http://", true) || clean.startsWith("https://", true) || clean.startsWith("geo:", true)) {
+            openUrlOnRadio(clean)
+        } else {
+            sendSharedPlaceToRadio(com.kazevel.air.data.ParkingTracker.SharedPlace(null, null, clean))
+        }
+    }
+
+    fun navigateInKazevelMap(queryOrLabel: String, lat: Double? = null, lon: Double? = null) {
+        val clean = queryOrLabel.trim()
+        if (clean.isBlank()) return
+        if (SppClientManager.navigateInKazevelMap(clean, lat, lon)) {
+            _snackbarEvents.tryEmit("Ruta enviada a Kazevel Navegador: $clean")
+        } else emitNotConnected()
+    }
+
+    fun stopRadioNavigation() {
+        if (SppClientManager.stopRadioNavigation()) {
+            _snackbarEvents.tryEmit("Navegación detenida en el radio")
+        } else emitNotConnected()
+    }
+
+    fun saveTrackingCredentials(deviceId: String, pin: String) {
+        viewModelScope.launch {
+            prefsRepo.setTrackingCredentials(deviceId, pin)
+            val shouldRun = preferences.value.trackAlertsEnabled && deviceId.isNotBlank() && pin.isNotBlank()
+            com.kazevel.air.data.TrackingMonitor.syncSchedule(getApplication(), shouldRun)
+            _snackbarEvents.tryEmit("Credenciales de rastreo guardadas")
+        }
+    }
+
+    fun setRadioTheme(style: String) {
+        if (SppClientManager.setRadioTheme(style)) {
+            _snackbarEvents.tryEmit("Tema cambiado en el radio")
+        } else emitNotConnected()
+    }
+
+    fun setRadioThemeMode(mode: String) {
+        if (SppClientManager.setRadioThemeMode(mode)) {
+            _snackbarEvents.tryEmit("Modo día/noche actualizado")
+        } else emitNotConnected()
+    }
+
+    fun sendRadioRecents() {
+        if (!SppClientManager.sendRadioRecents()) emitNotConnected()
+    }
+
+    fun openUrlOnRadio(url: String) {
+        val clean = url.trim()
+        if (clean.isBlank()) return
+        if (SppClientManager.openUrlOnRadio(clean)) {
+            _snackbarEvents.tryEmit("Enlace enviado al radio")
+        } else emitNotConnected()
+    }
+
     fun updateVehicleFromPhone(odoKm: Long?, fuelLiters: Float?) {
         if (SppClientManager.sendVehicleUpdate(odoKm, fuelLiters)) {
             _snackbarEvents.tryEmit("Datos del vehículo enviados al radio")
@@ -184,8 +350,12 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun sendSharedPlaceToRadio(place: com.kazevel.air.data.ParkingTracker.SharedPlace) {
-        if (SppClientManager.sendSharedPlace(place)) {
-            _snackbarEvents.tryEmit("Destino enviado al radio: ${place.label}")
+        val isRawUrl = place.lat == null && place.lon == null &&
+            (place.label.startsWith("http://", true) || place.label.startsWith("https://", true))
+        val ok = if (isRawUrl) SppClientManager.openUrlOnRadio(place.label)
+        else SppClientManager.sendSharedPlace(place)
+        if (ok) {
+            _snackbarEvents.tryEmit(if (isRawUrl) "Enlace enviado al radio" else "Destino enviado al radio: ${place.label}")
         } else {
             _snackbarEvents.tryEmit("Conéctate al radio Bluetooth para enviar el destino")
         }
@@ -239,6 +409,9 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     fun onResumeCheck() {
         SppClientManager.updateBluetoothEnvironment()
         SppClientManager.maybeAutoConnect("App en primer plano")
+        viewModelScope.launch {
+            com.kazevel.air.data.TrackingMonitor.checkOnce(getApplication())
+        }
     }
 
     fun refreshEnvironment() {

@@ -124,6 +124,15 @@ object SppClientManager {
     private var lastTrafficMs: Long = 0L
 
     @Volatile
+    private var lastParkingSaveMs: Long = 0L
+
+    @Volatile
+    private var lastRadioLat: Double = Double.NaN
+
+    @Volatile
+    private var lastRadioLon: Double = Double.NaN
+
+    @Volatile
     private var reconnectAttempt: Int = 0
 
     @Volatile
@@ -308,6 +317,17 @@ object SppClientManager {
         connect(address, name, resetBackoff = true)
     }
 
+    fun onExternalDeviceDisconnected(context: Context, device: BluetoothDevice, source: String) {
+        if (!initialized.get()) return
+        val fav = prefs.favoriteAddress
+        if (fav.isBlank()) return
+        val address = runCatching { device.address }.getOrNull() ?: return
+        if (!address.equals(fav, ignoreCase = true)) return
+        appendLog(LogDirection.SYS, "Desconexión BT ($source) detectada · guardando estacionamiento")
+        wasConnectedThisSession = true
+        maybeRecordParkingOnDisconnect(context.applicationContext)
+    }
+
     fun maybeAutoConnect(reason: String = "Inicio") {
         if (!initialized.get()) return
         if (!prefs.autoReconnect || manualDisconnect) return
@@ -449,6 +469,64 @@ object SppClientManager {
         )
     }
 
+    fun setRadioTheme(style: String): Boolean =
+        sendBridgeJson(JSONObject().put("cmd", "set_theme").put("val", style))
+
+    fun setRadioThemeMode(mode: String): Boolean =
+        sendBridgeJson(JSONObject().put("cmd", "set_theme_mode").put("val", mode))
+
+    fun setRadioGarageCar(carId: String): Boolean =
+        sendBridgeJson(JSONObject().put("cmd", "set_garage_car").put("val", carId.trim()))
+
+    fun setRadioScreenDim(dimPct: Int, brightPct: Int = -1): Boolean =
+        sendBridgeJson(
+            JSONObject()
+                .put("cmd", "set_screen_dim")
+                .put("dim", dimPct.coerceIn(0, 65))
+                .put("bright", if (brightPct < 0) -1 else brightPct.coerceIn(10, 100))
+        )
+
+    fun sendRadioHome(): Boolean =
+        sendBridgeJson(JSONObject().put("cmd", "home"))
+
+    fun sendRadioRecents(): Boolean =
+        sendBridgeJson(JSONObject().put("cmd", "radio_recents"))
+
+    fun openUrlOnRadio(url: String): Boolean =
+        sendBridgeJson(JSONObject().put("cmd", "open_url").put("url", url.trim()))
+
+    fun navigateInKazevelMap(queryOrLabel: String, lat: Double? = null, lon: Double? = null): Boolean {
+        val obj = JSONObject().put("cmd", "nav_kazevel")
+        if (lat != null && lon != null) {
+            obj.put("lat", lat).put("lon", lon).put("label", queryOrLabel.trim())
+        } else {
+            obj.put("query", queryOrLabel.trim())
+        }
+        return sendBridgeJson(obj)
+    }
+
+    fun stopRadioNavigation(): Boolean =
+        sendBridgeJson(JSONObject().put("cmd", "nav_stop"))
+
+    fun savePlaceToRadio(name: String, lat: Double, lon: Double): Boolean =
+        sendBridgeJson(
+            JSONObject()
+                .put("cmd", "nav_save_place")
+                .put("name", name.trim())
+                .put("lat", lat)
+                .put("lon", lon)
+        )
+
+    fun sendFuelFill(usd: Float, liters: Float, odoKm: Int, fullTank: Boolean): Boolean =
+        sendBridgeJson(
+            JSONObject()
+                .put("type", "fuel_fill")
+                .put("usd", usd.toDouble())
+                .put("liters", liters.toDouble())
+                .put("odoKm", odoKm)
+                .put("fullTank", fullTank)
+        )
+
     private fun startPhoneStateLoop(token: Long) {
         phoneStateJob?.cancel()
         phoneStateJob = scope.launch {
@@ -459,17 +537,32 @@ object SppClientManager {
         }
     }
 
-    private fun maybeRecordParkingOnDisconnect() {
-        if (!initialized.get() || !wasConnectedThisSession) return
+    private fun maybeRecordParkingOnDisconnect(ctxOverride: Context? = null) {
+        if (!initialized.get() && ctxOverride == null) return
+        val ctx = ctxOverride ?: appContext
+        val now = System.currentTimeMillis()
+        if (now - lastParkingSaveMs < 15_000L) return
+        if (!wasConnectedThisSession && ctxOverride == null) return
         wasConnectedThisSession = false
         AlarmAutomationState.resetDrivingState()
-        AlarmLockReminder.onRadioDisconnected(appContext, prefs)
+        AlarmLockReminder.onRadioDisconnected(ctx, prefs)
         if (!prefs.bridgeAutoPark) return
-        val loc = ParkingTracker.getBestLastLocation(appContext) ?: return
         val repo = prefsRepoRef ?: return
+        lastParkingSaveMs = now
         scope.launch {
-            repo.saveParkedLocation(loc.latitude, loc.longitude, System.currentTimeMillis())
-            appendLog(LogDirection.SYS, "Estacionamiento guardado automáticamente")
+            val loc = ParkingTracker.fetchFreshOrBestLocation(ctx, 5_000L)
+            val lat = loc?.latitude ?: lastRadioLat
+            val lon = loc?.longitude ?: lastRadioLon
+            if (!lat.isNaN() && !lon.isNaN()) {
+                repo.saveParkedLocation(lat, lon, System.currentTimeMillis())
+                val src = if (loc != null) "GPS celular" else "GPS radio"
+                repo.appendVehicleEvent("park", "Auto estacionado", "Ubicación guardada ($src)")
+                com.kazevel.air.widget.MyCarWidget.requestRefresh(ctx)
+                LocalAlertNotifier.show(ctx, "Auto estacionado", "Ubicación guardada ($src).", 4104)
+                appendLog(LogDirection.SYS, "Estacionamiento guardado ($src)")
+            } else {
+                appendLog(LogDirection.SYS, "No se pudo obtener ubicación al desconectar")
+            }
         }
     }
 
@@ -968,11 +1061,19 @@ object SppClientManager {
                 "torch_toggle" -> {
                     val (ok, msg) = PhoneUtilitiesHelper.toggleTorch(appContext)
                     sendJson(JSONObject().put("type", "phone_ack").put("action", "torch_toggle").put("ok", ok).put("reason", msg))
+                    sendPhoneStateNow()
                     return
                 }
                 "dnd_toggle" -> {
                     val (ok, msg) = PhoneUtilitiesHelper.toggleDnd(appContext)
                     sendJson(JSONObject().put("type", "phone_ack").put("action", "dnd_toggle").put("ok", ok).put("reason", msg))
+                    sendPhoneStateNow()
+                    return
+                }
+                "ringer_cycle" -> {
+                    val (ok, msg) = PhoneUtilitiesHelper.cycleRingerMode(appContext)
+                    sendJson(JSONObject().put("type", "phone_ack").put("action", "ringer_cycle").put("ok", ok).put("reason", msg))
+                    sendPhoneStateNow()
                     return
                 }
                 "call_answer" -> {
@@ -996,11 +1097,51 @@ object SppClientManager {
                 "backup_data" -> {
                     val repo = prefsRepoRef
                     val rawJson = obj.toString()
+                    val tripsArr = obj.optJSONArray("trips")
+                    val fuelArr = obj.optJSONArray("fuelLog")
                     if (repo != null) {
-                        scope.launch { repo.saveBackupData(rawJson, System.currentTimeMillis()) }
+                        scope.launch {
+                            repo.saveBackupData(rawJson, System.currentTimeMillis())
+                            if (tripsArr != null && tripsArr.length() > 0) {
+                                repo.saveRecentTripsArray(tripsArr.toString())
+                            }
+                            if (fuelArr != null && fuelArr.length() > 0) {
+                                repo.saveFuelLogJson(fuelArr.toString())
+                            }
+                            com.kazevel.air.widget.MyCarWidget.requestRefresh(appContext)
+                        }
                     }
                     appendLog(LogDirection.SYS, "Respaldo del vehículo sincronizado")
                     _errorEvents.tryEmit("Respaldo sincronizado desde el radio")
+                    return
+                }
+                "obd_alert" -> {
+                    val title = obj.optString("title", "Alerta OBD-II")
+                    val msg = obj.optString("message", "Revisa el estado del motor")
+                    LocalAlertNotifier.show(appContext, title, msg, 4105)
+                    _errorEvents.tryEmit("$title: $msg")
+                    prefsRepoRef?.let { repo -> scope.launch { repo.appendVehicleEvent("obd", title, msg) } }
+                    return
+                }
+                "drag_run" -> {
+                    val t60 = obj.optDouble("t60", 0.0)
+                    val t100 = obj.optDouble("t100", 0.0)
+                    val t402 = obj.optDouble("t402", 0.0)
+                    val maxKmh = obj.optInt("maxKmh", 0)
+                    val summary = buildString {
+                        if (t100 > 0) append(String.format(Locale.US, "0–100: %.2fs ", t100))
+                        if (t60 > 0) append(String.format(Locale.US, "0–60: %.2fs ", t60))
+                        if (t402 > 0) append(String.format(Locale.US, "¼M: %.2fs ", t402))
+                        append("Máx $maxKmh km/h")
+                    }.trim()
+                    LocalAlertNotifier.show(appContext, "Tiempo registrado", summary, 4106)
+                    _errorEvents.tryEmit("Cronómetro: $summary")
+                    prefsRepoRef?.let { repo ->
+                        scope.launch {
+                            repo.appendDragRun(obj)
+                            repo.appendVehicleEvent("drag", "Carrera 0–100 / ¼M", summary)
+                        }
+                    }
                     return
                 }
                 "maintenance_alert" -> {
@@ -1008,6 +1149,7 @@ object SppClientManager {
                     val msg = obj.optString("message", obj.optString("text", "Revisa el mantenimiento de tu vehículo"))
                     LocalAlertNotifier.show(appContext, title, msg, 4101)
                     _errorEvents.tryEmit("$title: $msg")
+                    prefsRepoRef?.let { repo -> scope.launch { repo.appendVehicleEvent("maint", title, msg) } }
                     return
                 }
                 "valet_alert" -> {
@@ -1015,15 +1157,28 @@ object SppClientManager {
                     val msg = obj.optString("message", obj.optString("text", "Se superó un límite del modo valet"))
                     LocalAlertNotifier.show(appContext, title, msg, 4102)
                     _errorEvents.tryEmit("$title: $msg")
+                    prefsRepoRef?.let { repo -> scope.launch { repo.appendVehicleEvent("valet", title, msg) } }
                     return
                 }
                 "trip_summary" -> {
-                    val dist = obj.optDouble("distanceKm", 0.0)
-                    val mins = obj.optInt("durationMin", 0)
-                    val maxKmh = obj.optInt("maxSpeedKmh", 0)
-                    val msg = String.format(Locale.US, "Distancia: %.1f km · %d min · Máx %d km/h", dist, mins, maxKmh)
+                    val tripObj = obj.optJSONObject("trip")
+                    val dist = if (obj.has("distanceKm")) obj.optDouble("distanceKm", 0.0)
+                        else tripObj?.optDouble("km", 0.0) ?: 0.0
+                    val mins = if (obj.has("durationMin")) obj.optInt("durationMin", 0)
+                        else if (tripObj != null) (((tripObj.optLong("e") - tripObj.optLong("s")) / 60_000L).coerceAtLeast(1L)).toInt()
+                        else 0
+                    val maxKmh = if (obj.has("maxSpeedKmh")) obj.optInt("maxSpeedKmh", 0)
+                        else tripObj?.optInt("max", 0) ?: 0
+                    val msg = String.format(Locale.US, "Distancia: %.2f km · %d min · Máx %d km/h", dist, mins, maxKmh)
                     LocalAlertNotifier.show(appContext, "Viaje registrado", msg, 4103)
                     appendLog(LogDirection.SYS, "Resumen de viaje: $msg")
+                    val repo = prefsRepoRef
+                    if (repo != null && dist >= 0.05) {
+                        scope.launch {
+                            if (tripObj != null) repo.appendRecentTrip(tripObj)
+                            repo.appendVehicleEvent("trip", "Viaje finalizado", msg)
+                        }
+                    }
                     return
                 }
                 "status" -> {
@@ -1034,6 +1189,22 @@ object SppClientManager {
                         obj.optDouble("fuelLiters", prev.fuelLiters.toDouble()).toFloat()
                     } else {
                         prev.fuelLiters
+                    }
+                    val tankCap = if (obj.has("tankCapacity") && !obj.isNull("tankCapacity")) {
+                        obj.optDouble("tankCapacity", prev.tankCapacity.toDouble()).toFloat().coerceAtLeast(10f)
+                    } else {
+                        prev.tankCapacity
+                    }
+                    val tripKm = if (obj.has("tripKm") && !obj.isNull("tripKm")) {
+                        obj.optDouble("tripKm", prev.tripKm.toDouble()).toFloat().coerceAtLeast(0f)
+                    } else {
+                        prev.tripKm
+                    }
+                    val rLat = if (obj.has("lat") && !obj.isNull("lat")) obj.optDouble("lat", Double.NaN) else lastRadioLat
+                    val rLon = if (obj.has("lon") && !obj.isNull("lon")) obj.optDouble("lon", Double.NaN) else lastRadioLon
+                    if (!rLat.isNaN() && !rLon.isNaN()) {
+                        lastRadioLat = rLat
+                        lastRadioLon = rLon
                     }
                     val speedKmh = obj.optInt("speedKmh", prev.speedKmh).coerceAtLeast(0)
                     AlarmAutomationState.onSpeedUpdate(speedKmh)
@@ -1050,9 +1221,33 @@ object SppClientManager {
                         artist = obj.optString("artist", ""),
                         radio = obj.optString("radio", ""),
                         vehicle = obj.optString("vehicle", prev.vehicle),
+                        garageCarId = obj.optString("garageCarId", prev.garageCarId),
                         odoKm = obj.optLong("odoKm", prev.odoKm),
                         fuelLiters = fuel,
+                        tankCapacity = tankCap,
+                        tripKm = tripKm,
                         rangeKm = obj.optInt("rangeKm", prev.rangeKm),
+                        fuelKmPerL = obj.optDouble("fuelKmPerL", prev.fuelKmPerL.toDouble()).toFloat(),
+                        fuelConfidence = obj.optInt("fuelConfidence", prev.fuelConfidence),
+                        fuelTrend = obj.optString("fuelTrend", prev.fuelTrend),
+                        obdConnected = obj.optBoolean("obdConnected", false),
+                        obdRpm = obj.optInt("obdRpm", 0),
+                        obdCoolantC = obj.optInt("obdCoolantC", -999),
+                        obdVoltageV = obj.optDouble("obdVoltageV", -1.0).toFloat(),
+                        obdLoadPct = obj.optInt("obdLoadPct", -1),
+                        obdDtcCount = obj.optInt("obdDtcCount", 0),
+                        themeStyle = obj.optString("themeStyle", prev.themeStyle),
+                        themeMode = obj.optString("themeMode", prev.themeMode),
+                        radioDeviceId = obj.optString("deviceId", prev.radioDeviceId),
+                        radioLat = rLat,
+                        radioLon = rLon,
+                        navActive = obj.optBoolean("navActive", false),
+                        navDest = obj.optString("navDest", ""),
+                        navStep = obj.optString("navStep", ""),
+                        navEta = obj.optString("navEta", ""),
+                        navSummary = obj.optString("navSummary", ""),
+                        navDestLat = obj.optDouble("navDestLat", Double.NaN),
+                        navDestLon = obj.optDouble("navDestLon", Double.NaN),
                         version = obj.optString("version", prev.version),
                         speedKmh = speedKmh,
                         hasReceivedStatus = true

@@ -52,6 +52,18 @@ class PreferencesRepository(private val context: Context) {
         val FAVORITE_CONTACTS = stringPreferencesKey("favorite_contacts_json")
         val BACKUP_JSON = stringPreferencesKey("backup_json")
         val BACKUP_TIME = longPreferencesKey("backup_time_ms")
+        val NAV_BAR_STYLE = stringPreferencesKey("nav_bar_style")
+        val RADIAL_ACTIONS_CSV = stringPreferencesKey("radial_actions_csv")
+        val RECENT_TRIPS = stringPreferencesKey("recent_trips_json")
+        val FUEL_LOG_JSON = stringPreferencesKey("fuel_log_json")
+        val VEHICLE_EVENTS_JSON = stringPreferencesKey("vehicle_events_json")
+        val BEST_DRAG_RUNS_JSON = stringPreferencesKey("best_drag_runs_json")
+        val TRACK_ALERTS_ENABLED = booleanPreferencesKey("track_alerts_enabled")
+        val LAST_TRACK_EVENT_TS = stringPreferencesKey("last_track_event_ts")
+        val TRACKING_DEVICE_ID = stringPreferencesKey("tracking_device_id")
+        val TRACKING_PIN = stringPreferencesKey("tracking_pin")
+        val SELECTED_GARAGE_CAR = stringPreferencesKey("selected_garage_car")
+        val CUSTOM_CAR_VERSION = longPreferencesKey("custom_car_version")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dataStore.data
@@ -91,7 +103,19 @@ class PreferencesRepository(private val context: Context) {
                 parkedTimeMs = prefs[Keys.PARKED_TIME] ?: 0L,
                 favoriteContactsJson = prefs[Keys.FAVORITE_CONTACTS].orEmpty().ifBlank { "[]" },
                 backupJson = prefs[Keys.BACKUP_JSON].orEmpty(),
-                backupTimeMs = prefs[Keys.BACKUP_TIME] ?: 0L
+                backupTimeMs = prefs[Keys.BACKUP_TIME] ?: 0L,
+                navBarStyle = prefs[Keys.NAV_BAR_STYLE].orEmpty().ifBlank { "island_radial" },
+                radialActionsCsv = prefs[Keys.RADIAL_ACTIONS_CSV].orEmpty(),
+                recentTripsJson = prefs[Keys.RECENT_TRIPS].orEmpty().ifBlank { "[]" },
+                fuelLogJson = prefs[Keys.FUEL_LOG_JSON].orEmpty().ifBlank { "[]" },
+                vehicleEventsJson = prefs[Keys.VEHICLE_EVENTS_JSON].orEmpty().ifBlank { "[]" },
+                bestDragRunsJson = prefs[Keys.BEST_DRAG_RUNS_JSON].orEmpty().ifBlank { "[]" },
+                trackAlertsEnabled = prefs[Keys.TRACK_ALERTS_ENABLED] ?: true,
+                lastTrackEventTs = prefs[Keys.LAST_TRACK_EVENT_TS].orEmpty(),
+                trackingDeviceId = prefs[Keys.TRACKING_DEVICE_ID].orEmpty(),
+                trackingPin = prefs[Keys.TRACKING_PIN].orEmpty(),
+                selectedGarageCarId = prefs[Keys.SELECTED_GARAGE_CAR].orEmpty(),
+                customCarPhotoVersion = prefs[Keys.CUSTOM_CAR_VERSION] ?: 0L
             )
         }
 
@@ -223,5 +247,105 @@ class PreferencesRepository(private val context: Context) {
             it[Keys.BACKUP_JSON] = json
             it[Keys.BACKUP_TIME] = timeMs
         }
+    }
+
+    suspend fun setNavBarStyle(style: String) {
+        context.dataStore.edit { it[Keys.NAV_BAR_STYLE] = style.ifBlank { "island_radial" } }
+    }
+
+    suspend fun setRadialActionsCsv(csv: String) {
+        context.dataStore.edit { it[Keys.RADIAL_ACTIONS_CSV] = csv.trim() }
+    }
+
+    suspend fun appendFuelFill(entry: FuelFillEntry) {
+        context.dataStore.edit { prefs ->
+            val current = FuelIntelligence.parseJson(prefs[Keys.FUEL_LOG_JSON].orEmpty().ifBlank { "[]" })
+                .toMutableList()
+            current.add(entry)
+            prefs[Keys.FUEL_LOG_JSON] = FuelIntelligence.toJson(current.takeLast(120))
+        }
+    }
+
+    suspend fun saveFuelLogJson(json: String) {
+        context.dataStore.edit { it[Keys.FUEL_LOG_JSON] = json.ifBlank { "[]" } }
+    }
+
+    suspend fun appendVehicleEvent(kind: String, title: String, detail: String, maxItems: Int = 30) {
+        context.dataStore.edit { prefs ->
+            val old = runCatching { org.json.JSONArray(prefs[Keys.VEHICLE_EVENTS_JSON].orEmpty().ifBlank { "[]" }) }
+                .getOrDefault(org.json.JSONArray())
+            val next = org.json.JSONArray()
+            next.put(
+                org.json.JSONObject()
+                    .put("kind", kind)
+                    .put("title", title)
+                    .put("detail", detail)
+                    .put("ts", System.currentTimeMillis())
+            )
+            for (i in 0 until old.length()) {
+                if (next.length() >= maxItems) break
+                next.put(old.get(i))
+            }
+            prefs[Keys.VEHICLE_EVENTS_JSON] = next.toString()
+        }
+    }
+
+    suspend fun clearVehicleEvents() {
+        context.dataStore.edit { it[Keys.VEHICLE_EVENTS_JSON] = "[]" }
+    }
+
+    suspend fun appendDragRun(runJson: org.json.JSONObject, maxItems: Int = 10) {
+        context.dataStore.edit { prefs ->
+            val old = runCatching { org.json.JSONArray(prefs[Keys.BEST_DRAG_RUNS_JSON].orEmpty().ifBlank { "[]" }) }
+                .getOrDefault(org.json.JSONArray())
+            val next = org.json.JSONArray()
+            next.put(runJson)
+            for (i in 0 until old.length()) {
+                if (next.length() >= maxItems) break
+                next.put(old.get(i))
+            }
+            prefs[Keys.BEST_DRAG_RUNS_JSON] = next.toString()
+        }
+    }
+
+    suspend fun setTrackAlertsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.TRACK_ALERTS_ENABLED] = enabled }
+    }
+
+    suspend fun setLastTrackEventTs(ts: String) {
+        context.dataStore.edit { it[Keys.LAST_TRACK_EVENT_TS] = ts.trim() }
+    }
+
+    suspend fun appendRecentTrip(tripJson: org.json.JSONObject, maxItems: Int = 20) {
+        context.dataStore.edit { prefs ->
+            val old = runCatching { org.json.JSONArray(prefs[Keys.RECENT_TRIPS].orEmpty().ifBlank { "[]" }) }
+                .getOrDefault(org.json.JSONArray())
+            val next = org.json.JSONArray()
+            next.put(tripJson)
+            for (i in 0 until old.length()) {
+                if (next.length() >= maxItems) break
+                next.put(old.get(i))
+            }
+            prefs[Keys.RECENT_TRIPS] = next.toString()
+        }
+    }
+
+    suspend fun saveRecentTripsArray(tripsJson: String) {
+        context.dataStore.edit { it[Keys.RECENT_TRIPS] = tripsJson.ifBlank { "[]" } }
+    }
+
+    suspend fun setTrackingCredentials(deviceId: String, pin: String) {
+        context.dataStore.edit {
+            it[Keys.TRACKING_DEVICE_ID] = deviceId.trim().uppercase()
+            it[Keys.TRACKING_PIN] = pin.trim()
+        }
+    }
+
+    suspend fun setSelectedGarageCar(carId: String) {
+        context.dataStore.edit { it[Keys.SELECTED_GARAGE_CAR] = carId.trim() }
+    }
+
+    suspend fun bumpCustomCarPhotoVersion() {
+        context.dataStore.edit { it[Keys.CUSTOM_CAR_VERSION] = System.currentTimeMillis() }
     }
 }

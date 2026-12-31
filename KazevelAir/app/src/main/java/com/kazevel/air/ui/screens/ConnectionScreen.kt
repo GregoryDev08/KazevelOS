@@ -118,6 +118,14 @@ fun ConnectionScreen(
     onRestoreBackup: () -> Unit,
     onSendClipboard: (String, Boolean) -> Unit,
     onSaveFavoritesJson: (String) -> Unit,
+    onSetNavBarStyle: (String) -> Unit = {},
+    onSetRadialActions: (String) -> Unit = {},
+    onSetRadioTheme: (String) -> Unit = {},
+    onSetRadioThemeMode: (String) -> Unit = {},
+    onSetRadioScreenDim: (Int, Int) -> Unit = { _, _ -> },
+    onSendRadioRecents: () -> Unit = {},
+    onSaveTrackingCredentials: (String, String) -> Unit = { _, _ -> },
+    radioDeviceId: String = "",
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
@@ -481,7 +489,258 @@ fun ConnectionScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Selector de estilo de barra inferior (Kazevel Air v2.0)
+        GlassCard(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = "ESTILO DEL MENÚ INFERIOR",
+                color = KazevelColors.Cyan,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.2.sp
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            val styles = listOf(
+                "island_radial" to "Isla + Botón '+'" ,
+                "island_light" to "Isla con luz",
+                "spring_pill" to "Píldora resorte",
+                "minimal_dot" to "Línea minimal"
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                styles.chunked(2).forEach { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        pair.forEach { (id, label) ->
+                            val selected = preferences.navBarStyle == id
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(42.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selected) KazevelColors.CyanDim else KazevelColors.BgDeep,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (selected) KazevelColors.Cyan else KazevelColors.BorderSubtle
+                                ),
+                                onClick = { onSetNavBarStyle(id) }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = label,
+                                        color = if (selected) KazevelColors.Cyan else KazevelColors.TextSecondary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (preferences.navBarStyle == "island_radial") {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "ACCIONES DEL BOTÓN CENTRAL '+'",
+                    color = KazevelColors.TextSecondary,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.1.sp
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                val opts = buildList {
+                    if (preferences.btAlarmEnabled) {
+                        add("lock" to "Cerrar")
+                        add("unlock" to "Abrir")
+                    }
+                    add("amp" to "AMP")
+                    add("mute" to "Mute")
+                    add("park" to "Parqueo")
+                    add("waze" to "Mapa")
+                    add("night" to "Noche")
+                    add("recents" to "Recientes")
+                }
+                val defaults = if (preferences.btAlarmEnabled) listOf("lock", "mute", "unlock") else listOf("amp", "mute", "park")
+                val current = preferences.radialActionsCsv.split(",").filter { it.isNotBlank() }.let {
+                    if (it.size == 3) it else defaults
+                }.toMutableList()
+                listOf("Izquierdo", "Centro", "Derecho").forEachIndexed { slotIdx, slotName ->
+                    val activeId = current.getOrElse(slotIdx) { defaults[slotIdx] }
+                    val labelMap = opts.toMap()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 3.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(slotName, color = KazevelColors.TextSecondary, fontSize = 11.5.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = KazevelColors.CyanDim,
+                                border = BorderStroke(1.dp, KazevelColors.Cyan.copy(alpha = 0.5f)),
+                                onClick = {
+                                    val ids = opts.map { it.first }
+                                    val nextIdx = (ids.indexOf(activeId) + 1) % ids.size
+                                    current[slotIdx] = ids[nextIdx]
+                                    onSetRadialActions(current.joinToString(","))
+                                }
+                            ) {
+                                Text(
+                                    text = "${labelMap[activeId] ?: activeId} ↻",
+                                    color = KazevelColors.Cyan,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Control de Copiloto (cambiar tema y día/noche del radio desde el celular)
+        GlassCard(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = "CONTROL DE COPILOTO (RADIO)",
+                color = KazevelColors.TextSecondary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.2.sp
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("auto" to "Auto", "day" to "Día", "night" to "Noche").forEach { (mode, lbl) ->
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(38.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        color = KazevelColors.CardHighlight,
+                        border = BorderStroke(1.dp, KazevelColors.BorderSubtle),
+                        onClick = { onSetRadioThemeMode(mode) }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(lbl, color = KazevelColors.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    "sound_stage" to "Sound Stage",
+                    "highway" to "Highway",
+                    "modular" to "Modular"
+                ).forEach { (th, lbl) ->
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(38.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        color = KazevelColors.BgDeep,
+                        border = BorderStroke(1.dp, KazevelColors.Cyan.copy(alpha = 0.35f)),
+                        onClick = { onSetRadioTheme(th) }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(lbl, color = KazevelColors.Cyan, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Filtro nocturno / brillo del radio",
+                color = KazevelColors.TextMuted,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(modifier = Modifier.height(5.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(
+                    0 to "Normal",
+                    25 to "Suave",
+                    45 to "Oscuro",
+                    65 to "Ultra"
+                ).forEach { (dimPct, lbl) ->
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(36.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        color = KazevelColors.BgDeep,
+                        border = BorderStroke(1.dp, KazevelColors.BorderSubtle),
+                        onClick = { onSetRadioScreenDim(dimPct, -1) }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(lbl, color = KazevelColors.TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(38.dp),
+                shape = RoundedCornerShape(10.dp),
+                color = KazevelColors.CardHighlight,
+                onClick = onSendRadioRecents
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("Abrir apps recientes en el radio", color = KazevelColors.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
+        // Configuración de Rastreo Remoto y Modo Robo
+        var trackIdText by remember(preferences.trackingDeviceId, radioDeviceId) {
+            mutableStateOf(preferences.trackingDeviceId.ifBlank { radioDeviceId })
+        }
+        var trackPinText by remember(preferences.trackingPin) {
+            mutableStateOf(preferences.trackingPin)
+        }
+        GlassCard(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = "RASTREO GPS Y MODO ROBO",
+                color = KazevelColors.Pink,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.2.sp
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = trackIdText,
+                    onValueChange = { trackIdText = it.uppercase() },
+                    label = { Text("ID del radio", fontSize = 11.sp) },
+                    singleLine = true,
+                    modifier = Modifier.weight(1.2f)
+                )
+                OutlinedTextField(
+                    value = trackPinText,
+                    onValueChange = { trackPinText = it.filter(Char::isDigit) },
+                    label = { Text("PIN dueño", fontSize = 11.sp) },
+                    singleLine = true,
+                    modifier = Modifier.weight(0.9f)
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(
+                onClick = { onSaveTrackingCredentials(trackIdText, trackPinText) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = KazevelColors.Pink, contentColor = Color.White)
+            ) {
+                Text("Guardar datos de rastreo", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(104.dp))
     }
 }
 

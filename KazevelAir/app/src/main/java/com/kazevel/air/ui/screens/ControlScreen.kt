@@ -97,13 +97,8 @@ fun ControlScreen(
     onEnableBluetooth: () -> Unit,
     onOpenConnectionTab: () -> Unit,
     onToggleConnection: () -> Unit,
-    onAlarm: (com.kazevel.air.data.AlarmAction) -> Unit,
-    alarmTxState: com.kazevel.air.data.AlarmTxState,
     isFindPhoneRinging: Boolean,
     onStopFindPhone: () -> Unit,
-    onSaveParkedHere: () -> Unit,
-    onOpenParked: () -> Unit,
-    onUpdateVehicle: (Long?, Float?) -> Unit,
     onVolumeUp: () -> Unit,
     onVolumeDown: () -> Unit,
     onVolumeSet: (Int) -> Unit,
@@ -144,17 +139,6 @@ fun ControlScreen(
 
         if (isFindPhoneRinging) {
             FindPhoneRingingBanner(onStop = onStopFindPhone)
-        }
-
-        if (preferences.btAlarmEnabled) {
-            AlarmPanel(
-                preferences = preferences,
-                txState = alarmTxState,
-                hasBtPermissions = hasBtPermissions,
-                isBtEnabled = isBtEnabled,
-                onSend = onAlarm,
-                onOpenSettings = onOpenConnectionTab
-            )
         }
 
         // Smart setup banners
@@ -720,20 +704,7 @@ fun ControlScreen(
             }
         }
 
-        // 4. Compact Vehicle Telemetry Card (editable from phone)
-        TelemetryCard(
-            status = status,
-            isConnected = isConnected,
-            onUpdateVehicle = onUpdateVehicle
-        )
-
-        ParkingCard(
-            preferences = preferences,
-            onSaveHere = onSaveParkedHere,
-            onOpenParked = onOpenParked
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(104.dp))
     }
 
     if (showTuneDialog) {
