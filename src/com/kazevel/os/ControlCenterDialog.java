@@ -1004,8 +1004,22 @@ final class ControlCenterDialog {
 
         LinearLayout navTiles = new LinearLayout(a);
         navTiles.setOrientation(LinearLayout.HORIZONTAL);
+        navTiles.addView(tileBtn(R.drawable.ic_nav, "Kazevel Navegador", GREEN, () -> { dialog.dismiss(); a.startActivity(new Intent(a, MapActivity.class)); }), lpWeight(1f, sp.px(8)));
         navTiles.addView(tileBtn(R.drawable.ic_nav, "Elegir Navegador", ACCENT, () -> { dialog.dismiss(); HomeDialogs.showNavChooser(a); }), lpWeight(1f, 0));
         contentHost.addView(navTiles, lpCard());
+
+        LinearLayout multiMapCard = card("Mapas Offline (Países, Ciudades y Radio)",
+                "Descarga múltiples países (.map), ciudades en 1 toque o marca el radio exacto directamente en el mapa.");
+        LinearLayout rMm = row();
+        addActionBtn(rMm, "Abrir Gestor Offline", CYAN, () -> OfflineMapsDialog.show(a, null, a::refreshHome));
+        addActionBtn(rMm, "Marcar radio en mapa", GREEN, () -> {
+            dialog.dismiss();
+            Intent i = new Intent(a, MapActivity.class);
+            i.putExtra(MapActivity.EXTRA_PICK_OFFLINE_RADIUS, true);
+            a.startActivity(i);
+        });
+        multiMapCard.addView(rMm);
+        contentHost.addView(multiMapCard, lpCard());
 
         LinearLayout mapCard = card("Mapa sin internet (Ecuador · 130 MB)",
                 "OpenStreetMap vectorial con calles y nombres nítidos sin gastar datos.");
@@ -1202,6 +1216,8 @@ final class ControlCenterDialog {
         addActionBtn(rProf, "Editar nombre", ACCENT, this::showVehicleNameDialog);
         addActionBtn(rProf, "Foto propia", 0xFF0E7490, () -> a.pickCustomCarPhoto(() -> { a.refreshCar(); selectTab(5); }));
         addActionBtn(rProf, "Calendario", GREEN, () -> { dialog.dismiss(); CalendarDialog.show(a); });
+        addActionBtn(rProf, "Escáner OBD-II", AMBER, () -> { dialog.dismiss(); ObdDialog.show(a); });
+        addActionBtn(rProf, "0–100 / ¼M", 0xFFF43F5E, () -> { dialog.dismiss(); DragTimerDialog.show(a); });
         profCard.addView(rProf);
         contentHost.addView(profCard, lpCard());
 
@@ -1265,6 +1281,24 @@ final class ControlCenterDialog {
         addChip(rB, "Desactivada", bm == LauncherPrefs.TOPBAR_OFF, () -> { prefs.setTopBarMode(LauncherPrefs.TOPBAR_OFF); TopStatusBar.update(a); selectTab(6); });
         cBar.addView(rB);
         contentHost.addView(cBar, lpCard());
+
+        // Brillo y filtro nocturno anti-encandilamiento
+        LinearLayout dimCard = card("Brillo y Filtro Nocturno", "Oscurece toda la interfaz para conducir de noche sin encandilar.");
+        int curDim = prefs.screenDimPct();
+        LinearLayout rDim = row();
+        addChip(rDim, "Normal 0%", curDim == 0, () -> { prefs.setScreenDimPct(0); a.applyDisplayComfort(); selectTab(6); });
+        addChip(rDim, "Suave 25%", curDim == 25, () -> { prefs.setScreenDimPct(25); a.applyDisplayComfort(); selectTab(6); });
+        addChip(rDim, "Noche 45%", curDim == 45, () -> { prefs.setScreenDimPct(45); a.applyDisplayComfort(); selectTab(6); });
+        addChip(rDim, "Ultra 65%", curDim == 65, () -> { prefs.setScreenDimPct(65); a.applyDisplayComfort(); selectTab(6); });
+        dimCard.addView(rDim);
+        int curBr = prefs.screenBrightnessPct();
+        LinearLayout rBr = row();
+        addChip(rBr, "Brillo Auto", curBr < 0, () -> { prefs.setScreenBrightnessPct(-1); a.applyDisplayComfort(); selectTab(6); });
+        addChip(rBr, "35%", curBr == 35, () -> { prefs.setScreenBrightnessPct(35); a.applyDisplayComfort(); selectTab(6); });
+        addChip(rBr, "70%", curBr == 70, () -> { prefs.setScreenBrightnessPct(70); a.applyDisplayComfort(); selectTab(6); });
+        addChip(rBr, "100%", curBr == 100, () -> { prefs.setScreenBrightnessPct(100); a.applyDisplayComfort(); selectTab(6); });
+        dimCard.addView(rBr);
+        contentHost.addView(dimCard, lpCard());
 
         LinearLayout scCard = card("Accesos directos del inicio y dock", "Toca cualquiera para cambiar la app.");
         String[][] slots = {
@@ -1361,6 +1395,68 @@ final class ControlCenterDialog {
                 () -> TierManager.showProDialog(a, null, () -> { refreshHeaderPills(); selectTab(7); }));
         planCard.addView(rPlan);
         contentHost.addView(planCard, lpCard());
+
+        // Rastreo GPS remoto y Modo Robo (opt-in)
+        boolean trackOn = AntiTheftManager.isEnabled(a);
+        boolean lockedNow = AntiTheftManager.isLocked(a);
+        LinearLayout trackCard = card(
+                lockedNow ? "⚠ Modo Robo ACTIVO" : (trackOn ? "Rastreo GPS remoto: ACTIVO" : "Rastreo GPS y Modo Robo (Opcional)"),
+                "Ubica tu vehículo y bloquéalo a distancia con tu PIN de dueño (requiere Wi-Fi/4G en el radio).");
+        LinearLayout rTrk = row();
+        addActionBtn(rTrk, trackOn ? "Desactivar rastreo" : "Activar / PIN dueño", trackOn ? GREEN : 0xFF334155, () -> {
+            if (trackOn) {
+                AntiTheftManager.configureAndRegister(a, false, null, (ok, msg) -> {
+                    Toast.makeText(a, msg, Toast.LENGTH_SHORT).show();
+                    selectTab(7);
+                });
+            } else {
+                final SakuraDialog sd = new SakuraDialog(a, "Configurar Rastreo y PIN", 0.56f);
+                sd.label("Define un PIN de dueño (mínimo 4 dígitos) para consultar ubicación y bloquear/desbloquear en caso de robo:");
+                final EditText pinEd = sd.input("PIN (ej. 1234)", "", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+                LinearLayout btns = sd.row();
+                sd.add(btns, sd.button("Cancelar", 0xFF334155, v -> sd.dismiss()));
+                sd.add(btns, sd.button("Activar", GREEN, v -> {
+                    String pin = pinEd.getText() != null ? pinEd.getText().toString().trim() : "";
+                    if (pin.length() < 4) {
+                        Toast.makeText(a, "Usa al menos 4 dígitos", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    AntiTheftManager.configureAndRegister(a, true, pin, (ok, msg) -> {
+                        Toast.makeText(a, msg, Toast.LENGTH_LONG).show();
+                        sd.dismiss();
+                        selectTab(7);
+                    });
+                }));
+                sd.show();
+            }
+        });
+        if (trackOn && !AntiTheftManager.ownerPinHash(a).isEmpty()) {
+            addActionBtn(rTrk, "Probar Modo Robo", RED, () -> {
+                dialog.dismiss();
+                AntiTheftManager.lockLocally(a, "Prueba de pantalla de bloqueo.");
+            });
+            boolean gfOn = AntiTheftManager.isGeofenceEnabled(a);
+            int rad = AntiTheftManager.geofenceRadiusM(a);
+            addActionBtn(rTrk, gfOn ? ("Geocerca " + rad + "m ✓") : "Geocerca OFF", gfOn ? CYAN : 0xFF334155, () -> {
+                int nextRad = !gfOn ? 150 : (rad == 150 ? 300 : (rad == 300 ? 500 : 0));
+                if (nextRad == 0) AntiTheftManager.setGeofenceEnabled(a, false, 150);
+                else AntiTheftManager.setGeofenceEnabled(a, true, nextRad);
+                Toast.makeText(a, nextRad == 0 ? "Geocerca desactivada" : ("Geocerca activa: " + nextRad + " m"), Toast.LENGTH_SHORT).show();
+                selectTab(7);
+            });
+            addActionBtn(rTrk, "Fijar ancla aquí", ACCENT, () -> {
+                double lat = TripHistoryStore.lastValidLat();
+                double lon = TripHistoryStore.lastValidLon();
+                if (!Double.isNaN(lat) && !Double.isNaN(lon)) {
+                    AntiTheftManager.setGeofenceAnchor(a, lat, lon);
+                    Toast.makeText(a, "Ancla antirrobo fijada en esta ubicación", Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(a, "Sin señal GPS todavía", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+        trackCard.addView(rTrk);
+        contentHost.addView(trackCard, lpCard());
 
         // Información de la unidad y herramientas
         String client = prefs.clientName().isEmpty() ? "Sin asignar" : prefs.clientName();

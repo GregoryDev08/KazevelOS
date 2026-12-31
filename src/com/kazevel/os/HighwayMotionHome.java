@@ -27,7 +27,7 @@ import java.util.Locale;
  * - Tarjeta multimedia alta con caratula protagonista + dock limpio con volumen opcional.
  * - Voltaje real en cabecera solo si el hardware/OBD2 reporta valor valido.
  */
-final class HighwayMotionHome extends FrameLayout implements ThemeOverlay {
+final class HighwayMotionHome extends FrameLayout implements ThemeOverlay, ObdScanner.Listener {
 
     private final WebHomeActivity a;
     private final LauncherPrefs prefs;
@@ -103,6 +103,7 @@ final class HighwayMotionHome extends FrameLayout implements ThemeOverlay {
         voltChip = label("", 12f, true, 0xFF34D399);
         voltChip.setPadding(sp.px(10), sp.px(4), sp.px(10), sp.px(4));
         voltChip.setVisibility(GONE);
+        voltChip.setOnClickListener(v -> ObdDialog.show(a));
         topChips.addView(voltChip);
         shell.addView(topChips, new LinearLayout.LayoutParams(-1, -2));
 
@@ -341,6 +342,26 @@ final class HighwayMotionHome extends FrameLayout implements ThemeOverlay {
     }
 
     private void updateVoltageOnlyIfReal() {
+        if (ObdScanner.isConnected()) {
+            ObdScanner.Snapshot s = ObdScanner.snapshot();
+            StringBuilder sb = new StringBuilder();
+            if (s.voltageV > 5f) sb.append(String.format(Locale.US, "⚡ %.1fV", s.voltageV));
+            if (s.coolantC > -100) {
+                if (sb.length() > 0) sb.append(" · ");
+                sb.append(s.coolantC).append("°C");
+            }
+            if (s.rpm > 0) {
+                if (sb.length() > 0) sb.append(" · ");
+                sb.append(s.rpm).append(" RPM");
+            }
+            if (sb.length() > 0) {
+                boolean warn = s.coolantC >= 102 || (s.voltageV > 5f && s.voltageV < 11.8f);
+                voltChip.setVisibility(VISIBLE);
+                voltChip.setText(sb.toString());
+                voltChip.setTextColor(warn ? 0xFFEF4444 : 0xFF34D399);
+                return;
+            }
+        }
         Float v = a.batteryVoltage();
         if (v != null) {
             voltChip.setVisibility(VISIBLE);
@@ -437,11 +458,19 @@ final class HighwayMotionHome extends FrameLayout implements ThemeOverlay {
     @Override
     public void setActive(boolean on) {
         road.setActive(on);
+        if (on) ObdScanner.addListener(this);
+        else ObdScanner.removeListener(this);
+    }
+
+    @Override
+    public void onObdUpdate(ObdScanner.Snapshot snap) {
+        updateVoltageOnlyIfReal();
     }
 
     @Override
     public void release() {
         road.setActive(false);
+        ObdScanner.removeListener(this);
     }
 
     // ---------- Helpers UI ----------

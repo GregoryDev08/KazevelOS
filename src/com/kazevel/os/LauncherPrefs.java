@@ -28,6 +28,7 @@ final class LauncherPrefs {
 
     static final String NAV_WAZE = "waze";
     static final String NAV_MAPS = "maps";
+    static final String NAV_KAZEVEL = "kazevel";
     static final String PKG_WAZE = "com.waze";
     static final String PKG_MAPS = "com.google.android.apps.maps";
 
@@ -198,7 +199,25 @@ final class LauncherPrefs {
     }
 
     String navPackage() {
-        return NAV_MAPS.equals(navApp()) ? PKG_MAPS : PKG_WAZE;
+        String n = navApp();
+        if (NAV_KAZEVEL.equals(n)) return TARGET_MAP;
+        return NAV_MAPS.equals(n) ? PKG_MAPS : PKG_WAZE;
+    }
+
+    String mapStyle() {
+        return p.getString("map_style", MapStyles.STYLE_AUTO);
+    }
+
+    void setMapStyle(String style) {
+        p.edit().putString("map_style", style == null ? MapStyles.STYLE_AUTO : style).apply();
+    }
+
+    boolean navVoiceEnabled() {
+        return p.getBoolean("nav_voice_enabled", true);
+    }
+
+    void setNavVoiceEnabled(boolean on) {
+        p.edit().putBoolean("nav_voice_enabled", on).apply();
     }
 
     // ---------- Variante del auto (por fecha o manual) ----------
@@ -272,8 +291,16 @@ final class LauncherPrefs {
         if (v > 0) p.edit().putFloat("price_gal", v).apply();
     }
 
+    String fuelLogJson() {
+        return p.getString("fuel_log", "[]");
+    }
+
     /** Guarda una recarga en el registro mensual: fecha (yyyy-MM-dd), mes (yyyy-MM), dolares, litros y km. */
     void addFuelLog(float dollars, float liters, int km) {
+        addFuelLog(dollars, liters, km, true);
+    }
+
+    void addFuelLog(float dollars, float liters, int km, boolean fullTank) {
         try {
             Calendar c = Calendar.getInstance();
             String ym = String.format(Locale.US, "%04d-%02d", c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1);
@@ -283,6 +310,8 @@ final class LauncherPrefs {
             o.put("dolares", Math.round(dollars * 100.0) / 100.0);
             o.put("litros", Math.round(liters * 100.0) / 100.0);
             o.put("km", km);
+            o.put("fullTank", fullTank);
+            o.put("ts", System.currentTimeMillis());
             JSONArray a = new JSONArray(p.getString("fuel_log", "[]"));
             a.put(o);
             p.edit().putString("fuel_log", a.toString()).apply();
@@ -892,6 +921,26 @@ final class LauncherPrefs {
 
     void setUseCustomCarPhoto(boolean on) {
         p.edit().putBoolean("use_custom_car", on).apply();
+    }
+
+    // ---------- Brillo y filtro nocturno anti-encandilamiento ----------
+
+    int screenDimPct() {
+        return Math.max(0, Math.min(65, p.getInt("screen_dim_pct", 0)));
+    }
+
+    void setScreenDimPct(int pct) {
+        p.edit().putInt("screen_dim_pct", Math.max(0, Math.min(65, pct))).apply();
+    }
+
+    /** -1 = automatico del sistema; 10..100 = brillo fijo en esta ventana. */
+    int screenBrightnessPct() {
+        int v = p.getInt("screen_brightness_pct", -1);
+        return v < 0 ? -1 : Math.max(10, Math.min(100, v));
+    }
+
+    void setScreenBrightnessPct(int pct) {
+        p.edit().putInt("screen_brightness_pct", pct < 0 ? -1 : Math.max(10, Math.min(100, pct))).apply();
     }
 
     // ---------- Voz neural Sherpa-ONNX ----------

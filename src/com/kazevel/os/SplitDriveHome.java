@@ -38,6 +38,11 @@ final class SplitDriveHome extends PctLayout implements ThemeOverlay {
     private final MiniMap miniMap;
     private final FrameLayout mapContainer;
     private final ImageView mapArrow;
+    private final View mapTouch;
+    private final InlineVideoView inlineVideo;
+    private final View btnRecenter, btnZoomIn, btnZoomOut;
+    private final TextView pillMapa, pillVideo;
+    private boolean videoMode;
     private final float density;
 
     private final TextView heading, coords, navBtnText;
@@ -71,7 +76,7 @@ final class SplitDriveHome extends PctLayout implements ThemeOverlay {
         mapArrow.setColorFilter(ThemeConfig.SPL_ACCENT);
         addView(mapArrow);
         // Tocar el mapa abre la navegacion; los botones del mapa quedan por encima
-        View mapTouch = new View(a);
+        mapTouch = new View(a);
         mapTouch.setTag("1.2,3,62.6,94");
         mapTouch.setOnClickListener(v -> a.openSlot(LauncherPrefs.SHORTCUT_NAV, "Navegación"));
         mapTouch.setOnLongClickListener(v -> {
@@ -80,10 +85,33 @@ final class SplitDriveHome extends PctLayout implements ThemeOverlay {
         });
         addView(mapTouch);
 
-        // Barra superior: rumbo, calle/coordenadas y acceso a la navegacion
+        // Visor de video local alternativo en el mismo panel izquierdo
+        inlineVideo = new InlineVideoView(a);
+        inlineVideo.setTag("1.2,15.2,62.6,81.8");
+        inlineVideo.setBackground(round(0xFF04070E, ThemeConfig.SPL_BORDER, 22));
+        clip(inlineVideo, 22);
+        inlineVideo.setVisibility(GONE);
+        addView(inlineVideo);
+
+        // Barra superior: rumbo, calle/coordenadas, selector Mapa/Video y acceso a la navegacion
         view("2.4,5,60.2,9.4", round(0xE6101826, ThemeConfig.SPL_BORDER, 18));
         heading = text("RUMBO --", "4.2,5.8,22,4.6,3.2", ThemeConfig.SPL_TEXT, true, Gravity.CENTER_VERTICAL | Gravity.START);
-        coords = text("Sin señal GPS", "4.2,10.0,32,3.4,2.1", ThemeConfig.SPL_MUTED, false, Gravity.CENTER_VERTICAL | Gravity.START);
+        coords = text("Sin señal GPS", "4.2,10.0,26,3.4,2.1", ThemeConfig.SPL_MUTED, false, Gravity.CENTER_VERTICAL | Gravity.START);
+
+        LinearLayout modeSwitch = new LinearLayout(a);
+        modeSwitch.setOrientation(LinearLayout.HORIZONTAL);
+        modeSwitch.setGravity(Gravity.CENTER);
+        modeSwitch.setTag("31.0,6.6,15.4,6.0");
+        modeSwitch.setBackground(round(0xAA0B1220, ThemeConfig.SPL_BORDER, 14));
+        modeSwitch.setPadding(px(3), px(3), px(3), px(3));
+        pillMapa = modePill("Mapa");
+        pillVideo = modePill("Video");
+        pillMapa.setOnClickListener(v -> setVideoMode(false));
+        pillVideo.setOnClickListener(v -> setVideoMode(true));
+        modeSwitch.addView(pillMapa, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        modeSwitch.addView(pillVideo, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        addView(modeSwitch);
+
         LinearLayout navBtn = new LinearLayout(a);
         navBtn.setOrientation(LinearLayout.HORIZONTAL);
         navBtn.setGravity(Gravity.CENTER);
@@ -110,9 +138,10 @@ final class SplitDriveHome extends PctLayout implements ThemeOverlay {
         addView(navBtn);
 
         // Controles del mapa
-        roundButton("2.8,48,3.4,6.0", "N", 3.6, v -> miniMap.recenter());
-        roundButton("2.8,60,3.4,6.0", "+", 4.4, v -> miniMap.zoomStep(1));
-        roundButton("2.8,68,3.4,6.0", "−", 4.4, v -> miniMap.zoomStep(-1));
+        btnRecenter = roundButton("2.8,48,3.4,6.0", "N", 3.6, v -> miniMap.recenter());
+        btnZoomIn = roundButton("2.8,60,3.4,6.0", "+", 4.4, v -> miniMap.zoomStep(1));
+        btnZoomOut = roundButton("2.8,68,3.4,6.0", "−", 4.4, v -> miniMap.zoomStep(-1));
+        styleModePills();
 
         // ----- Tarjeta superior: telemetria -----
         view("66.2,3,32.6,26", round(ThemeConfig.SPL_CARD, ThemeConfig.SPL_BORDER, 22));
@@ -238,7 +267,39 @@ final class SplitDriveHome extends PctLayout implements ThemeOverlay {
         void run(View v);
     }
 
-    private void roundButton(String tag, String label, double sizePct, OnClick click) {
+    private TextView modePill(String label) {
+        TextView t = new TextView(a);
+        t.setText(label);
+        t.setTag("t:2.1");
+        t.setGravity(Gravity.CENTER);
+        t.setIncludeFontPadding(false);
+        t.setSingleLine(true);
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        return t;
+    }
+
+    private void styleModePills() {
+        pillMapa.setTextColor(!videoMode ? 0xFF06101C : ThemeConfig.SPL_MUTED);
+        pillMapa.setBackground(!videoMode ? round(ThemeConfig.SPL_ACCENT, ThemeConfig.SPL_ACCENT, 11) : null);
+        pillVideo.setTextColor(videoMode ? 0xFF06101C : ThemeConfig.SPL_MUTED);
+        pillVideo.setBackground(videoMode ? round(ThemeConfig.SPL_ACCENT, ThemeConfig.SPL_ACCENT, 11) : null);
+    }
+
+    private void setVideoMode(boolean on) {
+        videoMode = on;
+        int mapVis = on ? GONE : VISIBLE;
+        mapContainer.setVisibility(mapVis);
+        mapArrow.setVisibility(mapVis);
+        mapTouch.setVisibility(mapVis);
+        btnRecenter.setVisibility(mapVis);
+        btnZoomIn.setVisibility(mapVis);
+        btnZoomOut.setVisibility(mapVis);
+        if (on) inlineVideo.activate();
+        else inlineVideo.pauseAndHide();
+        styleModePills();
+    }
+
+    private View roundButton(String tag, String label, double sizePct, OnClick click) {
         TextView t = new TextView(a);
         t.setTag(tag + "," + sizePct);
         t.setText(label);
@@ -249,6 +310,7 @@ final class SplitDriveHome extends PctLayout implements ThemeOverlay {
         t.setBackground(pressable(0xE6101826, 0xFF1E3A52, ThemeConfig.SPL_BORDER, 40));
         t.setOnClickListener(click::run);
         addView(t);
+        return t;
     }
 
     private ImageButton mediaButton(int icon, String tag, boolean primary) {
@@ -326,7 +388,16 @@ final class SplitDriveHome extends PctLayout implements ThemeOverlay {
     public View embeddedWindowAnchor() { return mapContainer; }
 
     @Override
+    public void setActive(boolean on) {
+        if (!on) inlineVideo.pauseAndHide();
+        else if (videoMode) inlineVideo.activate();
+    }
+
+    @Override
     public void release() {
+        inlineVideo.pauseAndHide();
+        mapContainer.setVisibility(VISIBLE);
+        mapArrow.setVisibility(VISIBLE);
         removeView(mapContainer);
         removeView(mapArrow);
         mapContainer.setBackground(null);

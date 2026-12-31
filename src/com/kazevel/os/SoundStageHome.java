@@ -32,7 +32,7 @@ import java.util.Locale;
  * 100% conectado al hardware REAL: McuAudio (AMP ON/OFF, volumen, mute), LoudnessInit, EQ nativo
  * y voltaje real de bateria (solo visible si LightsMonitor/OBD2 reporta valor valido).
  */
-final class SoundStageHome extends FrameLayout implements ThemeOverlay, McuAudio.VolumeListener {
+final class SoundStageHome extends FrameLayout implements ThemeOverlay, McuAudio.VolumeListener, ObdScanner.Listener {
 
     private static final String MOOD_OPEN = "open_show";
     private static final String MOOD_CARBON = "spl_carbon";
@@ -179,6 +179,7 @@ final class SoundStageHome extends FrameLayout implements ThemeOverlay, McuAudio
         voltPill = slantedLabel("", 11.5f, 0xFF39FF14);
         voltPill.setPadding(sp.px(10), sp.px(3), sp.px(10), sp.px(3));
         voltPill.setVisibility(GONE);
+        voltPill.setOnClickListener(v -> ObdDialog.show(a));
         topStrip.addView(voltPill);
 
         // --- Velocimetro deslizable sobre el subwoofer / aro ---
@@ -701,6 +702,28 @@ final class SoundStageHome extends FrameLayout implements ThemeOverlay, McuAudio
     }
 
     private void updateVoltageOnlyIfReal() {
+        if (ObdScanner.isConnected()) {
+            ObdScanner.Snapshot s = ObdScanner.snapshot();
+            StringBuilder sb = new StringBuilder();
+            if (s.voltageV > 5f) sb.append(String.format(Locale.US, "⚡ %.1fV", s.voltageV));
+            if (s.coolantC > -100) {
+                if (sb.length() > 0) sb.append(" · ");
+                sb.append(s.coolantC).append("°C");
+            }
+            if (s.rpm > 0) {
+                if (sb.length() > 0) sb.append(" · ");
+                sb.append(s.rpm).append(" RPM");
+            }
+            if (sb.length() > 0) {
+                boolean warn = s.coolantC >= 102 || (s.voltageV > 5f && s.voltageV < 11.8f);
+                int vc = warn ? 0xFFFF1E42 : 0xFF39FF14;
+                voltPill.setVisibility(VISIBLE);
+                voltPill.setText(sb.toString());
+                voltPill.setTextColor(vc);
+                voltPill.setBackground(roundRect(0xCC0D131E, vc, sp.px(8)));
+                return;
+            }
+        }
         Float v = a.batteryVoltage();
         if (v != null) {
             voltPill.setVisibility(VISIBLE);
@@ -783,10 +806,17 @@ final class SoundStageHome extends FrameLayout implements ThemeOverlay, McuAudio
         if (on && !listenerAttached) {
             listenerAttached = true;
             mcu.addVolumeListener(this);
+            ObdScanner.addListener(this);
         } else if (!on && listenerAttached) {
             listenerAttached = false;
             mcu.removeVolumeListener(this);
+            ObdScanner.removeListener(this);
         }
+    }
+
+    @Override
+    public void onObdUpdate(ObdScanner.Snapshot snap) {
+        updateVoltageOnlyIfReal();
     }
 
     @Override public void release() { setActive(false); }

@@ -91,9 +91,12 @@ final class HomeDialogs {
         a.hideAllEmbeddedWindows();
         final SakuraDialog sd = new SakuraDialog(a, "Combustible · " + a.prefs.vehicleName(), 0.66f);
         final float tankCap = a.prefs.tankCapacity();
-        final float kml = a.prefs.kmPerLiter();
+        final FuelIntelligence.Stats fi = FuelIntelligence.analyze(a, a.prefs);
+        final float kml = fi.learnedKmPerL;
         // 0 = recargar en dolares, 1 = recargar en galones, 2 = fijar nivel real en litros (sin registrar gasto)
         final int[] mode = {0};
+        final boolean[] fullTank = {false};
+        final boolean[] fullTankTouched = {false};
         final Runnable[] update = new Runnable[1];
         final TextView[] preview = new TextView[1];
 
@@ -103,6 +106,12 @@ final class HomeDialogs {
         TextView currentLine = sd.label("Tanque actual: " + one(curL) + " / " + Math.round(tankCap) + " L  ("
                 + curPct + "% · Autonomía ~" + rangeKm + " km)");
         currentLine.setTextColor(0xFF9FE8FF);
+
+        TextView aiLine = sd.label(String.format(java.util.Locale.US,
+                "Rendimiento real: %.1f km/gal (%.1f km/L) · %s · Confianza %d%%\n$10 ≈ %d km  ·  $20 ≈ %d km",
+                fi.learnedKmPerGal, fi.learnedKmPerL, fi.trend, fi.confidencePct,
+                fi.predictKmForDollars(10f, a.prefs.price()), fi.predictKmForDollars(20f, a.prefs.price())));
+        aiLine.setTextColor(fi.confidencePct >= 30 ? 0xFF6EE7B7 : 0xFFFDE68A);
 
         sd.label("Acción");
         LinearLayout modeRow = sd.row();
@@ -122,6 +131,15 @@ final class HomeDialogs {
         final TextView priceLabel = sd.label("Precio por galón (USD)");
         final EditText price = sd.input("Precio por galón", two(a.prefs.price()),
                 InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+
+        final Button fullToggleBtn = sd.button("Tanque lleno: NO (carga parcial)", BLUE, null);
+        sd.content.addView(fullToggleBtn);
+        fullToggleBtn.setOnClickListener(v -> {
+            fullTankTouched[0] = true;
+            fullTank[0] = !fullTank[0];
+            fullToggleBtn.setText(fullTank[0] ? "Tanque lleno: SÍ ✓ (mayor precisión)" : "Tanque lleno: NO (carga parcial)");
+            sd.select(fullToggleBtn, fullTank[0], GREEN);
+        });
 
         preview[0] = sd.label("");
         preview[0].setTextColor(0xFF9FE8FF);
@@ -151,6 +169,12 @@ final class HomeDialogs {
                 return;
             }
             float total = Math.min(a.liters() + liters, tankCap);
+            if (!fullTankTouched[0]) {
+                boolean autoFull = (a.liters() + liters) >= tankCap * 0.90f;
+                fullTank[0] = autoFull;
+                fullToggleBtn.setText(autoFull ? "Tanque lleno: SÍ ✓ (mayor precisión)" : "Tanque lleno: NO (carga parcial)");
+                sd.select(fullToggleBtn, autoFull, GREEN);
+            }
             String s = "≈ +" + one(liters) + " L  →  " + one(total) + " L (~" + Math.round(total * kml) + " km)";
             if (a.liters() + liters > tankCap) s += "  (tanque lleno: " + Math.round(tankCap) + " L)";
             preview[0].setText(s);
@@ -206,6 +230,7 @@ final class HomeDialogs {
                     : "Cantidad actual en el depósito (0 - " + Math.round(tankCap) + " L)");
             priceLabel.setVisibility(isManual ? View.GONE : View.VISIBLE);
             price.setVisibility(isManual ? View.GONE : View.VISIBLE);
+            fullToggleBtn.setVisibility(isManual ? View.GONE : View.VISIBLE);
             if (isManual) {
                 amount.setText(one(a.liters()));
                 amount.setSelection(amount.getText().length());
@@ -253,7 +278,7 @@ final class HomeDialogs {
                 update[0].run();
                 return;
             }
-            a.addFuel(liters, pr, mode[0] == 0 ? q : q * pr);
+            a.addFuel(liters, pr, mode[0] == 0 ? q : q * pr, fullTank[0]);
             sd.dismiss();
         }));
 
@@ -477,11 +502,19 @@ final class HomeDialogs {
 
     static void showNavChooser(final WebHomeActivity a) {
         a.hideAllEmbeddedWindows();
-        final SakuraDialog sd = new SakuraDialog(a, "Navegador GPS", 0.56f);
+        final SakuraDialog sd = new SakuraDialog(a, "Navegador GPS", 0.64f);
         sd.label("Elige la aplicación de navegación predeterminada:");
         LinearLayout row = sd.row();
+        Button bKazevel = sd.button("Kazevel Map", BLUE, v -> {
+            a.prefs.setNavApp(LauncherPrefs.NAV_KAZEVEL);
+            a.prefs.setShortcutTarget(LauncherPrefs.SHORTCUT_NAV, LauncherPrefs.TARGET_MAP);
+            a.updateNavBadge();
+            sd.dismiss();
+            a.startActivity(new android.content.Intent(a, MapActivity.class));
+        });
         Button bWaze = sd.button("Waze", GREEN, v -> {
             a.prefs.setNavApp(LauncherPrefs.NAV_WAZE);
+            a.prefs.setShortcutTarget(LauncherPrefs.SHORTCUT_NAV, LauncherPrefs.PKG_WAZE);
             a.updateNavBadge();
             sd.dismiss();
             android.content.Intent i = a.getPackageManager().getLaunchIntentForPackage("com.waze");
@@ -489,14 +522,17 @@ final class HomeDialogs {
         });
         Button bMaps = sd.button("Google Maps", GREEN, v -> {
             a.prefs.setNavApp(LauncherPrefs.NAV_MAPS);
+            a.prefs.setShortcutTarget(LauncherPrefs.SHORTCUT_NAV, LauncherPrefs.PKG_MAPS);
             a.updateNavBadge();
             sd.dismiss();
             android.content.Intent i = a.getPackageManager().getLaunchIntentForPackage("com.google.android.apps.maps");
             if (i != null) a.startActivity(i);
         });
-        boolean isMaps = LauncherPrefs.NAV_MAPS.equals(a.prefs.navApp());
-        sd.select(bWaze, !isMaps, GREEN);
-        sd.select(bMaps, isMaps, GREEN);
+        String cur = a.prefs.navApp();
+        sd.select(bKazevel, LauncherPrefs.NAV_KAZEVEL.equals(cur), BLUE);
+        sd.select(bWaze, LauncherPrefs.NAV_WAZE.equals(cur), GREEN);
+        sd.select(bMaps, LauncherPrefs.NAV_MAPS.equals(cur), GREEN);
+        sd.add(row, bKazevel);
         sd.add(row, bWaze);
         sd.add(row, bMaps);
         sd.fullButton("Cerrar", RED, v -> sd.dismiss());

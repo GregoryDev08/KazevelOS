@@ -106,6 +106,7 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
     private LightsMonitor lights;
     private MiniMap miniMap;
     private Banner banner;
+    private View dimOverlay;
     private ThemeOverlay overlay; // estilo alterno (Luxury / Split-Drive): capa que cubre la pantalla clasica
     private String overlayStyle;
     private ThemeWindowController themeWindow;
@@ -175,6 +176,8 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
         bindViews();
         styleControls();
         setClicks();
+        setupDimOverlay();
+        applyDisplayComfort();
 
         miniMap = new MiniMap(this, mapContainer);
 
@@ -513,6 +516,19 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        if (intent != null && intent.getBooleanExtra("reload_display", false)) {
+            intent.removeExtra("reload_display");
+            applyDisplayComfort();
+        }
+        if (intent != null && intent.getBooleanExtra("reload_car", false)) {
+            intent.removeExtra("reload_car");
+            refreshCar();
+        }
+        if (intent != null && intent.getBooleanExtra("reload_theme", false)) {
+            intent.removeExtra("reload_theme");
+            reloadPackAndTheme();
+            return;
+        }
         if (intent != null && intent.hasCategory(Intent.CATEGORY_HOME)) {
             if (overlay != null) overlay.onHomePressed();
             if (themeWindow != null) themeWindow.onHomePressed();
@@ -524,6 +540,7 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
         super.onStart();
         if (overlay != null) overlay.onHostStart();
         if (themeWindow != null) themeWindow.onHostStart();
+        AntiTheftManager.start(this);
     }
 
     @Override
@@ -575,6 +592,36 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
         updateMusic();
         showWeather(Weather.cached(this));
         if (overlay != null) overlay.setSpeed(Math.max(lastSpeed, 0));
+        applyDisplayComfort();
+    }
+
+    private void setupDimOverlay() {
+        if (dimOverlay != null || !(root instanceof ViewGroup)) return;
+        dimOverlay = new View(this);
+        dimOverlay.setClickable(false);
+        dimOverlay.setFocusable(false);
+        dimOverlay.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        dimOverlay.setBackgroundColor(Color.TRANSPARENT);
+        ((ViewGroup) root).addView(dimOverlay, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    void applyDisplayComfort() {
+        if (prefs == null) return;
+        int dimPct = prefs.screenDimPct();
+        if (dimOverlay != null) {
+            int alpha = Math.round(dimPct * 2.55f);
+            dimOverlay.setBackgroundColor(Color.argb(alpha, 0, 0, 0));
+            dimOverlay.setVisibility(dimPct > 0 ? View.VISIBLE : View.GONE);
+            dimOverlay.bringToFront();
+        }
+        int brPct = prefs.screenBrightnessPct();
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        float target = brPct < 0 ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE : (brPct / 100f);
+        if (Math.abs(lp.screenBrightness - target) > 0.005f) {
+            lp.screenBrightness = target;
+            getWindow().setAttributes(lp);
+        }
     }
 
     private static void detachFromParent(View v) {
@@ -663,6 +710,7 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
         syncThemeWindow();
         syncAlarmWidget(want);
         applyTopStatusBarState(prefs.topBarMode() != LauncherPrefs.TOPBAR_OFF, TopStatusBar.reservedHeightPx(this));
+        if (dimOverlay != null) dimOverlay.bringToFront();
     }
 
     void applyTopStatusBarState(boolean visible, int insetPx) {
@@ -1021,9 +1069,15 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
     }
 
     /** Vuelve a cargar el auto tras cambiar la variante o el modo automatico por fecha. */
-    /** Voltaje real de bateria reportado por MCU/hardware (10.0-16.0 V), o null si no existe. */
+    /** Voltaje real de bateria reportado por MCU/hardware u OBD-II (10.0-16.0 V), o null si no existe. */
     Float batteryVoltage() {
-        return lights != null ? lights.voltage() : null;
+        Float hw = lights != null ? lights.voltage() : null;
+        if (hw != null) return hw;
+        if (ObdScanner.isConnected()) {
+            float v = ObdScanner.snapshot().voltageV;
+            if (v > 5f && v < 25f) return v;
+        }
+        return null;
     }
 
     void refreshCar() {
@@ -1495,9 +1549,15 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
     }
 
     void addFuel(float litersAdded, float price, float dollars) {
-        prefs.setLiters(Math.min(prefs.tankCapacity(), prefs.liters() + litersAdded));
+        float newTotal = Math.min(prefs.tankCapacity(), prefs.liters() + litersAdded);
+        addFuel(litersAdded, price, dollars, newTotal >= prefs.tankCapacity() * 0.90f);
+    }
+
+    void addFuel(float litersAdded, float price, float dollars, boolean fullTank) {
+        float newTotal = Math.min(prefs.tankCapacity(), prefs.liters() + litersAdded);
+        prefs.setLiters(newTotal);
         prefs.setPrice(price);
-        prefs.addFuelLog(dollars, litersAdded, Odometer.currentKm(this)); // registro mensual
+        FuelIntelligence.recordFillAndLearn(this, prefs, dollars, litersAdded, Odometer.currentKm(this), fullTank);
         updateFuel();
     }
 

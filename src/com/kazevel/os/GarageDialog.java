@@ -2,6 +2,7 @@ package com.kazevel.os;
 
 import android.app.Dialog;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
@@ -305,22 +306,25 @@ final class GarageDialog {
 
         gridHost.removeAllViews();
         List<GarageManager.CarModel> all = GarageManager.catalog(a);
-        List<GarageManager.CarModel> filtered = new ArrayList<>();
+        List<View> cards = new ArrayList<>();
+        if ("Todos".equals(selectedCat)) {
+            cards.add(myOwnCarCard());
+        }
         for (GarageManager.CarModel m : all) {
             if ("Todos".equals(selectedCat) || m.category.equalsIgnoreCase(selectedCat)) {
-                filtered.add(m);
+                cards.add(carCard(m));
             }
         }
 
         int cols = 3;
-        for (int i = 0; i < filtered.size(); i += cols) {
+        for (int i = 0; i < cards.size(); i += cols) {
             LinearLayout row = new LinearLayout(a);
             row.setOrientation(LinearLayout.HORIZONTAL);
             for (int c = 0; c < cols; c++) {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, sp.px(124), 1f);
                 if (c < cols - 1) lp.setMarginEnd(sp.px(8));
-                if (i + c < filtered.size()) {
-                    row.addView(carCard(filtered.get(i + c)), lp);
+                if (i + c < cards.size()) {
+                    row.addView(cards.get(i + c), lp);
                 } else {
                     row.addView(new View(a), lp);
                 }
@@ -329,6 +333,77 @@ final class GarageDialog {
             lpR.bottomMargin = sp.px(7);
             gridHost.addView(row, lpR);
         }
+    }
+
+    private View myOwnCarCard() {
+        final java.io.File ownFile = LauncherPrefs.customCarPhotoFile(a);
+        final boolean hasPhoto = ownFile.exists();
+        final boolean active = hasPhoto && prefs.useCustomCarPhoto();
+
+        LinearLayout c = new LinearLayout(a);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(sp.px(10), sp.px(7), sp.px(10), sp.px(7));
+        c.setBackground(roundRect(active ? 0x2A38BDF8 : 0xCC111C33,
+                active ? 0xFF38BDF8 : (hasPhoto ? 0x6638BDF8 : 0x5594A3B8), sp.px(14)));
+        c.setClickable(true);
+
+        LinearLayout top = new LinearLayout(a);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.addView(txt("Mi Garaje", 9.5f, true, 0xFF93C5FD), new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView badge = txt("MI AUTO", 8.5f, true, 0xFF04101A);
+        badge.setPadding(sp.px(6), sp.px(1.5f), sp.px(6), sp.px(1.5f));
+        badge.setBackground(roundRect(0xFF38BDF8, Color.TRANSPARENT, sp.px(8)));
+        top.addView(badge);
+        c.addView(top);
+
+        ImageView iv = new ImageView(a);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        if (hasPhoto) {
+            Bitmap ownBmp = BitmapFactory.decodeFile(ownFile.getAbsolutePath());
+            if (ownBmp != null) {
+                iv.setImageBitmap(ownBmp);
+            } else {
+                iv.setImageResource(R.drawable.ic_car_placeholder);
+                iv.setAlpha(0.75f);
+            }
+        } else {
+            iv.setImageResource(R.drawable.ic_car_placeholder);
+            iv.setAlpha(0.55f);
+        }
+        c.addView(iv, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+        TextView nm = txt(hasPhoto ? prefs.vehicleName() : "+ Agregar mi auto", 11.5f, true, Color.WHITE);
+        nm.setSingleLine(true);
+        c.addView(nm);
+
+        TextView st = txt(active ? "● ACTIVO (mantén: cambiar)"
+                : (hasPhoto ? "Usar mi auto" : "Toca para subir foto"),
+                9f, true, active ? 0xFF38BDF8 : 0xFF94A3B8);
+        c.addView(st);
+
+        c.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            if (hasPhoto) {
+                prefs.setUseCustomCarPhoto(true);
+                a.refreshCar();
+                rebuild();
+            } else {
+                dialog.dismiss();
+                a.pickCustomCarPhoto(() -> {
+                    a.refreshCar();
+                    GarageDialog.show(a);
+                });
+            }
+        });
+        c.setOnLongClickListener(v -> {
+            dialog.dismiss();
+            a.pickCustomCarPhoto(() -> {
+                a.refreshCar();
+                GarageDialog.show(a);
+            });
+            return true;
+        });
+        return c;
     }
 
     private View carCard(final GarageManager.CarModel m) {

@@ -62,6 +62,7 @@ final class ModularHome extends FrameLayout implements ThemeOverlay, McuAudio.Vo
     private SpeedometerView gauge;
     private HighwayRoadView road;
     private SpectrumView spectrum;
+    private InlineVideoView inlineVideo;
     private ImageView coverView, carHeroView;
     private ImageButton playBtn;
     private TextView songTv, artistTv, elapsedTv, remainTv, clockTv, dayTv, wxTv, tripTv, odoTv, voltTv;
@@ -157,9 +158,16 @@ final class ModularHome extends FrameLayout implements ThemeOverlay, McuAudio.Vo
     private void resetRefs() {
         if (road != null) road.setActive(false);
         if (spectrum != null) spectrum.setPlaying(false);
+        if (inlineVideo != null) {
+            inlineVideo.pauseAndHide();
+            if (inlineVideo.getParent() instanceof ViewGroup) {
+                ((ViewGroup) inlineVideo.getParent()).removeView(inlineVideo);
+            }
+        }
         gauge = null;
         road = null;
         spectrum = null;
+        inlineVideo = null;
         coverView = null;
         carHeroView = null;
         playBtn = null;
@@ -511,20 +519,56 @@ final class ModularHome extends FrameLayout implements ThemeOverlay, McuAudio.Vo
         mapArrow.setTag(null);
         mapArrow.setColorFilter(accent);
         mapCard.addView(mapArrow, new LayoutParams(sp.px(28), sp.px(28), Gravity.CENTER));
-        View tap = new View(a);
+        final View tap = new View(a);
         tap.setOnClickListener(v -> a.openSlot(LauncherPrefs.SHORTCUT_NAV, "Navegación"));
         mapCard.addView(tap, new LayoutParams(-1, -1));
+
+        // Reproductor de video local embebido (alterna con Mapa/Waze en 1 toque)
+        inlineVideo = new InlineVideoView(a);
+        inlineVideo.setVisibility(GONE);
+        mapCard.addView(inlineVideo, new LayoutParams(-1, -1));
+
+        // Pills superiores: Mapa / Waze | Video | OBD-II
+        LinearLayout topSwitch = new LinearLayout(a);
+        topSwitch.setOrientation(LinearLayout.HORIZONTAL);
+        topSwitch.setPadding(sp.px(8), sp.px(8), sp.px(8), 0);
+        final TextView tabMap = actionBtn("🗺 Mapa / Waze", 0xDD0EA5E9, 0x66FFFFFF, Color.WHITE, null);
+        final TextView tabVid = actionBtn("🎬 Video", 0xCC0F172A, stroke, Color.WHITE, null);
+        final TextView tabObd = actionBtn("⚡ OBD-II", 0xCC0F172A, 0x66F59E0B, 0xFFFDE68A,
+                v -> ObdDialog.show(a));
+        tabMap.setOnClickListener(v -> {
+            if (inlineVideo != null) inlineVideo.pauseAndHide();
+            mapContainer.setVisibility(VISIBLE);
+            mapArrow.setVisibility(VISIBLE);
+            tap.setVisibility(VISIBLE);
+            tabMap.setBackground(roundRect(0xDD0EA5E9, 0x66FFFFFF, sp.px(10)));
+            tabVid.setBackground(roundRect(0xCC0F172A, stroke, sp.px(10)));
+        });
+        tabVid.setOnClickListener(v -> {
+            mapContainer.setVisibility(GONE);
+            mapArrow.setVisibility(GONE);
+            tap.setVisibility(GONE);
+            if (inlineVideo != null) inlineVideo.activate();
+            tabVid.setBackground(roundRect(0xDDFF2A54, 0x66FFFFFF, sp.px(10)));
+            tabMap.setBackground(roundRect(0xCC0F172A, stroke, sp.px(10)));
+        });
+        topSwitch.addView(tabMap, new LinearLayout.LayoutParams(0, sp.px(32), 1.15f));
+        topSwitch.addView(spacer(sp.px(6)));
+        topSwitch.addView(tabVid, new LinearLayout.LayoutParams(0, sp.px(32), 0.9f));
+        topSwitch.addView(spacer(sp.px(6)));
+        topSwitch.addView(tabObd, new LinearLayout.LayoutParams(0, sp.px(32), 0.85f));
+        mapCard.addView(topSwitch, new LayoutParams(-1, -2, Gravity.TOP));
 
         LinearLayout bot = new LinearLayout(a);
         bot.setOrientation(LinearLayout.HORIZONTAL);
         bot.setPadding(sp.px(10), 0, sp.px(10), sp.px(10));
         bot.addView(actionBtn(btn1, accent, 0x55FFFFFF, Color.WHITE,
                 v -> a.openSlot(LauncherPrefs.SHORTCUT_NAV, "Navegación")),
-                new LinearLayout.LayoutParams(0, sp.px(36), 1f));
+                new LinearLayout.LayoutParams(0, sp.px(34), 1f));
         bot.addView(spacer(sp.px(8)));
         bot.addView(actionBtn(btn2, 0xDD0F172A, stroke, Color.WHITE,
                 v -> a.openSlot(LauncherPrefs.SHORTCUT_RADIO, "Radio FM")),
-                new LinearLayout.LayoutParams(0, sp.px(36), 0.85f));
+                new LinearLayout.LayoutParams(0, sp.px(34), 0.85f));
         mapCard.addView(bot, new LayoutParams(-1, -2, Gravity.BOTTOM));
         return mapCard;
     }
