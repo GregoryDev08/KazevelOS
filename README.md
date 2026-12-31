@@ -20,10 +20,10 @@
   </p>
 
   <p>
-    <a href="https://kazevel-web.vercel.app"><strong>🌐 Portal Oficial</strong></a> &nbsp;·&nbsp;
-    <a href="https://kazevel-web.vercel.app/descargas"><strong>⬇ Descargas</strong></a> &nbsp;·&nbsp;
-    <a href="https://kazevel-web.vercel.app/planes"><strong>✨ Planes</strong></a> &nbsp;·&nbsp;
-    <a href="https://kazevel-web.vercel.app/soporte"><strong>💬 Soporte</strong></a>
+    <a href="https://kazevel.vercel.app"><strong>🌐 Portal Oficial</strong></a> &nbsp;·&nbsp;
+    <a href="https://kazevel.vercel.app/descargas"><strong>⬇ Descargas</strong></a> &nbsp;·&nbsp;
+    <a href="https://kazevel.vercel.app/planes"><strong>✨ Planes</strong></a> &nbsp;·&nbsp;
+    <a href="https://kazevel.vercel.app/soporte"><strong>💬 Soporte</strong></a>
   </p>
 
 </div>
@@ -114,7 +114,7 @@
 - **Desarrollador:** GreSoft Automotive · Latacunga, Ecuador
 - **WhatsApp:** [+593 99 977 3926](https://wa.me/593999773926)
 - **Correo:** [gtipan393@gmail.com](mailto:gtipan393@gmail.com)
-- **Portal oficial:** [kazevel-web.vercel.app](https://kazevel-web.vercel.app)
+- **Portal oficial:** [kazevel.vercel.app](https://kazevel.vercel.app)
 
 ---
 
