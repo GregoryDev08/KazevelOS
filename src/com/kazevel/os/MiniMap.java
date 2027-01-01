@@ -86,7 +86,7 @@ final class MiniMap {
         }
         try {
             org.osmdroid.config.IConfigurationProvider cfg = Configuration.getInstance();
-            cfg.setUserAgentValue(ctx.getPackageName());
+            cfg.setUserAgentValue("com.kazevel.os/11.5 (GreSoft Automotive)");
             File tiles = MapStyles.tileCacheDir(ctx);
             cfg.setOsmdroidBasePath(tiles.getParentFile());
             cfg.setOsmdroidTileCache(tiles);
@@ -394,8 +394,8 @@ final class MiniMap {
     private void applyFilter() {
         if (map == null) return;
         try {
-            // Solo invertir colores sobre mapas vectoriales Mapsforge; Carto Dark/Voyager/Satélite son nativos.
-            boolean invert = offline && night != null && night;
+            // Aplica filtro oscuro sobre mapas claros (Esri Street y Mapsforge vector) cuando corresponde a modo noche.
+            boolean invert = MapStyles.needsDarkFilter(new LauncherPrefs(ctx).mapStyle(), night != null && night);
             if (invert && nightFilter == null) nightFilter = buildNightFilter();
             map.getOverlayManager().getTilesOverlay().setColorFilter(invert ? nightFilter : null);
             map.invalidate();

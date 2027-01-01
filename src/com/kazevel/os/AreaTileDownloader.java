@@ -166,7 +166,7 @@ final class AreaTileDownloader {
         SqlTileWriter writer = null;
         try {
             File cacheDir = MapStyles.tileCacheDir(ctx);
-            Configuration.getInstance().setUserAgentValue(ctx.getPackageName());
+            Configuration.getInstance().setUserAgentValue("com.kazevel.os/11.5 (GreSoft Automotive)");
             Configuration.getInstance().setOsmdroidBasePath(cacheDir.getParentFile());
             Configuration.getInstance().setOsmdroidTileCache(cacheDir);
             Configuration.getInstance().setTileFileSystemCacheMaxBytes(400L * 1024 * 1024);
@@ -212,7 +212,7 @@ final class AreaTileDownloader {
                             HttpURLConnection c = (HttpURLConnection) new URL(urlStr).openConnection();
                             c.setConnectTimeout(10_000);
                             c.setReadTimeout(12_000);
-                            c.setRequestProperty("User-Agent", ctx.getPackageName());
+                            c.setRequestProperty("User-Agent", "com.kazevel.os/11.5 (GreSoft Automotive)");
                             int code = c.getResponseCode();
                             if (code == 200) {
                                 try (InputStream in = c.getInputStream()) {
