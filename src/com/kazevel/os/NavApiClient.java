@@ -285,27 +285,21 @@ public final class NavApiClient {
         int arrPos = json.indexOf('[', rIdx);
         if (arrPos < 0) return out;
         for (String routeObj : splitTopLevelObjects(json, arrPos)) {
-            double dist = extractJsonNumber(routeObj, "distance", 0.0);
-            double dur = extractJsonNumber(routeObj, "duration", 0.0);
             List<LatLon> points = parseGeoJsonCoords(routeObj);
             if (points.size() < 2) continue;
             List<RouteStep> steps = parseOsrmSteps(routeObj);
-            // Recalcular dist/dur top-level desde geometry/summary si estan al final del objeto
-            int legIdx = routeObj.indexOf("\"legs\"");
-            String topPart = legIdx > 0 ? routeObj.substring(0, legIdx) : routeObj;
-            int tailIdx = routeObj.lastIndexOf("\"weight_name\"");
-            String checkDist = (dist > 0) ? null : topPart;
-            if (tailIdx > 0 && dist <= 0) {
-                dist = extractJsonNumber(routeObj.substring(tailIdx), "distance", 0.0);
-                dur = extractJsonNumber(routeObj.substring(tailIdx), "duration", 0.0);
-            }
+            // En OSRM con steps=true, los totales de ruta aparecen al final (despues de legs[])
+            int wIdx = routeObj.lastIndexOf("\"weight_name\"");
+            String summarySlice = wIdx > 0 ? routeObj.substring(wIdx) : routeObj;
+            double dist = extractJsonNumber(summarySlice, "distance", 0.0);
+            double dur = extractJsonNumber(summarySlice, "duration", 0.0);
             if (dist <= 0 && !steps.isEmpty()) {
                 for (RouteStep st : steps) {
                     dist += st.distanceM;
                     dur += st.durationS;
                 }
             }
-            if (checkDist != null && dist <= 0) {
+            if (dist <= 0) {
                 dist = estimatePolylineLength(points);
             }
             out.add(new RouteResult(points, steps, dist, dur, provider));
@@ -315,7 +309,8 @@ public final class NavApiClient {
 
     private static List<LatLon> parseGeoJsonCoords(String routeObj) {
         List<LatLon> pts = new ArrayList<LatLon>();
-        int gIdx = routeObj.indexOf("\"geometry\"");
+        // Con steps=true, la geometria completa de la ruta esta en el ULTIMO bloque "geometry"
+        int gIdx = routeObj.lastIndexOf("\"geometry\"");
         if (gIdx < 0) return pts;
         int cIdx = routeObj.indexOf("\"coordinates\"", gIdx);
         if (cIdx < 0) return pts;
