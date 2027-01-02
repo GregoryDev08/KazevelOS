@@ -54,6 +54,86 @@ final class GarageDialog {
         new GarageDialog(a).open();
     }
 
+    static void showVehicleProfileEditor(final WebHomeActivity a, final LauncherPrefs prefs) {
+        final VehicleProfile[] cur = {prefs.activeVehicleProfile()};
+        final SakuraDialog sd = new SakuraDialog(a, "Perfil del velocímetro",
+                "CALIBRACIÓN POR VEHÍCULO", "Aplica a todos los velocímetros de todos los temas", 0.62f);
+
+        final TextView summary = sd.label("");
+        final Runnable[] sync = new Runnable[1];
+
+        LinearLayout scaleRow = sd.row();
+        final android.widget.Button scaleBtn = sd.button("Máx: " + cur[0].maxSpeed, 0xFF0EA5E9, v -> {
+            int[] sc = VehicleProfile.SPEED_SCALES;
+            int idx = 0;
+            for (int i = 0; i < sc.length; i++) if (sc[i] == cur[0].maxSpeed) idx = i;
+            int next = sc[(idx + 1) % sc.length];
+            cur[0] = new VehicleProfile(cur[0].vehicleId, next, cur[0].useMph,
+                    cur[0].maxRpm, cur[0].redlineRpm, cur[0].speedSource, cur[0].calibPct, cur[0].calibOffset);
+            sync[0].run();
+        });
+        final android.widget.Button unitBtn = sd.button("Unidad: " + cur[0].unitLabel(), 0xFF10B981, v -> {
+            cur[0] = new VehicleProfile(cur[0].vehicleId, cur[0].maxSpeed, !cur[0].useMph,
+                    cur[0].maxRpm, cur[0].redlineRpm, cur[0].speedSource, cur[0].calibPct, cur[0].calibOffset);
+            sync[0].run();
+        });
+        sd.add(scaleRow, scaleBtn);
+        sd.add(scaleRow, unitBtn);
+
+        LinearLayout srcRow = sd.row();
+        final android.widget.Button srcBtn = sd.button("Fuente: " + cur[0].speedSource, 0xFF0891B2, v -> {
+            String next = VehicleProfile.SOURCE_AUTO.equals(cur[0].speedSource) ? VehicleProfile.SOURCE_GPS
+                    : (VehicleProfile.SOURCE_GPS.equals(cur[0].speedSource) ? VehicleProfile.SOURCE_OBD : VehicleProfile.SOURCE_AUTO);
+            cur[0] = new VehicleProfile(cur[0].vehicleId, cur[0].maxSpeed, cur[0].useMph,
+                    cur[0].maxRpm, cur[0].redlineRpm, next, cur[0].calibPct, cur[0].calibOffset);
+            sync[0].run();
+        });
+        final android.widget.Button redBtn = sd.button("Redline: " + cur[0].redlineRpm, 0xFFEF4444, v -> {
+            int next = cur[0].redlineRpm >= 8000 ? 5500 : cur[0].redlineRpm + 500;
+            cur[0] = new VehicleProfile(cur[0].vehicleId, cur[0].maxSpeed, cur[0].useMph,
+                    Math.max(cur[0].maxRpm, next + 500), next, cur[0].speedSource, cur[0].calibPct, cur[0].calibOffset);
+            sync[0].run();
+        });
+        sd.add(srcRow, srcBtn);
+        sd.add(srcRow, redBtn);
+
+        LinearLayout calRow = sd.row();
+        sd.add(calRow, sd.button("Calib -1%", 0xFF475569, v -> {
+            cur[0] = new VehicleProfile(cur[0].vehicleId, cur[0].maxSpeed, cur[0].useMph,
+                    cur[0].maxRpm, cur[0].redlineRpm, cur[0].speedSource, cur[0].calibPct - 1f, cur[0].calibOffset);
+            sync[0].run();
+        }));
+        sd.add(calRow, sd.button("Calib +1%", 0xFF475569, v -> {
+            cur[0] = new VehicleProfile(cur[0].vehicleId, cur[0].maxSpeed, cur[0].useMph,
+                    cur[0].maxRpm, cur[0].redlineRpm, cur[0].speedSource, cur[0].calibPct + 1f, cur[0].calibOffset);
+            sync[0].run();
+        }));
+        sd.add(calRow, sd.button("Offset 0", 0xFF475569, v -> {
+            cur[0] = new VehicleProfile(cur[0].vehicleId, cur[0].maxSpeed, cur[0].useMph,
+                    cur[0].maxRpm, cur[0].redlineRpm, cur[0].speedSource, 0f, 0f);
+            sync[0].run();
+        }));
+
+        sync[0] = () -> {
+            scaleBtn.setText("Máx: " + cur[0].maxSpeed + " " + cur[0].unitLabel());
+            unitBtn.setText("Unidad: " + cur[0].unitLabel());
+            srcBtn.setText("Fuente: " + cur[0].speedSource);
+            redBtn.setText("Redline: " + cur[0].redlineRpm + " RPM");
+            summary.setText(String.format(java.util.Locale.US,
+                    "Vehículo: %s · Escala 0–%d %s · Ajuste: %+.0f%%",
+                    prefs.vehicleName(), cur[0].maxSpeed, cur[0].unitLabel(), cur[0].calibPct));
+        };
+        sync[0].run();
+
+        sd.fullButton("Guardar perfil", 0xFF0E7490, v -> {
+            prefs.saveVehicleProfile(cur[0]);
+            a.refreshHome();
+            Toast.makeText(a, "Perfil de velocímetro guardado", Toast.LENGTH_SHORT).show();
+            sd.dismiss();
+        });
+        sd.show();
+    }
+
     private GarageDialog(WebHomeActivity activity) {
         this.a = activity;
         this.prefs = activity.prefs;
@@ -77,6 +157,15 @@ final class GarageDialog {
         tc.addView(txt("Garaje Ecuador", 17f, true, Color.WHITE));
         tc.addView(txt("Todos los modelos y colores GRATIS · " + TierManager.tierLabel(a), 10f, false, 0xFF94A3B8));
         hdr.addView(tc, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        TextView racingBtn = pillBtn("Racing", 0xFF10B981, Color.WHITE, () -> {
+            dialog.dismiss();
+            DragTimerDialog.show(a);
+        });
+        hdr.addView(racingBtn, lpEnd(sp.px(6)));
+
+        TextView profileBtn = pillBtn("Escala", 0xFF334155, Color.WHITE, () -> showVehicleProfileEditor(a, prefs));
+        hdr.addView(profileBtn, lpEnd(sp.px(6)));
 
         TextView photoBtn = pillBtn("Foto propia", 0xFF0EA5E9, Color.WHITE, () -> {
             dialog.dismiss();

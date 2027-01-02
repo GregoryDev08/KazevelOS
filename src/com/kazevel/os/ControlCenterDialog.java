@@ -491,48 +491,29 @@ final class ControlCenterDialog {
         }
         contentHost.addView(dots, lpGap(10));
 
-        // Barra contextual inteligente de variantes segun el tema activo
-        LinearLayout variantBar = new LinearLayout(a);
-        variantBar.setOrientation(LinearLayout.VERTICAL);
-        variantBar.setPadding(sp.px(12), sp.px(10), sp.px(12), sp.px(10));
-        variantBar.setBackground(roundRect(CARD_BG, 0x3300F0FF, sp.px(14)));
-
-        if (ThemeConfig.STYLE_SOUND_STAGE.equals(current)) {
-            variantBar.addView(txt("ESTÉTICA SOUND STAGE PRO", 10.5f, true, CYAN));
-            LinearLayout r = row();
-            boolean isCarb = "spl_carbon".equals(mood);
-            addColorChip(r, "OPEN SHOW · Cyan / Magenta", !isCarb, CYAN, () -> {
-                prefs.setSoundStageMood("open_show");
-                a.reloadPackAndTheme();
-                selectTab(0);
-            });
-            addColorChip(r, "SPL CARBON · Red / Lime", isCarb, RED, () -> {
-                prefs.setSoundStageMood("spl_carbon");
-                a.reloadPackAndTheme();
-                selectTab(0);
-            });
-            variantBar.addView(r);
-            contentHost.addView(variantBar, lpCard());
-        } else if (ThemeConfig.STYLE_HIGHWAY.equals(current)) {
-            variantBar.addView(txt("ATMÓSFERA HIGHWAY MOTION", 10.5f, true, CYAN));
-            LinearLayout r = row();
-            String atm = prefs.roadAtmosphere();
-            addColorChip(r, "EV Dark", "ev_dark".equals(atm), CYAN, () -> { prefs.setRoadAtmosphere("ev_dark"); a.reloadPackAndTheme(); selectTab(0); });
-            addColorChip(r, "Synthwave 80s", "synthwave_80s".equals(atm), PINK, () -> { prefs.setRoadAtmosphere("synthwave_80s"); a.reloadPackAndTheme(); selectTab(0); });
-            addColorChip(r, "Day Pearl", "day_pearl".equals(atm), AMBER, () -> { prefs.setRoadAtmosphere("day_pearl"); a.reloadPackAndTheme(); selectTab(0); });
-            variantBar.addView(r);
-            contentHost.addView(variantBar, lpCard());
-        } else if (ThemeConfig.STYLE_MODULAR.equals(current)) {
-            variantBar.addView(txt("DISEÑO MODULAR GRID 2.0", 10.5f, true, CYAN));
-            LinearLayout r = row();
-            String mp = prefs.modularPreset();
-            addColorChip(r, "Tesla Road", "tesla_road".equals(mp), CYAN, () -> { prefs.setModularPreset("tesla_road"); a.reloadPackAndTheme(); selectTab(0); });
-            addColorChip(r, "Bento Map", "bento_map".equals(mp), ACCENT, () -> { prefs.setModularPreset("bento_map"); a.reloadPackAndTheme(); selectTab(0); });
-            addColorChip(r, "Clean Light", "clean_light".equals(mp), AMBER, () -> { prefs.setModularPreset("clean_light"); a.reloadPackAndTheme(); selectTab(0); });
-            addColorChip(r, "Car Audio", "car_audio".equals(mp), PINK, () -> { prefs.setModularPreset("car_audio"); a.reloadPackAndTheme(); selectTab(0); });
-            variantBar.addView(r);
-            contentHost.addView(variantBar, lpCard());
-        }
+        // Barra de accesos directos rapidos: Personalizar Mi Celular + Boton ABRIR/CERRAR opcional
+        LinearLayout quickRow = new LinearLayout(a);
+        quickRow.setOrientation(LinearLayout.HORIZONTAL);
+        quickRow.setPadding(sp.px(10), sp.px(8), sp.px(10), sp.px(8));
+        quickRow.setBackground(roundRect(CARD_BG, 0x26FFFFFF, sp.px(14)));
+        addActionBtn(quickRow, "Personalizar Mi Celular", CYAN, () -> {
+            dialog.dismiss();
+            PhoneHubDialog.showControlsEditor(a, prefs, () -> a.refreshHome());
+        });
+        boolean alarmVis = prefs.btAlarmEnabled() && prefs.showAlarmButtons();
+        addActionBtn(quickRow, alarmVis ? "Ocultar ABRIR/CERRAR" : "Mostrar ABRIR/CERRAR",
+                alarmVis ? GREEN : 0xFF334155, () -> {
+                    boolean next = !alarmVis;
+                    prefs.setBtAlarmEnabled(next);
+                    prefs.setShowAlarmButtons(next);
+                    a.refreshHome();
+                    selectTab(0);
+                });
+        addActionBtn(quickRow, "Modo Racing", AMBER, () -> {
+            dialog.dismiss();
+            DragTimerDialog.show(a);
+        });
+        contentHost.addView(quickRow, lpCard());
 
         // Franja visual compacta inferior: Vehiculo + Iluminacion Dia/Noche
         LinearLayout bottomRow = new LinearLayout(a);
