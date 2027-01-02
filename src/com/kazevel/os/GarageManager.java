@@ -372,22 +372,33 @@ final class GarageManager {
      * de lo contrario usa el auto activo con pintura y luces reales.
      */
     static Bitmap loadHighwayCarBitmap(Context ctx, boolean headlightsOn) {
+        return loadRearCarBitmap(ctx, false);
+    }
+
+    /**
+     * Carga vista trasera recta dedicada para Highway Motion / Tesla Road:
+     * prefiere <id>_rear_brake.webp / <id>_rear.webp si existen.
+     * Devuelve null si no hay sprite trasero real para que HighwayRoadView dibuje
+     * la silueta trasera sombreada en perspectiva (nunca un auto 3/4 de frente en la carretera).
+     */
+    static Bitmap loadRearCarBitmap(Context ctx, boolean brakeLightsOn) {
         LauncherPrefs prefs = new LauncherPrefs(ctx);
         String carId = prefs.garageCarId();
         int tint = prefs.carTintColor();
-        File rf = carRearFile(ctx, carId);
-        if (rf.isFile()) {
-            String key = "rear#" + carId + "#" + rf.lastModified() + "#" + tint + "#" + (headlightsOn ? "on" : "off");
-            Bitmap hit = getCached(key);
-            if (hit != null) return hit;
-            Bitmap rear = decodeSafe(rf.getAbsolutePath());
-            if (rear != null) {
-                Bitmap res = tint != 0 ? applyPaintColor(rear, carId, tint) : rear;
-                putCached(key, res);
-                return res;
-            }
+        File brakeFile = new File(garageDir(ctx), carId + "_rear_brake.webp");
+        File normalFile = carRearFile(ctx, carId);
+        File target = (brakeLightsOn && brakeFile.isFile()) ? brakeFile : (normalFile.isFile() ? normalFile : null);
+        if (target == null) return null;
+        String key = "rear#" + carId + "#" + (brakeLightsOn ? "brk" : "off") + "#" + target.lastModified() + "#" + tint;
+        Bitmap hit = getCached(key);
+        if (hit != null) return hit;
+        Bitmap rear = decodeSafe(target.getAbsolutePath());
+        if (rear != null) {
+            Bitmap res = tint != 0 ? applyPaintColor(rear, carId, tint) : rear;
+            putCached(key, res);
+            return res;
         }
-        return loadActiveCarBitmap(ctx, headlightsOn);
+        return null;
     }
 
     /** Preview limpio de un modelo (con su color actual si aplica) para el catalogo de Garaje Ecuador. */

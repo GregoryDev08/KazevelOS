@@ -2,49 +2,60 @@ package com.kazevel.os;
 
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.LayerDrawable;
 
 /**
- * Piel unica de los menus (Apps, Ajustes, calendario y dialogos del launcher). Se adapta al estilo de interfaz
- * activo: el estilo clasico conserva el diseño original de cerezos; los demas usan un panel oscuro de cristal con
- * doble borde luminoso en el color de acento del tema.
+ * Paleta unificada satinada para modales y menus flotantes de Kazevel OS (Modo Oscuro y Modo Claro).
+ * Sin flores de cerezo ni tonos rosados en ningun tema.
  */
 final class UiPalette {
 
-    /** Acento y panel vigentes (se leen al construir cada dialogo y al pintar sus elementos). */
-    static int accent = SakuraDialog.PINK;
-    static int panel = 0xF2100B24;
-    static boolean sakura = true;
+    /** Acento, fondo satinado y modo vigente para dialogos del sistema. */
+    static int accent = 0xFF0EA5E9;
+    static int panel = 0xF5141B26;
+    static int border = 0xFF2A3648;
+    static int textPrimary = 0xFFF8FAFC;
+    static int textSecondary = 0xFF94A3B8;
+    static int surfaceMuted = 0xFF1E293B;
+    static boolean lightMode = false;
+    static boolean sakura = false; // permanentemente desactivado (cero flores de cerezo)
 
     private UiPalette() { }
 
     static void apply(String styleId) {
+        apply(styleId, false);
+    }
+
+    static void apply(String styleId, boolean isLight) {
         sakura = false;
-        switch (styleId == null ? "" : styleId) {
-            case ThemeConfig.STYLE_LUXURY:   accent = 0xFF38BDF8; panel = 0xF2101822; break;
-            case ThemeConfig.STYLE_SPLIT:    accent = 0xFF38BDF8; panel = 0xF20B111A; break;
-            case ThemeConfig.STYLE_RETRO:    accent = 0xFFFF2A85; panel = 0xF206070D; break;
-            case ThemeConfig.STYLE_CYBER:    accent = 0xFFFF2E4C; panel = 0xF205070C; break;
-            case ThemeConfig.STYLE_BENTO:    accent = 0xFF10B981; panel = 0xF4020403; break;
-            case ThemeConfig.STYLE_OVERLAND: accent = 0xFFF97316; panel = 0xF2111312; break;
-            case ThemeConfig.STYLE_JDM:      accent = 0xFFEF4444; panel = 0xF20A0D14; break;
-            default:
-                accent = SakuraDialog.PINK;
-                panel = 0xF2100B24;
-                sakura = true;
+        lightMode = isLight;
+        ThemeTokens t = ThemeTokens.forStyle(styleId, !isLight);
+        accent = t.accent;
+        if (isLight) {
+            panel = 0xF7F8FAFC;
+            border = 0xFFCBD5E1;
+            textPrimary = 0xFF0F172A;
+            textSecondary = 0xFF475569;
+            surfaceMuted = 0xFFE2E8F0;
+        } else {
+            panel = t.material == ThemeTokens.CardMaterial.AMOLED_PURE ? 0xF7080B0F : 0xF5141B26;
+            border = t.cardBorder;
+            textPrimary = 0xFFF8FAFC;
+            textSecondary = 0xFF94A3B8;
+            surfaceMuted = 0xFF1F2A3A;
         }
     }
 
-    /** Fondo del cuadro: borde simple rosado (clasico) o panel de cristal con halo de acento. */
+    /** Fondo satinado limpio para ventanas flotantes (referencia entana_flotante.jpeg). */
     static Drawable dialogBackground(int radiusPx, float density) {
-        int stroke = Math.max(1, Math.round(3 * density));
-        if (sakura) return SakuraDialog.pill(panel, accent, radiusPx, stroke);
-        GradientDrawable halo = SakuraDialog.pill(0x00000000, (accent & 0x00FFFFFF) | 0x33000000,
-                radiusPx + Math.round(3 * density), Math.round(6 * density));
-        GradientDrawable core = SakuraDialog.pill(panel, accent, radiusPx, Math.max(1, Math.round(2 * density)));
-        LayerDrawable ld = new LayerDrawable(new Drawable[]{halo, core});
-        int in = Math.round(3 * density);
-        ld.setLayerInset(1, in, in, in, in);
-        return ld;
+        int stroke = Math.max(1, Math.round(1.5f * density));
+        GradientDrawable core = new GradientDrawable();
+        core.setCornerRadius(radiusPx);
+        core.setColor(panel);
+        core.setStroke(stroke, border);
+        return core;
+    }
+
+    static int accentWithAlpha(int alpha) {
+        return ((alpha & 0xFF) << 24) | (accent & 0x00FFFFFF);
     }
 }

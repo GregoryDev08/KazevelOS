@@ -101,6 +101,7 @@ final class RouteOverlay extends Overlay {
             drawPolyline(c, pr, nav.route(), 0x4400E5FF, 14 * density);
             drawPolyline(c, pr, nav.route(), 0xFF0284C7, 9 * density);
             drawPolyline(c, pr, nav.route(), 0xFF38BDF8, 5 * density);
+            drawDirectionChevrons(c, pr, nav.route());
         }
 
         // 3) Pines de incidentes viales estilo Waze
@@ -174,6 +175,42 @@ final class RouteOverlay extends Overlay {
             paint.setColor(0xFFFFFFFF);
             c.drawPath(path, paint);
             c.restore();
+        }
+    }
+
+    private void drawDirectionChevrons(Canvas c, Projection pr, List<GeoPoint> pts) {
+        if (pts.size() < 4) return;
+        float minSpacing = 62f * density;
+        android.graphics.Point prev = new android.graphics.Point();
+        android.graphics.Point cur = new android.graphics.Point();
+        pr.toPixels(pts.get(0), prev);
+        float acc = 0f;
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(2.0f * density);
+        paint.setColor(0xE8FFFFFF);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setStrokeJoin(Paint.Join.ROUND);
+        for (int i = 1; i < pts.size(); i++) {
+            pr.toPixels(pts.get(i), cur);
+            float dx = cur.x - prev.x;
+            float dy = cur.y - prev.y;
+            float seg = (float) Math.hypot(dx, dy);
+            acc += seg;
+            if (acc >= minSpacing && seg > 4f) {
+                float angle = (float) Math.toDegrees(Math.atan2(dy, dx));
+                float sz = 4.2f * density;
+                c.save();
+                c.translate(cur.x, cur.y);
+                c.rotate(angle);
+                path.reset();
+                path.moveTo(-sz, -sz * 0.75f);
+                path.lineTo(sz * 0.4f, 0f);
+                path.lineTo(-sz, sz * 0.75f);
+                c.drawPath(path, paint);
+                c.restore();
+                acc = 0f;
+            }
+            prev.set(cur.x, cur.y);
         }
     }
 

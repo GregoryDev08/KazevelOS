@@ -364,7 +364,7 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
 
     private void styleRound(ImageButton b) {
         StateListDrawable s = new StateListDrawable();
-        s.addState(new int[]{android.R.attr.state_pressed}, oval(0xCCFF4D8D));
+        s.addState(new int[]{android.R.attr.state_pressed}, oval(0xCC0EA5E9));
         s.addState(new int[]{}, oval(0xCC101534));
         b.setBackground(s);
     }
@@ -628,19 +628,10 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
         if (v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v);
     }
 
-    /** Muestra, cambia u oculta la capa del estilo elegido en Ajustes (sin reiniciar la actividad). */
+    /** Muestra o cambia entre los 17 temas independientes de primer nivel (sin reiniciar la actividad). */
     private void syncStyle() {
-        String want = themeCfg.isSoundStage() ? ThemeConfig.STYLE_SOUND_STAGE
-                : themeCfg.isHighway() ? ThemeConfig.STYLE_HIGHWAY
-                : themeCfg.isRetro() ? ThemeConfig.STYLE_HIGHWAY // fusionado -> Highway Motion (Synthwave 80s)
-                : themeCfg.isLuxury() ? ThemeConfig.STYLE_LUXURY
-                : themeCfg.isSplit() ? ThemeConfig.STYLE_SPLIT
-                : themeCfg.isCyber() ? ThemeConfig.STYLE_CYBER
-                : themeCfg.isBento() ? ThemeConfig.STYLE_BENTO
-                : themeCfg.isOverland() ? ThemeConfig.STYLE_OVERLAND
-                : themeCfg.isJdm() ? ThemeConfig.STYLE_JDM
-                : themeCfg.isModular() ? ThemeConfig.STYLE_MODULAR : null;
-        if (want == null ? overlay == null : want.equals(overlayStyle)) return;
+        String want = ThemeConfig.migrateLegacyStyleId(prefs);
+        if (want.equals(overlayStyle) && overlay != null) return;
         ViewGroup rootGroup = (ViewGroup) root;
         if (overlay != null) {
             overlay.setActive(false);
@@ -648,60 +639,13 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
             rootGroup.removeView(overlay.asView());
             overlay = null;
             overlayStyle = null;
-            // El mapa vuelve a su marco de la pantalla clasica (marco, flecha y orden originales).
-            mapContainer.setTag("3.0,11.2,24.2,32.8");
-            mapArrow.setTag("13.8,25.25,2.6,4.7");
-            mapContainer.setBackgroundColor(0x22000000);
-            // Si el estilo saliente no tomo el mapa (p. ej. Luxury) sigue en la raiz: se recoloca sin duplicarlo.
-            detachFromParent(mapContainer);
-            detachFromParent(mapArrow);
-            rootGroup.addView(mapContainer, Math.min(mapIdx, rootGroup.getChildCount()));
-            rootGroup.addView(mapArrow, Math.min(mapArrowIdx, rootGroup.getChildCount()));
-            mapArrow.setColorFilter(themeCfg.accentPink);
-            roundOutline(mapContainer, themeCfg.mapCornerFraction);
+            ThemeAssets.clearBackgroundCache();
         }
-        if (want == null) {
-            carKey = null; // el auto del tema clasico se vuelve a mostrar
-            syncThemeWindow();
-            syncAlarmWidget(ThemeConfig.STYLE_CLASSIC);
-            applyTopStatusBarState(prefs.topBarMode() != LauncherPrefs.TOPBAR_OFF, TopStatusBar.reservedHeightPx(this));
-            return;
-        }
-        if (ThemeConfig.STYLE_SOUND_STAGE.equals(want)) {
-            overlay = new SoundStageHome(this);
-        } else if (ThemeConfig.STYLE_HIGHWAY.equals(want)) {
-            overlay = new HighwayMotionHome(this,
-                    themeCfg.isRetro() ? HighwayRoadView.Atmosphere.SYNTHWAVE_80S : null);
-        } else if (ThemeConfig.STYLE_SPLIT.equals(want)) {
-            detachFromParent(mapContainer);
-            detachFromParent(mapArrow);
-            overlay = new SplitDriveHome(this, miniMap, mapContainer, mapArrow);
-        } else if (ThemeConfig.STYLE_CYBER.equals(want)) {
-            detachFromParent(mapContainer);
-            detachFromParent(mapArrow);
-            overlay = new CyberHudHome(this, miniMap, mapContainer, mapArrow);
-        } else if (ThemeConfig.STYLE_BENTO.equals(want)) {
-            detachFromParent(mapContainer);
-            detachFromParent(mapArrow);
-            overlay = new BentoAmoledHome(this, miniMap, mapContainer, mapArrow);
-        } else if (ThemeConfig.STYLE_OVERLAND.equals(want)) {
-            detachFromParent(mapContainer);
-            detachFromParent(mapArrow);
-            overlay = new OverlandTacticalHome(this, miniMap, mapContainer, mapArrow);
-        } else if (ThemeConfig.STYLE_JDM.equals(want)) {
-            detachFromParent(mapContainer);
-            detachFromParent(mapArrow);
-            overlay = new JdmMidnightHome(this, miniMap, mapContainer, mapArrow);
-        } else if (ThemeConfig.STYLE_MODULAR.equals(want)) {
-            detachFromParent(mapContainer);
-            detachFromParent(mapArrow);
-            overlay = new ModularHome(this, miniMap, mapContainer, mapArrow);
-        } else {
-            overlay = new LuxuryHome(this);
-        }
+        detachFromParent(mapContainer);
+        detachFromParent(mapArrow);
+        overlay = new UnifiedThemeHome(this, want, miniMap, mapContainer, mapArrow);
         overlayStyle = want;
         rootGroup.addView(overlay.asView());
-        // Salida de emergencia en cualquier estilo: mantener pulsado un fondo vacio abre Ajustes.
         overlay.asView().setOnLongClickListener(v -> {
             HomeDialogs.showSettings(this);
             return true;
@@ -716,12 +660,10 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
     void applyTopStatusBarState(boolean visible, int insetPx) {
         if (!(root instanceof PctLayout)) return;
         PctLayout rootPct = (PctLayout) root;
-        // En el tema Clásico las tarjetas están horneadas en la imagen de fondo (0..100%),
-        // y la barra Liquid Glass cabe limpia en la franja superior de cielo (0..10%).
-        // En los otros 7 temas (dinámicos), SÍ reservamos topInset para no tapar nada.
-        boolean isOverlayPct = overlay != null && overlay.asView() instanceof PctLayout;
         rootPct.setContentTopInset(0);
-        if (isOverlayPct) {
+        if (overlay instanceof UnifiedThemeHome) {
+            ((UnifiedThemeHome) overlay).setContentTopInset(visible ? insetPx : 0);
+        } else if (overlay != null && overlay.asView() instanceof PctLayout) {
             ((PctLayout) overlay.asView()).setContentTopInset(visible ? insetPx : 0);
         } else if (overlay instanceof ModularHome) {
             ((ModularHome) overlay).setContentTopInset(visible ? insetPx : 0);
@@ -747,23 +689,10 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
     }
 
     private void syncAlarmWidget(String styleKey) {
-        if (!(root instanceof ViewGroup)) return;
-        ViewGroup rootGroup = (ViewGroup) root;
-        if (alarmWidget == null) {
-            alarmWidget = new AlarmHomeWidget(this);
-            rootGroup.addView(alarmWidget);
-        } else if (alarmWidget.getParent() != rootGroup) {
-            detachFromParent(alarmWidget);
-            rootGroup.addView(alarmWidget);
+        // El control opcional ABRIR / CERRAR ahora vive de forma unificada dentro de UnifiedDockBar.
+        if (alarmWidget != null) {
+            alarmWidget.setVisibility(View.GONE);
         }
-        alarmWidget.applyTheme(styleKey);
-        boolean hideExternalAlarm = ThemeConfig.STYLE_MODULAR.equals(styleKey)
-                || ThemeConfig.STYLE_SOUND_STAGE.equals(styleKey)
-                || ThemeConfig.STYLE_HIGHWAY.equals(styleKey)
-                || !prefs.btAlarmEnabled();
-        if (hideExternalAlarm) alarmWidget.setVisibility(View.GONE);
-        else alarmWidget.syncVisibility();
-        alarmWidget.bringToFront();
         if (topBarView != null && topBarView.getVisibility() == View.VISIBLE) {
             topBarView.bringToFront();
         }

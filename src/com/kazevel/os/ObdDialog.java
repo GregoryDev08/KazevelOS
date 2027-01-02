@@ -79,7 +79,7 @@ final class ObdDialog {
         // Fila 2 de indicadores
         LinearLayout r2 = row(a, sp.px(8));
         final TextView vLoad = gaugeCard(a, sp, r2, "CARGA MOTOR", 0xFFA855F7);
-        final TextView vThr = gaugeCard(a, sp, r2, "ACELERADOR", 0xFFEC4899);
+        final TextView vThr = gaugeCard(a, sp, r2, "ACELERADOR", 0xFF38BDF8);
         final TextView vInt = gaugeCard(a, sp, r2, "ADMISIÓN", CYAN);
         final TextView vFuel = gaugeCard(a, sp, r2, "TANQUE ECU", GREEN);
         body.addView(r2);
@@ -113,9 +113,18 @@ final class ObdDialog {
             }));
             sd.show();
         });
+        final TextView btnReprobe = btn(a, sp, "Re-probar ECU", 0xFF334155, Color.WHITE, () -> {
+            if (!ObdScanner.isConnected()) {
+                Toast.makeText(a, "Conecta primero tu adaptador OBD-II", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            ObdScanner.requestReprobe();
+            Toast.makeText(a, "Re-probando protocolos ELM327 / Corsa…", Toast.LENGTH_SHORT).show();
+        });
         actions.addView(btnConn, lpW(1f, sp.px(8)));
         actions.addView(btnScan, lpW(1.2f, sp.px(8)));
-        actions.addView(btnClear, lpW(0.9f, 0));
+        actions.addView(btnClear, lpW(0.9f, sp.px(8)));
+        actions.addView(btnReprobe, lpW(1f, 0));
         body.addView(actions);
 
         // Panel de DTCs
@@ -127,16 +136,25 @@ final class ObdDialog {
         dtcLp.topMargin = sp.px(10);
         body.addView(dtcHost, dtcLp);
 
+        // Panel de Diagnóstico ELM327 / Corsa
+        final LinearLayout diagHost = new LinearLayout(a);
+        diagHost.setOrientation(LinearLayout.VERTICAL);
+        diagHost.setPadding(sp.px(12), sp.px(10), sp.px(12), sp.px(10));
+        diagHost.setBackground(round(CARD, 0x3300E5FF, sp.px(14), sp.px(1)));
+        LinearLayout.LayoutParams diagLp = new LinearLayout.LayoutParams(-1, -2);
+        diagLp.topMargin = sp.px(10);
+        body.addView(diagHost, diagLp);
+
         final ObdScanner.Listener listener = snap -> {
             if (a.isFinishing() || !d.isShowing()) return;
             statusTv.setText(snap.connected ? ("● " + snap.status + " · " + snap.deviceName) : ("○ " + snap.status));
-            statusTv.setTextColor(snap.connected ? GREEN : AMBER);
+            statusTv.setTextColor(snap.ecuReady ? GREEN : (snap.connected ? CYAN : AMBER));
             btnConn.setText(snap.connected ? "Desconectar" : "Conectar OBD");
 
-            vRpm.setText(snap.connected ? String.valueOf(snap.rpm) : "--");
+            vRpm.setText(snap.ecuReady ? String.valueOf(snap.rpm) : "--");
             vCool.setText(snap.coolantC > -100 ? (snap.coolantC + " °C") : "--");
             vVolt.setText(snap.voltageV > 0 ? String.format(Locale.US, "%.1f V", snap.voltageV) : "--");
-            vSpd.setText(snap.connected ? (snap.speedKmh + " km/h") : "--");
+            vSpd.setText((snap.ecuReady && snap.speedKmh >= 0) ? (snap.speedKmh + " km/h") : "--");
             vLoad.setText(snap.engineLoadPct >= 0 ? (snap.engineLoadPct + "%") : "--");
             vThr.setText(snap.throttlePct >= 0 ? (snap.throttlePct + "%") : "--");
             vInt.setText(snap.intakeC > -100 ? (snap.intakeC + " °C") : "--");
@@ -145,10 +163,12 @@ final class ObdDialog {
             dtcHost.removeAllViews();
             dtcHost.addView(txt(a, "CÓDIGOS DE FALLA (DTC)", 10.5f, true, MUTED));
             if (snap.dtcCodes.isEmpty()) {
-                dtcHost.addView(txt(a, snap.connected
+                dtcHost.addView(txt(a, snap.ecuReady
                         ? "Sin fallas registradas en la ECU (o pulsa Escanear fallas)."
-                        : "Conecta un adaptador Bluetooth ELM327 para diagnosticar la ECU.",
-                        12f, false, snap.connected ? GREEN : MUTED));
+                        : (snap.connected
+                            ? "Adaptador conectado en modo solo voltaje (sin respuesta ECU OBD-II)."
+                            : "Conecta un adaptador Bluetooth ELM327 para diagnosticar la ECU."),
+                        12f, false, snap.ecuReady ? GREEN : MUTED));
             } else {
                 for (String code : snap.dtcCodes) {
                     TextView row = txt(a, "⚠ " + code + " — " + ObdScanner.describeDtc(code), 12f, true, 0xFFFCA5A5);
@@ -156,6 +176,18 @@ final class ObdDialog {
                     dtcHost.addView(row);
                 }
             }
+
+            diagHost.removeAllViews();
+            diagHost.addView(txt(a, "DIAGNÓSTICO ELM327 / CORSA", 10.5f, true, CYAN));
+            TextView logTv = new TextView(a);
+            logTv.setTypeface(Typeface.MONOSPACE);
+            logTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+            logTv.setTextColor(0xFFE2E8F0);
+            logTv.setPadding(0, sp.px(6), 0, 0);
+            logTv.setText(snap.diagLog.isEmpty()
+                    ? "Vincula tu ELM327 en Bluetooth (PIN 1234 o 0000), gira el switch a ON y pulsa Conectar OBD para detectar chip, voltaje y protocolos Corsa/GM."
+                    : snap.diagLog);
+            diagHost.addView(logTv);
         };
 
         d.setOnDismissListener(dialog -> ObdScanner.removeListener(listener));

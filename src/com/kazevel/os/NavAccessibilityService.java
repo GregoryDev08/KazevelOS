@@ -56,7 +56,47 @@ public class NavAccessibilityService extends AccessibilityService {
     }
 
     @Override
-    public void onAccessibilityEvent(AccessibilityEvent event) { }
+    public void onAccessibilityEvent(AccessibilityEvent event) {
+        if (event == null || event.getPackageName() == null) return;
+        String pkg = event.getPackageName().toString();
+        if (!WazeNavParser.PKG_WAZE.equals(pkg)) return;
+        if (!new LauncherPrefs(this).externalNavAccessibilityConsent()) return;
+        // Solo cuando el usuario activo explicitamente la lectura de destino desde Waze
+        android.view.accessibility.AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return;
+        try {
+            String candidate = findDestinationHint(root, 0);
+            if (candidate != null && candidate.length() >= 4) {
+                ExternalNavSyncService.onAccessibilityDestination(this, pkg, candidate);
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            try { root.recycle(); } catch (Throwable ignored) { }
+        }
+    }
+
+    private String findDestinationHint(android.view.accessibility.AccessibilityNodeInfo node, int depth) {
+        if (node == null || depth > 5) return null;
+        CharSequence desc = node.getContentDescription();
+        if (desc != null) {
+            String s = desc.toString().trim();
+            if (s.toLowerCase().contains("destino:") || s.toLowerCase().contains("hacia ")) {
+                return s.replaceFirst("(?i)^destino:\\s*", "").trim();
+            }
+        }
+        int count = node.getChildCount();
+        for (int i = 0; i < count; i++) {
+            android.view.accessibility.AccessibilityNodeInfo child = node.getChild(i);
+            if (child == null) continue;
+            try {
+                String res = findDestinationHint(child, depth + 1);
+                if (res != null) return res;
+            } finally {
+                try { child.recycle(); } catch (Throwable ignored) { }
+            }
+        }
+        return null;
+    }
 
     @Override
     public void onInterrupt() { }

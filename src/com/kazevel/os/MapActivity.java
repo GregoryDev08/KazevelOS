@@ -81,6 +81,7 @@ public class MapActivity extends Activity implements NavState.Listener, Location
 
     private final List<NavState.Place> results = new ArrayList<>();
     private String resultsNote = "Escribe un lugar o toca una categoría.";
+    private String lastFramedKey = "";
 
     @Override
     protected void onCreate(Bundle b) {
@@ -91,10 +92,31 @@ public class MapActivity extends Activity implements NavState.Listener, Location
         UiPalette.apply(prefs.themeStyle());
         nav = NavState.get(this);
         setContentView(build());
+        seedInitialLocation();
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, 1);
         }
         handleIncomingIntent(getIntent());
+    }
+
+    private void seedInitialLocation() {
+        Location cached = nav.lastLocation();
+        if (cached != null && last == null) last = cached;
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+            LocationManager lm = (LocationManager) getSystemService(LOCATION_SERVICE);
+            if (lm != null) {
+                for (String prov : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER}) {
+                    try {
+                        Location l = lm.getLastKnownLocation(prov);
+                        if (l != null) {
+                            last = l;
+                            nav.onLocation(l);
+                            break;
+                        }
+                    } catch (SecurityException ignored) { }
+                }
+            }
+        }
     }
 
     @Override
@@ -106,6 +128,27 @@ public class MapActivity extends Activity implements NavState.Listener, Location
 
     private void handleIncomingIntent(Intent i) {
         if (i == null) return;
+        if (Intent.ACTION_VIEW.equals(i.getAction()) && i.getData() != null) {
+            WazeNavParser.ParsedNav parsed = WazeNavParser.parseSharedUrl(i.getDataString());
+            if (parsed != null && parsed.hasCoordinates()) {
+                go(new NavState.Place(parsed.destination.isEmpty() ? "Destino compartido" : parsed.destination,
+                        parsed.lat, parsed.lon));
+                return;
+            } else if (parsed != null && !parsed.destination.isEmpty()) {
+                search.setText(parsed.destination);
+                nav.search(parsed.destination, last, (places, err) -> {
+                    if (!isDestroyed() && !places.isEmpty()) go(places.get(0));
+                });
+                return;
+            }
+        }
+        if (Intent.ACTION_SEND.equals(i.getAction())) {
+            String shared = i.getStringExtra(Intent.EXTRA_TEXT);
+            if (shared != null && !shared.trim().isEmpty()) {
+                ExternalNavSyncService.onSharedPlace(this, shared, null, null, "");
+                return;
+            }
+        }
         if (i.getBooleanExtra(EXTRA_PICK_OFFLINE_RADIUS, false)) {
             i.removeExtra(EXTRA_PICK_OFFLINE_RADIUS);
             enterRadiusMode(null);
@@ -721,27 +764,44 @@ public class MapActivity extends Activity implements NavState.Listener, Location
     }
 
     private void showPointMenu(final GeoPoint point) {
-        final SakuraDialog sd = new SakuraDialog(this, "Este punto", 0.50f);
-        sd.fullButton("Ir aquí", 0xFF10B981, v -> {
+        final String coordText = String.format(Locale.US, "%.5f, %.5f", point.getLatitude(), point.getLongitude());
+        final SakuraDialog sd = new SakuraDialog(this, "Este punto", "MARCADOR EN MAPA", coordText + " · Ubicación seleccionada", 0.52f);
+        // Geocodificacion inversa real en segundo plano para mostrar direccion exacta
+        final TextView subtitleView = (sd.content.getChildCount() >= 3 && sd.content.getChildAt(2) instanceof TextView)
+                ? (TextView) sd.content.getChildAt(2) : null;
+        new Thread(() -> {
+            final String addr = NavApiClient.reverseGeocode(point.getLatitude(), point.getLongitude());
+            if (subtitleView != null && addr != null && !addr.isEmpty()) {
+                runOnUiThread(() -> {
+                    if (!isDestroyed() && sd.dialog.isShowing()) {
+                        subtitleView.setText(addr);
+                    }
+                });
+            }
+        }, "rev-geo").start();
+
+        LinearLayout mainRow = sd.row();
+        sd.add(mainRow, sd.solidButton("Ir aquí", 0xFF0E7490, v -> {
             sd.dismiss();
-            go(new NavState.Place("Punto en el mapa", point.getLatitude(), point.getLongitude()));
-        });
-        sd.fullButton("Guardar lugar…", 0xFFF59E0B, v -> {
+            String label = subtitleView != null ? subtitleView.getText().toString() : "Punto en el mapa";
+            go(new NavState.Place(shortName(label), point.getLatitude(), point.getLongitude()));
+        }));
+        sd.add(mainRow, sd.solidButton("Guardar lugar…", 0xFFB45309, v -> {
             sd.dismiss();
             askName(point, "");
-        });
+        }));
         LinearLayout quick = sd.row();
-        sd.add(quick, sd.button("Es mi Casa", 0xFF0284C7, v -> {
+        sd.add(quick, sd.button("Es mi Casa", 0xFF475569, v -> {
             nav.addSaved(new NavState.Place("Casa", point.getLatitude(), point.getLongitude()));
             sd.dismiss();
             Toast.makeText(this, "Casa guardada", Toast.LENGTH_SHORT).show();
         }));
-        sd.add(quick, sd.button("Es mi Trabajo", 0xFF7C3AED, v -> {
+        sd.add(quick, sd.button("Es mi Trabajo", 0xFF475569, v -> {
             nav.addSaved(new NavState.Place("Trabajo", point.getLatitude(), point.getLongitude()));
             sd.dismiss();
             Toast.makeText(this, "Trabajo guardado", Toast.LENGTH_SHORT).show();
         }));
-        sd.fullButton("Descargar zona offline aquí", 0xFF0E7490, v -> {
+        sd.fullButton("Descargar zona offline aquí", 0xFF334155, v -> {
             sd.dismiss();
             enterRadiusMode(point);
         });
@@ -789,9 +849,29 @@ public class MapActivity extends Activity implements NavState.Listener, Location
         if (d != null) {
             hudIcon.setText(nav.nextManeuverIcon());
             hudDist.setText(nav.nextManeuverDistance().isEmpty() ? "En ruta" : nav.nextManeuverDistance());
-            hudStreet.setText(nav.nextManeuverStreet().isEmpty() ? shortName(d.name) : nav.nextManeuverStreet());
+            String lanes = nav.nextManeuverLanes();
+            hudStreet.setText((lanes == null || lanes.isEmpty() ? "" : "[" + lanes + "]  ")
+                    + (nav.nextManeuverStreet().isEmpty() ? shortName(d.name) : nav.nextManeuverStreet()));
             hudNext.setText(nav.followingInstruction());
             hudNext.setVisibility(nav.followingInstruction().isEmpty() ? View.GONE : View.VISIBLE);
+
+            // Auto-encuadrar la ruta completa al calcularse por primera vez
+            List<GeoPoint> rPts = nav.route();
+            if (map.view() != null && rPts.size() >= 2) {
+                try {
+                    org.osmdroid.util.BoundingBox bb = org.osmdroid.util.BoundingBox.fromGeoPointsSafe(rPts);
+                    String destKey = d.name + "@" + rPts.size();
+                    if (!destKey.equals(lastFramedKey)) {
+                        lastFramedKey = destKey;
+                        setFollow(false);
+                        map.view().post(() -> {
+                            try {
+                                map.view().zoomToBoundingBox(bb, true, px(90));
+                            } catch (Throwable ignored) { }
+                        });
+                    }
+                } catch (Throwable ignored) { }
+            }
 
             etaTv.setText(nav.etaClock());
             remTv.setText(nav.summary() + " · " + shortName(d.name));

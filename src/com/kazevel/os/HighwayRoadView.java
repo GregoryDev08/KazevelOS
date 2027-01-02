@@ -7,6 +7,7 @@ import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -14,18 +15,22 @@ import android.os.SystemClock;
 import android.view.View;
 
 /**
- * Carretera en perspectiva animada con la velocidad GPS real (inspirada en litedash Road.kt
- * y las referencias EV Dark / Synthwave 80s / Day Pearl).
+ * Motor de carretera infinita de 4 capas sincronizado con la velocidad real:
+ * 1. Horizonte/paisaje WebP limpio (Dark + Light).
+ * 2. Textura de asfalto seamless WebP proyectada en perspectiva (drawBitmapMesh).
+ * 3. Postes de luz y lineas laterales escalando en perspectiva 1/z.
+ * 4. Vehiculo en VISTA TRASERA RECTA (sprite real <id>_rear[_brake].webp si existe, o silueta
+ *    trasera metalica sombreada con luces de freno LED reactivas al desacelerar).
  *
- * - Cero animacion y 0% CPU cuando velocidad == 0 km/h o la pantalla no esta activa.
- * - Fusiona el estilo Retro 80s Synthwave dentro de la atmosfera SYNTHWAVE_80S.
+ * En 0 km/h permanece completamente quieto (0% CPU). Se pausa al llamar setActive(false).
  */
 final class HighwayRoadView extends View {
 
     enum Atmosphere {
         EV_DARK("ev_dark", "EV Dark"),
         SYNTHWAVE_80S("synthwave_80s", "Synthwave 80s"),
-        DAY_PEARL("day_pearl", "Day Pearl");
+        DAY_PEARL("day_pearl", "Day Pearl"),
+        TESLA_LANE("tesla_lane", "Tesla Lane");
 
         final String id;
         final String label;
@@ -46,34 +51,44 @@ final class HighwayRoadView extends View {
     }
 
     private static final float DASH_PERIOD_M = 12f;
-    private static final float DASH_M = 4f;
+    private static final float POLE_PERIOD_M = 28f;
     private static final float NEAR_M = 4f;
-    private static final float FAR_M = 160f;
-    private static final float HORIZON = 0.36f;
-    private static final float FULL_EFFECT_KMH = 110f;
-    private static final int STREAKS = 16;
+    private static final float FAR_M = 150f;
+    private static final float HORIZON = 0.40f;
+    private static final int MESH_COLS = 8;
+    private static final int MESH_ROWS = 8;
 
     private Atmosphere atmosphere = Atmosphere.EV_DARK;
-    private float speedKmh;
-    private float phaseMeters;
-    private long lastFrameMs;
+    private boolean lightMode = false;
+    private float targetSpeedKmh = 0f;
+    private float smoothSpeedKmh = 0f;
+    private float lastSpeedSampleKmh = 0f;
+    private long lastAccelSampleMs = 0L;
+    private long brakeUntilMs = 0L;
+    private float phaseMeters = 0f;
+    private float polePhaseMeters = 0f;
+    private long lastFrameMs = 0L;
     private boolean active = true;
-    private boolean showSpeedOverlay;
-    private boolean useMph;
-    private Bitmap carRearBitmap;
-    private boolean carHasLightPad;
-    private String tripText;
+    private boolean showSpeedOverlay = false;
+    private boolean useMph = false;
+    private String tripText = "";
+    private Bitmap carRearNormal;
+    private Bitmap carRearBrake;
 
-    private int cachedW, cachedH;
-    private Atmosphere cachedAtm;
-    private Shader skyShader, roadShader, sunShader;
+    private Bitmap bgBmp;
+    private Bitmap asphaltBmp;
+    private Bitmap poleBmp;
+    private String loadedBgKey = "";
+    private String loadedTexKey = "";
+    private String loadedPoleKey = "";
+    private final float[] meshVerts = new float[(MESH_COLS + 1) * (MESH_ROWS + 1) * 2];
 
     private final Paint pFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pLine = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pText = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pBmp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Path path = new Path();
-    private final RectF carRect = new RectF();
+    private final RectF dstRect = new RectF();
 
     HighwayRoadView(Context context) {
         super(context);
@@ -86,7 +101,16 @@ final class HighwayRoadView extends View {
     void setAtmosphere(Atmosphere atm) {
         if (atm == null || atm == atmosphere) return;
         atmosphere = atm;
-        cachedAtm = null;
+        loadedBgKey = "";
+        loadedTexKey = "";
+        invalidate();
+    }
+
+    void setLightMode(boolean light) {
+        if (lightMode == light) return;
+        lightMode = light;
+        loadedBgKey = "";
+        loadedPoleKey = "";
         invalidate();
     }
 
@@ -96,10 +120,21 @@ final class HighwayRoadView extends View {
 
     void setSpeed(float kmh) {
         float next = Math.max(0f, kmh);
-        boolean wasIdle = speedKmh <= 0.4f;
-        speedKmh = next;
-        if (speedKmh > 0.4f && active && wasIdle) {
-            lastFrameMs = SystemClock.elapsedRealtime();
+        long now = SystemClock.elapsedRealtime();
+        if (lastAccelSampleMs > 0L) {
+            float dtS = Math.max(0.05f, (now - lastAccelSampleMs) / 1000f);
+            float accelMps2 = ((next - lastSpeedSampleKmh) / 3.6f) / dtS;
+            if (accelMps2 < -1.1f) {
+                brakeUntilMs = now + 700L; // luces de freno reactivas al desacelerar
+            }
+        }
+        lastSpeedSampleKmh = next;
+        lastAccelSampleMs = now;
+
+        boolean wasIdle = smoothSpeedKmh <= 0.5f && targetSpeedKmh <= 0.5f;
+        targetSpeedKmh = next;
+        if (targetSpeedKmh > 0.5f && active && wasIdle) {
+            lastFrameMs = now;
             postInvalidateOnAnimation();
         } else {
             invalidate();
@@ -108,7 +143,7 @@ final class HighwayRoadView extends View {
 
     void setActive(boolean on) {
         active = on;
-        if (active && speedKmh > 0.4f) {
+        if (active && (smoothSpeedKmh > 0.5f || targetSpeedKmh > 0.5f)) {
             lastFrameMs = SystemClock.elapsedRealtime();
             postInvalidateOnAnimation();
         }
@@ -121,18 +156,64 @@ final class HighwayRoadView extends View {
     }
 
     void setTripText(String text) {
-        tripText = text;
+        tripText = text == null ? "" : text;
         invalidate();
     }
 
     void setCarRearBitmap(Bitmap bmp) {
-        setCarRearBitmap(bmp, false);
+        this.carRearNormal = bmp;
+        invalidate();
     }
 
-    void setCarRearBitmap(Bitmap bmp, boolean hasLightPad) {
-        carRearBitmap = bmp;
-        carHasLightPad = hasLightPad;
+    void setCarRearBitmap(Bitmap bmp, boolean ignoredLegacyPad) {
+        this.carRearNormal = bmp;
         invalidate();
+    }
+
+    void setCarRearSprites(Bitmap normal, Bitmap brake) {
+        this.carRearNormal = normal;
+        this.carRearBrake = brake;
+        invalidate();
+    }
+
+    private void ensureAssets(int w, int h) {
+        Context c = getContext();
+        if (c == null) return;
+        String bgName;
+        String texName;
+        switch (atmosphere) {
+            case SYNTHWAVE_80S:
+                bgName = lightMode ? "bg_highway_synth_light.webp" : "bg_highway_synth_dark.webp";
+                texName = "tex_asphalt_synth.webp";
+                break;
+            case DAY_PEARL:
+                bgName = lightMode ? "bg_highway_pearl_light.webp" : "bg_highway_pearl_dark.webp";
+                texName = lightMode ? "tex_asphalt_day.webp" : "tex_asphalt_ev.webp";
+                break;
+            case TESLA_LANE:
+                bgName = lightMode ? "bg_highway_ev_light.webp" : "bg_highway_ev_dark.webp";
+                texName = "tex_asphalt_tesla.webp";
+                break;
+            case EV_DARK:
+            default:
+                bgName = lightMode ? "bg_highway_ev_light.webp" : "bg_highway_ev_dark.webp";
+                texName = lightMode ? "tex_asphalt_day.webp" : "tex_asphalt_ev.webp";
+                break;
+        }
+        String poleName = lightMode ? "prop_lightpole_day.webp" : "prop_lightpole_night.webp";
+
+        if (!bgName.equals(loadedBgKey)) {
+            bgBmp = ThemeAssets.loadScaled(c, bgName, w, h);
+            loadedBgKey = bgName;
+        }
+        if (!texName.equals(loadedTexKey)) {
+            asphaltBmp = ThemeAssets.load(c, texName);
+            loadedTexKey = texName;
+        }
+        if (!poleName.equals(loadedPoleKey)) {
+            poleBmp = ThemeAssets.load(c, poleName);
+            loadedPoleKey = poleName;
+        }
     }
 
     @Override
@@ -147,350 +228,291 @@ final class HighwayRoadView extends View {
         int w = getWidth(), h = getHeight();
         if (w <= 0 || h <= 0) return;
 
+        ensureAssets(w, h);
+
         long now = SystemClock.elapsedRealtime();
-        boolean moving = active && speedKmh > 0.4f;
+        // Low-pass filter suave de velocidad
+        smoothSpeedKmh += (targetSpeedKmh - smoothSpeedKmh) * 0.22f;
+        if (targetSpeedKmh < 0.3f && smoothSpeedKmh < 0.3f) smoothSpeedKmh = 0f;
+
+        boolean moving = active && smoothSpeedKmh > 0.5f;
         if (moving) {
             if (lastFrameMs > 0L) {
                 float dtSec = Math.min(0.1f, (now - lastFrameMs) / 1000f);
-                float mps = speedKmh / 3.6f;
+                float mps = smoothSpeedKmh / 3.6f;
                 phaseMeters = (phaseMeters + mps * dtSec) % DASH_PERIOD_M;
+                polePhaseMeters = (polePhaseMeters + mps * dtSec) % POLE_PERIOD_M;
             }
             lastFrameMs = now;
         } else {
             lastFrameMs = 0L;
         }
 
-        ensureShaders(w, h);
+        float horizonY = h * HORIZON;
+        boolean braking = now < brakeUntilMs;
 
-        float hzY = h * HORIZON;
-        float cx = w * 0.5f;
-        float roadHalfBottom = w * 0.46f;
-        float roadHalfTop = w * 0.045f;
-
-        // Cielo
-        pFill.setAlpha(255);
-        pFill.setShader(skyShader);
-        c.drawRect(0, 0, w, hzY + 2f, pFill);
-        pFill.setShader(null);
-
-        // Sol + bloques de ciudad en modo Synthwave 80s
-        if (atmosphere == Atmosphere.SYNTHWAVE_80S) {
-            drawSynthHorizon(c, w, h, cx, hzY);
-        } else if (atmosphere == Atmosphere.EV_DARK) {
-            drawEvGlow(c, w, cx, hzY);
-        }
-
-        // Asfalto en perspectiva (restaura alpha=255 despues de los brillos del horizonte)
-        pFill.setColor(0xFF0E1729);
-        pFill.setAlpha(255);
-        pFill.setShader(roadShader);
-        c.drawRect(0, hzY, w, h, pFill);
-        pFill.setShader(null);
-
-        // Rejilla horizontal retro solo en Synthwave 80s
-        if (atmosphere == Atmosphere.SYNTHWAVE_80S) {
-            drawSynthGrid(c, w, h, cx, hzY, roadHalfTop, roadHalfBottom);
-        }
-
-        // Bordes de carril
-        int edgeColor = atmosphere == Atmosphere.SYNTHWAVE_80S ? 0xCC22D3EE
-                : (atmosphere == Atmosphere.DAY_PEARL ? 0xAA64748B : 0x9938BDF8);
-        pLine.setColor(edgeColor);
-        pLine.setStrokeWidth(Math.max(2f, w * 0.0045f));
-        c.drawLine(cx - roadHalfTop, hzY, cx - roadHalfBottom, h, pLine);
-        c.drawLine(cx + roadHalfTop, hzY, cx + roadHalfBottom, h, pLine);
-
-        // Rayas discontinuas proyectadas por distancia (NEAR_M .. FAR_M)
-        int dashColor = atmosphere == Atmosphere.SYNTHWAVE_80S ? 0xFFEC4899
-                : (atmosphere == Atmosphere.DAY_PEARL ? 0xFF334155 : 0xE6E2E8F0);
-        for (float d = -phaseMeters; d < FAR_M; d += DASH_PERIOD_M) {
-            float d0 = Math.max(NEAR_M, d);
-            float d1 = Math.min(FAR_M, d + DASH_M);
-            if (d1 <= NEAR_M || d0 >= FAR_M) continue;
-            float t0 = projectZ(d0);
-            float t1 = projectZ(d1);
-            float y0 = hzY + (h - hzY) * t0;
-            float y1 = hzY + (h - hzY) * t1;
-            float fade = Math.max(0.08f, Math.min(1f, t0 * 1.4f));
-            pLine.setColor(withAlpha(dashColor, Math.round(fade * 235f)));
-            pLine.setStrokeWidth(Math.max(1.2f, w * 0.003f + t0 * w * 0.012f));
-            // Linea central
-            c.drawLine(cx, y0, cx, y1, pLine);
-            // Lineas laterales de carril (30% del ancho de via)
-            float hw0 = (roadHalfTop + (roadHalfBottom - roadHalfTop) * t0) * 0.56f;
-            float hw1 = (roadHalfTop + (roadHalfBottom - roadHalfTop) * t1) * 0.56f;
-            pLine.setColor(withAlpha(edgeColor, Math.round(fade * 145f)));
-            pLine.setStrokeWidth(Math.max(1f, t0 * w * 0.007f));
-            c.drawLine(cx - hw0, y0, cx - hw1, y1, pLine);
-            c.drawLine(cx + hw0, y0, cx + hw1, y1, pLine);
-        }
-
-        // Lineas de velocidad laterales (solo cuando se mueve)
-        float intensity = Math.min(1f, speedKmh / FULL_EFFECT_KMH);
-        if (intensity > 0.12f) {
-            drawSpeedStreaks(c, w, h, cx, hzY, intensity);
-        }
-
-        // Vehiculo centrado (bitmap real si existe, sino silueta trasera limpia)
-        drawCar(c, w, h, cx, hzY, intensity);
-
-        // Lectura opcional flotante de velocidad / trip
-        if (showSpeedOverlay) {
-            int val = Math.round(useMph ? speedKmh * 0.621371f : speedKmh);
-            int txtCol = atmosphere == Atmosphere.DAY_PEARL ? 0xFF0F172A : 0xFFFFFFFF;
-            int subCol = atmosphere == Atmosphere.DAY_PEARL ? 0xFF475569 : 0xCC94A3B8;
-            float big = Math.max(24f, Math.min(w, h) * 0.15f);
-            pText.setTextAlign(Paint.Align.LEFT);
-            pText.setColor(txtCol);
-            pText.setTextSize(big);
-            float lx = Math.max(14f, w * 0.045f);
-            float ly = Math.max(big + 10f, h * 0.22f);
-            c.drawText(String.valueOf(val), lx, ly, pText);
-            pText.setColor(subCol);
-            pText.setTextSize(big * 0.30f);
-            c.drawText(useMph ? "mph" : "km/h", lx, ly + big * 0.34f, pText);
-            if (tripText != null && !tripText.isEmpty()) {
-                pText.setTextAlign(Paint.Align.RIGHT);
-                pText.setColor(subCol);
-                pText.setTextSize(Math.max(11f, big * 0.28f));
-                c.drawText(tripText, w - lx, ly - big * 0.15f, pText);
-            }
-            pText.setTextAlign(Paint.Align.CENTER);
-        }
-
-        if (moving) postInvalidateOnAnimation();
-    }
-
-    private float projectZ(float distM) {
-        // Proyeccion inversa 1/z normalizada entre NEAR_M y FAR_M
-        float inv = NEAR_M / Math.max(NEAR_M, distM);
-        float invFar = NEAR_M / FAR_M;
-        return Math.max(0f, Math.min(1f, (inv - invFar) / (1f - invFar)));
-    }
-
-    private void ensureShaders(int w, int h) {
-        if (w == cachedW && h == cachedH && atmosphere == cachedAtm) return;
-        cachedW = w;
-        cachedH = h;
-        cachedAtm = atmosphere;
-        float hzY = h * HORIZON;
-        if (atmosphere == Atmosphere.SYNTHWAVE_80S) {
-            skyShader = new LinearGradient(0, 0, 0, hzY,
-                    new int[]{0xFF0A0620, 0xFF1E1045, 0xFF5A1858}, null, Shader.TileMode.CLAMP);
-            roadShader = new LinearGradient(0, hzY, 0, h,
-                    new int[]{0xFF120829, 0xFF0A061A}, null, Shader.TileMode.CLAMP);
-            sunShader = new LinearGradient(0, hzY - h * 0.24f, 0, hzY,
-                    new int[]{0xFFFFD166, 0xFFFF5E7E, 0xFFEC4899}, null, Shader.TileMode.CLAMP);
-        } else if (atmosphere == Atmosphere.DAY_PEARL) {
-            skyShader = new LinearGradient(0, 0, 0, hzY,
-                    new int[]{0xFFCBD5E1, 0xFFE2E8F0, 0xFFF1F5F9}, null, Shader.TileMode.CLAMP);
-            roadShader = new LinearGradient(0, hzY, 0, h,
-                    new int[]{0xFFCBD5E1, 0xFF94A3B8}, null, Shader.TileMode.CLAMP);
-            sunShader = null;
+        // CAPA 1: Horizonte / paisaje limpio
+        if (bgBmp != null && !bgBmp.isRecycled()) {
+            dstRect.set(0, 0, w, h);
+            c.drawBitmap(bgBmp, null, dstRect, pBmp);
         } else {
-            skyShader = new LinearGradient(0, 0, 0, hzY,
-                    new int[]{0xFF050914, 0xFF0B1426, 0xFF12233E}, null, Shader.TileMode.CLAMP);
-            roadShader = new LinearGradient(0, hzY, 0, h,
-                    new int[]{0xFF0E1729, 0xFF060B15}, null, Shader.TileMode.CLAMP);
-            sunShader = null;
+            c.drawColor(lightMode ? 0xFFEAF0F6 : 0xFF070C16);
+        }
+
+        // CAPA 2: Asfalto seamless proyectado en perspectiva (trapezoidal mesh)
+        drawPerspectiveRoad(c, w, h, horizonY);
+
+        // CAPA 3: Lineas centrales + postes de luz en perspectiva 1/z
+        drawPerspectiveLines(c, w, h, horizonY);
+        if (atmosphere != Atmosphere.TESLA_LANE) {
+            drawPerspectivePoles(c, w, h, horizonY);
+        }
+
+        // Haces sutiles de faros delanteros proyectados hacia delante en modo nocturno
+        if (!lightMode) {
+            drawHeadlightCones(c, w, h, horizonY);
+        }
+
+        // CAPA 4: Vehiculo en vista trasera recta + sombra de contacto + frenos reactivos
+        drawRearVehicle(c, w, h, braking);
+
+        if (showSpeedOverlay) {
+            drawOverlayMetrics(c, w, h);
+        }
+
+        if (moving) {
+            postInvalidateOnAnimation();
         }
     }
 
-    private void drawSynthHorizon(Canvas c, int w, int h, float cx, float hzY) {
-        // Sol retro con franjas
-        float sunR = Math.min(w, h) * 0.14f;
-        pFill.setShader(sunShader);
-        c.drawCircle(cx, hzY - sunR * 0.15f, sunR, pFill);
-        pFill.setShader(null);
-        pFill.setColor(0xFF3E124A);
-        for (int i = 0; i < 4; i++) {
-            float y = hzY - sunR * (0.05f + i * 0.17f);
-            c.drawRect(cx - sunR, y, cx + sunR, y + sunR * (0.03f + i * 0.01f), pFill);
-        }
-        // Bloques de ciudad minimalistas a los lados
-        pFill.setColor(0x6616D9FF);
-        float[] bx = {0.06f, 0.13f, 0.21f, 0.77f, 0.85f, 0.92f};
-        float[] bh = {0.14f, 0.22f, 0.10f, 0.16f, 0.24f, 0.12f};
-        float bw = w * 0.055f;
-        for (int i = 0; i < bx.length; i++) {
-            float left = w * bx[i];
-            float top = hzY - h * bh[i];
-            c.drawRect(left, top, left + bw, hzY, pFill);
-        }
-    }
+    private void drawPerspectiveRoad(Canvas c, int w, int h, float horizonY) {
+        float topHalfW = w * (atmosphere == Atmosphere.TESLA_LANE ? 0.08f : 0.055f);
+        float botHalfW = w * (atmosphere == Atmosphere.TESLA_LANE ? 0.68f : 0.56f);
+        float cx = w * 0.5f;
 
-    private void drawEvGlow(Canvas c, int w, float cx, float hzY) {
-        pFill.setColor(0x2838BDF8);
-        c.drawRect(0, hzY - 3f, w, hzY + 2f, pFill);
-        pFill.setColor(0x2038BDF8);
-        carRect.set(cx - w * 0.25f, hzY - 12f, cx + w * 0.25f, hzY + 12f);
-        c.drawOval(carRect, pFill);
-    }
-
-    private void drawSynthGrid(Canvas c, int w, int h, float cx, float hzY,
-                               float topHalf, float botHalf) {
-        pLine.setStrokeWidth(1.2f);
-        pLine.setColor(0x3822D3EE);
-        for (float d = -phaseMeters; d < FAR_M; d += 12f) {
-            if (d < NEAR_M) continue;
-            float t = projectZ(d);
-            float y = hzY + (h - hzY) * t;
-            c.drawLine(0, y, w, y, pLine);
-        }
-    }
-
-    private void drawSpeedStreaks(Canvas c, int w, int h, float cx, float hzY, float intensity) {
-        int col = atmosphere == Atmosphere.SYNTHWAVE_80S ? 0xFF22D3EE
-                : (atmosphere == Atmosphere.DAY_PEARL ? 0xFF64748B : 0xFF38BDF8);
-        pLine.setStrokeWidth(Math.max(1f, w * 0.0028f));
-        float scroll = (phaseMeters / DASH_PERIOD_M);
-        for (int i = 0; i < STREAKS; i++) {
-            boolean right = (i % 2 == 0);
-            float lane = 0.62f + ((i * 37) % 35) / 100f;
-            float prog = (scroll + i / (float) STREAKS) % 1f;
-            float p0 = prog * prog;
-            float p1 = Math.min(1f, (prog + 0.10f * intensity) * (prog + 0.10f * intensity));
-            float dir = right ? 1f : -1f;
-            float x0 = cx + dir * w * (0.08f + p0 * 0.48f * lane);
-            float y0 = hzY + (h - hzY) * p0;
-            float x1 = cx + dir * w * (0.08f + p1 * 0.48f * lane);
-            float y1 = hzY + (h - hzY) * p1;
-            pLine.setColor(withAlpha(col, Math.round(intensity * (1f - prog * 0.4f) * 140f)));
-            c.drawLine(x0, y0, x1, y1, pLine);
-        }
-    }
-
-    private void drawCar(Canvas c, int w, int h, float cx, float hzY, float intensity) {
-        if (carRearBitmap != null && !carRearBitmap.isRecycled()) {
-            float bw = Math.max(1f, carRearBitmap.getWidth());
-            float bh = Math.max(1f, carRearBitmap.getHeight());
-            float maxW = w * (carHasLightPad ? 0.38f : 0.34f);
-            float maxH = h * 0.34f;
-            float sc = Math.min(maxW / bw, maxH / bh);
-            float dw = bw * sc;
-            float dh = bh * sc;
-            float cy = h * 0.70f;
-            float left = cx - dw * (carHasLightPad ? 0.555f : 0.50f);
-            float top = cy - dh * 0.50f;
-
-            // Sombra de contacto suave bajo las ruedas
+        if (asphaltBmp != null && !asphaltBmp.isRecycled()) {
+            int vi = 0;
+            for (int r = 0; r <= MESH_ROWS; r++) {
+                float v = r / (float) MESH_ROWS;
+                // Curva no lineal para sensacion real de perspectiva 1/z
+                float py = horizonY + (h - horizonY) * (v * v * 0.65f + v * 0.35f);
+                float hw = topHalfW + (botHalfW - topHalfW) * ((py - horizonY) / Math.max(1f, h - horizonY));
+                for (int col = 0; col <= MESH_COLS; col++) {
+                    float u = col / (float) MESH_COLS;
+                    meshVerts[vi++] = (cx - hw) + (hw * 2f) * u;
+                    meshVerts[vi++] = py;
+                }
+            }
+            // Desplazamiento vertical de textura proporcional a phaseMeters
+            float scrollFrac = (phaseMeters / DASH_PERIOD_M);
+            c.save();
+            path.reset();
+            path.moveTo(cx - topHalfW, horizonY);
+            path.lineTo(cx + topHalfW, horizonY);
+            path.lineTo(cx + botHalfW, h);
+            path.lineTo(cx - botHalfW, h);
+            path.close();
+            c.clipPath(path);
+            c.drawBitmapMesh(asphaltBmp, MESH_COLS, MESH_ROWS, meshVerts, 0, null, 0, pBmp);
+            // Overlay animado de grano/desplazamiento sutil para que el movimiento se sienta continuo
+            float stripeAlpha = lightMode ? 48 : 66;
+            int lineCol = atmosphere == Atmosphere.SYNTHWAVE_80S ? 0xFF22D3EE
+                    : (lightMode ? 0xFFFFFFFF : 0xFF38BDF8);
+            pLine.setColor(withAlpha(lineCol, (int) stripeAlpha));
+            for (float z = NEAR_M + (phaseMeters % 6f); z < FAR_M; z += 6f) {
+                float t = zRatio(z);
+                float y = horizonY + (h - horizonY) * t;
+                float hw = topHalfW + (botHalfW - topHalfW) * t;
+                pLine.setStrokeWidth(Math.max(1f, 3f * t));
+                c.drawLine(cx - hw, y, cx - hw * 0.85f, y, pLine);
+                c.drawLine(cx + hw * 0.85f, y, cx + hw, y, pLine);
+            }
+            c.restore();
+            // Sombra atmosferica suave en el horizonte
+            pFill.setShader(new LinearGradient(0, horizonY, 0, horizonY + (h - horizonY) * 0.25f,
+                    new int[]{lightMode ? 0xAAEDF2F7 : 0xCC070C16, 0x00000000}, null, Shader.TileMode.CLAMP));
+            c.drawRect(0, horizonY, w, horizonY + (h - horizonY) * 0.25f, pFill);
             pFill.setShader(null);
-            pFill.setColor(atmosphere == Atmosphere.DAY_PEARL ? 0x3A0F172A : 0xAA000000);
-            carRect.set(left + dw * 0.08f, top + dh * 0.78f, left + dw * 0.96f, top + dh * 0.96f);
-            c.drawOval(carRect, pFill);
+        }
+    }
 
-            carRect.set(left, top, left + dw, top + dh);
-            c.drawBitmap(carRearBitmap, null, carRect, pBmp);
+    private void drawPerspectiveLines(Canvas c, int w, int h, float horizonY) {
+        float cx = w * 0.5f;
+        float topHalfW = w * (atmosphere == Atmosphere.TESLA_LANE ? 0.08f : 0.055f);
+        float botHalfW = w * (atmosphere == Atmosphere.TESLA_LANE ? 0.68f : 0.56f);
+        int edgeCol = atmosphere == Atmosphere.SYNTHWAVE_80S ? 0xFF22D3EE
+                : (lightMode ? 0xDDE2E8F0 : 0xCC38BDF8);
+        int dashCol = atmosphere == Atmosphere.SYNTHWAVE_80S ? 0xFFF59E0B
+                : (lightMode ? 0xCCFFFFFF : 0xAA94A3B8);
+
+        // Bordes continuos de carril
+        pLine.setStrokeWidth(Math.max(2f, w * 0.0045f));
+        pLine.setColor(edgeCol);
+        c.drawLine(cx - topHalfW, horizonY, cx - botHalfW, h, pLine);
+        c.drawLine(cx + topHalfW, horizonY, cx + botHalfW, h, pLine);
+
+        // Guiones centrales que avanzan hacia el conductor segun velocidad real
+        for (float d = -DASH_PERIOD_M; d < FAR_M; d += DASH_PERIOD_M) {
+            float z0 = d + (DASH_PERIOD_M - phaseMeters);
+            float z1 = z0 + 4.2f;
+            if (z1 < NEAR_M || z0 > FAR_M) continue;
+            float t0 = zRatio(Math.max(NEAR_M, z0));
+            float t1 = zRatio(Math.min(FAR_M, z1));
+            float y0 = horizonY + (h - horizonY) * t0;
+            float y1 = horizonY + (h - horizonY) * t1;
+            pLine.setStrokeWidth(Math.max(1.2f, 5.5f * ((t0 + t1) * 0.5f)));
+            pLine.setColor(withAlpha(dashCol, (int) (180 * ((t0 + t1) * 0.5f) + 55)));
+            c.drawLine(cx, y0, cx, y1, pLine);
+        }
+    }
+
+    private void drawPerspectivePoles(Canvas c, int w, int h, float horizonY) {
+        if (poleBmp == null || poleBmp.isRecycled()) return;
+        float cx = w * 0.5f;
+        float topHalfW = w * 0.075f;
+        float botHalfW = w * 0.68f;
+        for (float d = 0f; d < FAR_M; d += POLE_PERIOD_M) {
+            float z = d + (POLE_PERIOD_M - polePhaseMeters);
+            if (z < NEAR_M * 1.4f || z > FAR_M) continue;
+            float t = zRatio(z);
+            float baseY = horizonY + (h - horizonY) * t;
+            float xOff = topHalfW + (botHalfW - topHalfW) * t;
+            float poleH = (h * 0.48f) * t;
+            float poleW = poleH * (poleBmp.getWidth() / (float) Math.max(1, poleBmp.getHeight()));
+
+            // Poste izquierdo
+            dstRect.set(cx - xOff - poleW * 0.25f, baseY - poleH, cx - xOff + poleW * 0.75f, baseY);
+            c.drawBitmap(poleBmp, null, dstRect, pBmp);
+            // Poste derecho espejado
+            c.save();
+            c.translate(cx + xOff, 0);
+            c.scale(-1f, 1f);
+            dstRect.set(-poleW * 0.25f, baseY - poleH, poleW * 0.75f, baseY);
+            c.drawBitmap(poleBmp, null, dstRect, pBmp);
+            c.restore();
+        }
+    }
+
+    private void drawHeadlightCones(Canvas c, int w, int h, float horizonY) {
+        float cx = w * 0.5f;
+        float carY = h * 0.78f;
+        path.reset();
+        path.moveTo(cx - w * 0.09f, carY);
+        path.lineTo(cx - w * 0.16f, horizonY + (h - horizonY) * 0.22f);
+        path.lineTo(cx + w * 0.16f, horizonY + (h - horizonY) * 0.22f);
+        path.lineTo(cx + w * 0.09f, carY);
+        path.close();
+        pFill.setShader(new LinearGradient(cx, carY, cx, horizonY + (h - horizonY) * 0.22f,
+                new int[]{0x38DDF4FF, 0x16BAE6FD, 0x00BAE6FD}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
+        c.drawPath(path, pFill);
+        pFill.setShader(null);
+    }
+
+    private void drawRearVehicle(Canvas c, int w, int h, boolean braking) {
+        float cx = w * 0.5f;
+        float carW = Math.min(w * 0.34f, h * 0.52f);
+        float carH = carW * 0.58f;
+        float baseY = h * 0.87f;
+
+        // Sombra de contacto realista sobre el asfalto
+        pFill.setShader(new RadialGradient(cx, baseY + carH * 0.04f, carW * 0.62f,
+                new int[]{0xCC000000, 0x55000000, 0x00000000}, new float[]{0f, 0.6f, 1f}, Shader.TileMode.CLAMP));
+        c.save();
+        c.translate(cx, baseY);
+        c.scale(1f, 0.22f);
+        c.drawCircle(0, 0, carW * 0.62f, pFill);
+        c.restore();
+        pFill.setShader(null);
+
+        Bitmap chosen = braking && carRearBrake != null && !carRearBrake.isRecycled()
+                ? carRearBrake : carRearNormal;
+        if (chosen != null && !chosen.isRecycled()) {
+            float aspect = chosen.getHeight() / (float) Math.max(1, chosen.getWidth());
+            float drawH = carW * aspect;
+            dstRect.set(cx - carW * 0.5f, baseY - drawH * 0.92f, cx + carW * 0.5f, baseY + drawH * 0.08f);
+            c.drawBitmap(chosen, null, dstRect, pBmp);
             return;
         }
 
-        float carW = Math.min(w * 0.34f, h * 0.46f);
-        float carH = carW * 0.58f;
-        float cy = h * 0.72f;
-        float left = cx - carW / 2f;
-        float top = cy - carH / 2f;
+        // Fallback: silueta trasera recta sombreada con luces LED de freno reactivas
+        float topY = baseY - carH;
+        // Ruedas traseras
+        pFill.setColor(0xFF0A0D12);
+        c.drawRoundRect(cx - carW * 0.48f, baseY - carH * 0.30f, cx - carW * 0.30f, baseY, 8, 8, pFill);
+        c.drawRoundRect(cx + carW * 0.30f, baseY - carH * 0.30f, cx + carW * 0.48f, baseY, 8, 8, pFill);
 
-        // Sombra bajo el vehiculo
-        pFill.setColor(atmosphere == Atmosphere.DAY_PEARL ? 0x330F172A : 0x99000000);
-        carRect.set(left - carW * 0.08f, top + carH * 0.80f, left + carW * 1.08f, top + carH * 1.06f);
-        c.drawOval(carRect, pFill);
-
-        // Silueta deportiva vista trasera estilizada (sin assets pesados)
-        int bodyDark = atmosphere == Atmosphere.SYNTHWAVE_80S ? 0xFF1F1238
-                : (atmosphere == Atmosphere.DAY_PEARL ? 0xFFCBD5E1 : 0xFF151F30);
-        int bodyLight = atmosphere == Atmosphere.SYNTHWAVE_80S ? 0xFF3E226E
-                : (atmosphere == Atmosphere.DAY_PEARL ? 0xFFF1F5F9 : 0xFF2B3B55);
-        int glassCol = atmosphere == Atmosphere.DAY_PEARL ? 0xFF1E293B : 0xFF070C17;
-        int tailCol = atmosphere == Atmosphere.SYNTHWAVE_80S ? 0xFFFF2E93 : 0xFFEF4444;
-        int trimCol = atmosphere == Atmosphere.SYNTHWAVE_80S ? 0xFF22D3EE
-                : (atmosphere == Atmosphere.DAY_PEARL ? 0xFF64748B : 0xFF38BDF8);
-
-        // Ruedas traseras anchas
-        pFill.setAlpha(255);
-        pFill.setColor(0xFF090D14);
-        float ww = carW * 0.145f, wh = carH * 0.30f;
-        carRect.set(left + carW * 0.045f, top + carH * 0.66f, left + carW * 0.045f + ww, top + carH * 0.66f + wh);
-        c.drawRoundRect(carRect, carH * 0.05f, carH * 0.05f, pFill);
-        carRect.set(left + carW * 0.955f - ww, top + carH * 0.66f, left + carW * 0.955f, top + carH * 0.66f + wh);
-        c.drawRoundRect(carRect, carH * 0.05f, carH * 0.05f, pFill);
-
-        // Espejos laterales
-        pFill.setColor(bodyLight);
-        carRect.set(left + carW * 0.06f, top + carH * 0.30f, left + carW * 0.18f, top + carH * 0.38f);
-        c.drawRoundRect(carRect, 6f, 6f, pFill);
-        carRect.set(left + carW * 0.82f, top + carH * 0.30f, left + carW * 0.94f, top + carH * 0.38f);
-        c.drawRoundRect(carRect, 6f, 6f, pFill);
-
-        // Cabina / hombros traseros en trapecio suave
+        // Carroceria inferior
         path.reset();
-        path.moveTo(left + carW * 0.12f, top + carH * 0.44f);
-        path.lineTo(left + carW * 0.25f, top + carH * 0.08f);
-        path.lineTo(left + carW * 0.75f, top + carH * 0.08f);
-        path.lineTo(left + carW * 0.88f, top + carH * 0.44f);
+        path.moveTo(cx - carW * 0.48f, baseY - carH * 0.14f);
+        path.lineTo(cx - carW * 0.45f, baseY - carH * 0.58f);
+        path.lineTo(cx - carW * 0.32f, topY + carH * 0.04f);
+        path.lineTo(cx + carW * 0.32f, topY + carH * 0.04f);
+        path.lineTo(cx + carW * 0.45f, baseY - carH * 0.58f);
+        path.lineTo(cx + carW * 0.48f, baseY - carH * 0.14f);
         path.close();
-        pFill.setShader(new LinearGradient(cx, top + carH * 0.08f, cx, top + carH * 0.45f,
-                bodyLight, bodyDark, Shader.TileMode.CLAMP));
+        pFill.setShader(new LinearGradient(0, topY, 0, baseY,
+                new int[]{0xFF3A4454, 0xFF1E2633, 0xFF10151E}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
         c.drawPath(path, pFill);
         pFill.setShader(null);
 
-        // Luneta trasera curva con reflejo sutil
+        // Luneta trasera
         path.reset();
-        path.moveTo(left + carW * 0.19f, top + carH * 0.40f);
-        path.lineTo(left + carW * 0.28f, top + carH * 0.13f);
-        path.lineTo(left + carW * 0.72f, top + carH * 0.13f);
-        path.lineTo(left + carW * 0.81f, top + carH * 0.40f);
+        path.moveTo(cx - carW * 0.34f, baseY - carH * 0.60f);
+        path.lineTo(cx - carW * 0.27f, topY + carH * 0.10f);
+        path.lineTo(cx + carW * 0.27f, topY + carH * 0.10f);
+        path.lineTo(cx + carW * 0.34f, baseY - carH * 0.60f);
         path.close();
-        pFill.setColor(glassCol);
-        c.drawPath(path, pFill);
-
-        // Brillo fino en borde del techo
-        pLine.setStrokeWidth(Math.max(1.5f, carH * 0.015f));
-        pLine.setColor(withAlpha(trimCol, 150));
-        c.drawLine(left + carW * 0.29f, top + carH * 0.13f, left + carW * 0.71f, top + carH * 0.13f, pLine);
-
-        // Carroceria inferior / guardabarros
-        path.reset();
-        path.moveTo(left + carW * 0.06f, top + carH * 0.42f);
-        path.lineTo(left + carW * 0.94f, top + carH * 0.42f);
-        path.lineTo(left + carW * 0.98f, top + carH * 0.72f);
-        path.lineTo(left + carW * 0.92f, top + carH * 0.86f);
-        path.lineTo(left + carW * 0.08f, top + carH * 0.86f);
-        path.lineTo(left + carW * 0.02f, top + carH * 0.72f);
-        path.close();
-        pFill.setShader(new LinearGradient(cx, top + carH * 0.42f, cx, top + carH * 0.86f,
-                bodyLight, bodyDark, Shader.TileMode.CLAMP));
+        pFill.setShader(new LinearGradient(0, topY, 0, baseY - carH * 0.55f,
+                new int[]{0xFF0E1828, 0xFF213148}, null, Shader.TileMode.CLAMP));
         c.drawPath(path, pFill);
         pFill.setShader(null);
 
-        // Difusor trasero
-        pFill.setColor(0xFF0A0F18);
-        carRect.set(left + carW * 0.18f, top + carH * 0.76f, left + carW * 0.82f, top + carH * 0.86f);
-        c.drawRoundRect(carRect, carH * 0.04f, carH * 0.04f, pFill);
-
-        // Placa trasera discreta
-        pFill.setColor(atmosphere == Atmosphere.DAY_PEARL ? 0xFFFFFFFF : 0x33FFFFFF);
-        carRect.set(cx - carW * 0.14f, top + carH * 0.62f, cx + carW * 0.14f, top + carH * 0.70f);
-        c.drawRoundRect(carRect, 4f, 4f, pFill);
-
-        // Faros traseros LED continuos + glow suave
-        pFill.setColor(withAlpha(tailCol, Math.round(90 + 110 * intensity)));
-        carRect.set(left + carW * 0.05f, top + carH * 0.47f, left + carW * 0.95f, top + carH * 0.57f);
-        c.drawRoundRect(carRect, 10f, 10f, pFill);
-        pFill.setColor(tailCol);
-        carRect.set(left + carW * 0.07f, top + carH * 0.50f, left + carW * 0.30f, top + carH * 0.545f);
-        c.drawRoundRect(carRect, 6f, 6f, pFill);
-        carRect.set(left + carW * 0.70f, top + carH * 0.50f, left + carW * 0.93f, top + carH * 0.545f);
-        c.drawRoundRect(carRect, 6f, 6f, pFill);
-        carRect.set(left + carW * 0.25f, top + carH * 0.515f, left + carW * 0.75f, top + carH * 0.532f);
-        c.drawRoundRect(carRect, 4f, 4f, pFill);
-
-        // Escape doble cromado
-        pFill.setColor(withAlpha(trimCol, 190));
-        c.drawCircle(left + carW * 0.26f, top + carH * 0.81f, carH * 0.025f, pFill);
-        c.drawCircle(left + carW * 0.74f, top + carH * 0.81f, carH * 0.025f, pFill);
+        // Barra / faros traseros LED (intensidad viva al frenar)
+        int tailCore = braking ? 0xFFFF1E28 : 0xFFCC202B;
+        int tailGlow = braking ? 0xBBFF1A24 : 0x44CC202B;
+        pFill.setColor(tailGlow);
+        c.drawRoundRect(cx - carW * 0.44f, baseY - carH * 0.53f, cx - carW * 0.18f, baseY - carH * 0.39f, 12, 12, pFill);
+        c.drawRoundRect(cx + carW * 0.18f, baseY - carH * 0.53f, cx + carW * 0.44f, baseY - carH * 0.39f, 12, 12, pFill);
+        pFill.setColor(tailCore);
+        c.drawRoundRect(cx - carW * 0.41f, baseY - carH * 0.49f, cx - carW * 0.21f, baseY - carH * 0.43f, 8, 8, pFill);
+        c.drawRoundRect(cx + carW * 0.21f, baseY - carH * 0.49f, cx + carW * 0.41f, baseY - carH * 0.43f, 8, 8, pFill);
+        // Tercera luz de freno superior al desacelerar
+        if (braking) {
+            pFill.setColor(0xFFFF2A34);
+            c.drawRoundRect(cx - carW * 0.12f, topY + carH * 0.08f, cx + carW * 0.12f, topY + carH * 0.13f, 4, 4, pFill);
+        }
+        // Difusor y escapes
+        pFill.setColor(0xFF0A0F17);
+        c.drawRoundRect(cx - carW * 0.30f, baseY - carH * 0.20f, cx + carW * 0.30f, baseY - carH * 0.10f, 6, 6, pFill);
+        pFill.setColor(0xFF64748B);
+        c.drawCircle(cx - carW * 0.24f, baseY - carH * 0.15f, Math.max(3f, carW * 0.025f), pFill);
+        c.drawCircle(cx + carW * 0.24f, baseY - carH * 0.15f, Math.max(3f, carW * 0.025f), pFill);
     }
 
-    private static int withAlpha(int color, int a) {
-        return Color.argb(Math.max(0, Math.min(255, a)), Color.red(color), Color.green(color), Color.blue(color));
+    private void drawOverlayMetrics(Canvas c, int w, int h) {
+        int spd = Math.round(useMph ? smoothSpeedKmh * 0.621371f : smoothSpeedKmh);
+        pText.setColor(lightMode ? 0xFF0F172A : Color.WHITE);
+        pText.setTextSize(Math.max(20f, h * 0.11f));
+        pText.setTextAlign(Paint.Align.LEFT);
+        c.drawText(String.valueOf(spd), w * 0.08f, h * 0.15f, pText);
+        pText.setTextSize(Math.max(10f, h * 0.042f));
+        pText.setColor(lightMode ? 0xFF475569 : 0xFFCBD5E1);
+        c.drawText(useMph ? "mph" : "km/h", w * 0.08f, h * 0.20f, pText);
+        if (!tripText.isEmpty()) {
+            pText.setTextAlign(Paint.Align.RIGHT);
+            c.drawText(tripText, w * 0.92f, h * 0.15f, pText);
+        }
+        pText.setTextAlign(Paint.Align.CENTER);
+    }
+
+    private static float zRatio(float z) {
+        float invNear = 1f / NEAR_M;
+        float invFar = 1f / FAR_M;
+        float t = ((1f / z) - invFar) / (invNear - invFar);
+        return Math.max(0f, Math.min(1f, t));
+    }
+
+    private static int withAlpha(int col, int a) {
+        return ((Math.max(0, Math.min(255, a))) << 24) | (col & 0x00FFFFFF);
     }
 }

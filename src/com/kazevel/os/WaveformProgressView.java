@@ -87,7 +87,7 @@ public class WaveformProgressView extends View {
         wave.setStrokeCap(Paint.Cap.ROUND);
         wave.setStrokeJoin(Paint.Join.ROUND);
         knob.setColor(0xFFFFFFFF);
-        halo.setColor(0x66FF4D8D);
+        halo.setColor(0x6638BDF8);
     }
 
     public void setOnSeekListener(OnSeekListener l) {
@@ -160,7 +160,7 @@ public class WaveformProgressView extends View {
         if (w <= 0 || h <= 0) return;
         if (shaderW != w) {
             shaderW = w;
-            playedShader = new LinearGradient(0, 0, w * 0.5f, 0, 0xFFFF8A2A, 0xFFFF4D8D, Shader.TileMode.CLAMP);
+            playedShader = new LinearGradient(0, 0, w * 0.5f, 0, 0xFFFF8A2A, 0xFF38BDF8, Shader.TileMode.CLAMP);
             restShader = new LinearGradient(w * 0.5f, 0, w, 0, 0xFF8A6BFF, 0xFF3AD7FF, Shader.TileMode.CLAMP);
         }
         float f = dragging ? dragFraction : progress;

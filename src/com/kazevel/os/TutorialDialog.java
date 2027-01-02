@@ -34,7 +34,7 @@ final class TutorialDialog {
         }
     }
 
-    private static final int BLUE = 0xFF38BDF8, GREEN = 0xFF22C55E, AMBER = 0xFFF59E0B, PINK = 0xFFF472B6;
+    private static final int BLUE = 0xFF38BDF8, GREEN = 0xFF22C55E, AMBER = 0xFFF59E0B, PINK = 0xFF38BDF8;
 
     private static Page[] pages() {
         return new Page[]{
@@ -54,7 +54,7 @@ final class TutorialDialog {
                 new Page("Voz y estilo",
                         new Tile(R.drawable.nv_phone, GREEN, "Te saluda", "Sin internet"),
                         new Tile(R.drawable.nv_music_bt, BLUE, "Tu música", "Arranca sola"),
-                        new Tile(R.drawable.sakura_flower, PINK, "8 temas", "Ajustes → Apariencia"))
+                        new Tile(R.drawable.nv_grid, PINK, "8 temas", "Ajustes → Apariencia"))
         };
     }
 
@@ -115,7 +115,7 @@ final class TutorialDialog {
 
         ImageView icon = new ImageView(a);
         Drawable d = a.getDrawable(t.icon).mutate();
-        if (t.icon != R.drawable.sakura_flower && t.icon != R.drawable.wx_partly_cloudy) d.setTint(Color.WHITE);
+        if (t.icon != R.drawable.nv_grid && t.icon != R.drawable.wx_partly_cloudy) d.setTint(Color.WHITE);
         icon.setImageDrawable(d);
         icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
         GradientDrawable circle = new GradientDrawable();

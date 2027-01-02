@@ -72,6 +72,27 @@ public class MediaListener extends NotificationListenerService {
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
         NavFeed.get().posted(sbn);
+        forwardToExternalSync(sbn);
+    }
+
+    private void forwardToExternalSync(StatusBarNotification sbn) {
+        if (sbn == null || sbn.getNotification() == null) return;
+        String pkg = sbn.getPackageName();
+        if (!WazeNavParser.isNavPackage(pkg)) return;
+        android.app.Notification n = sbn.getNotification();
+        android.os.Bundle ex = n.extras;
+        if (ex == null) return;
+        String title = charSeq(ex.getCharSequence(android.app.Notification.EXTRA_TITLE));
+        String big = charSeq(ex.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT));
+        String text = big.isEmpty() ? charSeq(ex.getCharSequence(android.app.Notification.EXTRA_TEXT)) : big;
+        String sub = charSeq(ex.getCharSequence(android.app.Notification.EXTRA_SUB_TEXT));
+        boolean ongoing = (n.flags & android.app.Notification.FLAG_ONGOING_EVENT) != 0;
+        boolean navCat = android.app.Notification.CATEGORY_NAVIGATION.equals(n.category);
+        ExternalNavSyncService.onExternalNotification(this, pkg, ongoing, navCat, title, text, sub);
+    }
+
+    private static String charSeq(CharSequence cs) {
+        return cs == null ? "" : cs.toString().trim();
     }
 
     @Override

@@ -127,7 +127,7 @@ final class AppDrawerDialog {
         root.setBackground(UiPalette.dialogBackground(px(24), a.getResources().getDisplayMetrics().density));
 
         ImageView flBottom = new ImageView(a);
-        flBottom.setImageResource(R.drawable.sakura_flower);
+        flBottom.setImageResource(R.drawable.nv_grid);
         flBottom.setVisibility(UiPalette.sakura ? android.view.View.VISIBLE : android.view.View.GONE);
         flBottom.setAlpha(0.28f);
         flBottom.setRotation(-14f);
@@ -588,7 +588,7 @@ final class AppDrawerDialog {
         tile.setScaleY(1.10f);
         tile.setAlpha(0.92f);
         View inner = tile.getChildAt(0);
-        if (inner != null) inner.setBackground(SakuraDialog.pill(0xCCFF4D8D, Color.WHITE, px(16), px(2.5f)));
+        if (inner != null) inner.setBackground(SakuraDialog.pill(0xCC0EA5E9, Color.WHITE, px(16), px(2.5f)));
     }
 
     private void updateDrag(float x, float y) {

@@ -1326,4 +1326,81 @@ final class LauncherPrefs {
     String otaAvailableName() { return p.getString("ota_name", ""); }
     String otaApkUrl() { return p.getString("ota_url", ""); }
     String otaNotes() { return p.getString("ota_notes", ""); }
+
+    // ---------- Perfil calibrable por vehiculo ----------
+
+    VehicleProfile vehicleProfile(String carId) {
+        String id = (carId == null || carId.trim().isEmpty()) ? garageCarId() : carId.trim();
+        String prefix = "vp_" + id + "_";
+        int defMax = gaugeMaxKmh();
+        boolean defMph = speedUnitMph();
+        int maxSpd = p.getInt(prefix + "max_spd", defMax);
+        boolean mph = p.getBoolean(prefix + "use_mph", defMph);
+        int maxRpm = p.getInt(prefix + "max_rpm", 7000);
+        int redRpm = p.getInt(prefix + "red_rpm", 6200);
+        String src = p.getString(prefix + "spd_src", VehicleProfile.SOURCE_AUTO);
+        float cPct = p.getFloat(prefix + "cal_pct", 0f);
+        float cOff = p.getFloat(prefix + "cal_off", 0f);
+        return new VehicleProfile(id, maxSpd, mph, maxRpm, redRpm, src, cPct, cOff);
+    }
+
+    VehicleProfile activeVehicleProfile() {
+        return vehicleProfile(garageCarId());
+    }
+
+    void saveVehicleProfile(VehicleProfile vp) {
+        if (vp == null) return;
+        String prefix = "vp_" + vp.vehicleId + "_";
+        p.edit()
+                .putInt(prefix + "max_spd", vp.maxSpeed)
+                .putBoolean(prefix + "use_mph", vp.useMph)
+                .putInt(prefix + "max_rpm", vp.maxRpm)
+                .putInt(prefix + "red_rpm", vp.redlineRpm)
+                .putString(prefix + "spd_src", vp.speedSource)
+                .putFloat(prefix + "cal_pct", vp.calibPct)
+                .putFloat(prefix + "cal_off", vp.calibOffset)
+                // Sincroniza tambien preferencias globales de lectura rapida
+                .putInt("gauge_max_kmh", vp.maxSpeed)
+                .putBoolean("speed_unit_mph", vp.useMph)
+                .apply();
+    }
+
+    // ---------- Controles personalizables de "Mi Celular" ----------
+
+    PhoneControlsCatalog.Config phoneControlsConfig(String deviceKey) {
+        String key = (deviceKey == null || deviceKey.trim().isEmpty()) ? "default" : deviceKey.trim();
+        String json = p.getString("phone_ctrl_cfg_" + key, "");
+        if (json.isEmpty() && !"default".equals(key)) {
+            json = p.getString("phone_ctrl_cfg_default", "");
+        }
+        return PhoneControlsCatalog.Config.deserialize(json);
+    }
+
+    void setPhoneControlsConfig(String deviceKey, PhoneControlsCatalog.Config cfg) {
+        if (cfg == null) return;
+        String key = (deviceKey == null || deviceKey.trim().isEmpty()) ? "default" : deviceKey.trim();
+        String serialized = cfg.serialize();
+        p.edit()
+                .putString("phone_ctrl_cfg_" + key, serialized)
+                .putString("phone_ctrl_cfg_default", serialized)
+                .apply();
+    }
+
+    // ---------- Opciones de Modo Racing y sincronizacion externa ----------
+
+    boolean racingButtonEnabled() {
+        return p.getBoolean("racing_btn_on", true);
+    }
+
+    void setRacingButtonEnabled(boolean on) {
+        p.edit().putBoolean("racing_btn_on", on).apply();
+    }
+
+    boolean externalNavAccessibilityConsent() {
+        return p.getBoolean("ext_nav_a11y_consent", false);
+    }
+
+    void setExternalNavAccessibilityConsent(boolean on) {
+        p.edit().putBoolean("ext_nav_a11y_consent", on).apply();
+    }
 }

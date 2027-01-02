@@ -48,7 +48,7 @@ final class MonthlyReportExporter {
 
     private static final int W = 1920;
     private static final int H = 1080;
-    private static final int PINK = 0xFFFF4D8D;
+    private static final int PINK = 0xFF38BDF8;
     private static final int AMBER = 0xFFFFB020;
     private static final int BLUE = 0xFF3AA7FF;
     private static final int GREEN = 0xFF2ECC71;

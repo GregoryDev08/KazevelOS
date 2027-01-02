@@ -1038,6 +1038,9 @@ object SppClientManager {
                         sendJson(JSONObject().put("type", "phone_ack").put("action", "find_phone").put("ok", false).put("reason", "Desactivado en Kazevel Air"))
                     } else {
                         val (ok, msg) = FindPhoneHelper.start(appContext)
+                        FindPhoneHelper.onStoppedByUser = { reason ->
+                            sendJson(JSONObject().put("type", "phone_ack").put("action", "find_phone").put("ok", true).put("reason", reason))
+                        }
                         sendJson(JSONObject().put("type", "phone_ack").put("action", "find_phone").put("ok", ok).put("reason", msg))
                     }
                     return
@@ -1073,6 +1076,48 @@ object SppClientManager {
                 "ringer_cycle" -> {
                     val (ok, msg) = PhoneUtilitiesHelper.cycleRingerMode(appContext)
                     sendJson(JSONObject().put("type", "phone_ack").put("action", "ringer_cycle").put("ok", ok).put("reason", msg))
+                    sendPhoneStateNow()
+                    return
+                }
+                "media_vol_step" -> {
+                    val (ok, msg) = PhoneUtilitiesHelper.stepMediaVolume(appContext)
+                    sendJson(JSONObject().put("type", "phone_ack").put("action", "media_vol_step").put("ok", ok).put("reason", msg))
+                    sendPhoneStateNow()
+                    return
+                }
+                "brightness_step" -> {
+                    val (ok, msg) = PhoneUtilitiesHelper.stepBrightness(appContext)
+                    sendJson(JSONObject().put("type", "phone_ack").put("action", "brightness_step").put("ok", ok).put("reason", msg))
+                    sendPhoneStateNow()
+                    return
+                }
+                "auto_rotate_toggle" -> {
+                    val (ok, msg) = PhoneUtilitiesHelper.toggleAutoRotate(appContext)
+                    sendJson(JSONObject().put("type", "phone_ack").put("action", "auto_rotate_toggle").put("ok", ok).put("reason", msg))
+                    sendPhoneStateNow()
+                    return
+                }
+                "camera_quick" -> {
+                    val (ok, msg) = PhoneUtilitiesHelper.openCameraQuick(appContext)
+                    sendJson(JSONObject().put("type", "phone_ack").put("action", "camera_quick").put("ok", ok).put("reason", msg))
+                    return
+                }
+                "send_location" -> {
+                    val loc = ParkingTracker.getBestLastLocation(appContext)
+                    if (loc != null) {
+                        sendSharedPlace(ParkingTracker.SharedPlace(loc.latitude, loc.longitude, "Ubicación del celular"))
+                        sendJson(JSONObject().put("type", "phone_ack").put("action", "send_location").put("ok", true).put("reason", "Ubicación enviada al radio"))
+                    } else {
+                        sendJson(JSONObject().put("type", "phone_ack").put("action", "send_location").put("ok", false).put("reason", "Sin señal GPS en el celular"))
+                    }
+                    return
+                }
+                "wifi_panel", "internet_panel", "hotspot_settings", "airplane_settings",
+                "bt_settings", "nfc_settings", "location_settings", "sync_settings",
+                "battery_saver_settings", "display_settings", "screen_lock" -> {
+                    val cmdName = obj.optString("cmd").lowercase(Locale.ROOT)
+                    val (ok, msg) = PhoneUtilitiesHelper.handleRestrictedCommand(appContext, cmdName)
+                    sendJson(JSONObject().put("type", "phone_ack").put("action", cmdName).put("ok", ok).put("reason", msg))
                     sendPhoneStateNow()
                     return
                 }

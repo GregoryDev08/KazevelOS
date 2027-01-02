@@ -450,9 +450,9 @@ private fun RadioAppTile(
     val palette = remember {
         listOf(
             listOf(Color(0xFF06B6D4), Color(0xFF3B82F6)),
-            listOf(Color(0xFFEC4899), Color(0xFF8B5CF6)),
+            listOf(Color(0xFF0EA5E9), Color(0xFF8B5CF6)),
             listOf(Color(0xFF10B981), Color(0xFF06B6D4)),
-            listOf(Color(0xFFF59E0B), Color(0xFFEC4899)),
+            listOf(Color(0xFFF59E0B), Color(0xFF0EA5E9)),
             listOf(Color(0xFF6366F1), Color(0xFF22D3EE)),
             listOf(Color(0xFF14B8A6), Color(0xFF10B981))
         )

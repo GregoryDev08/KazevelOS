@@ -10,7 +10,7 @@ import android.util.Log;
 
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -33,8 +33,12 @@ final class ObdScanner {
 
     static final class Snapshot {
         final boolean connected;
+        final boolean ecuReady;
         final String status;
         final String deviceName;
+        final String adapterInfo;
+        final String protocol;
+        final String diagLog;
         final int rpm;
         final int speedKmh;
         final int coolantC;
@@ -49,9 +53,22 @@ final class ObdScanner {
         Snapshot(boolean connected, String status, String deviceName, int rpm, int speedKmh,
                  int coolantC, int intakeC, int engineLoadPct, int throttlePct,
                  int mapKpa, int fuelPct, float voltageV, List<String> dtcCodes) {
+            this(connected, connected, status, deviceName, "", "", "",
+                    rpm, speedKmh, coolantC, intakeC, engineLoadPct, throttlePct,
+                    mapKpa, fuelPct, voltageV, dtcCodes);
+        }
+
+        Snapshot(boolean connected, boolean ecuReady, String status, String deviceName,
+                 String adapterInfo, String protocol, String diagLog,
+                 int rpm, int speedKmh, int coolantC, int intakeC, int engineLoadPct,
+                 int throttlePct, int mapKpa, int fuelPct, float voltageV, List<String> dtcCodes) {
             this.connected = connected;
+            this.ecuReady = ecuReady;
             this.status = status;
             this.deviceName = deviceName;
+            this.adapterInfo = adapterInfo == null ? "" : adapterInfo;
+            this.protocol = protocol == null ? "" : protocol;
+            this.diagLog = diagLog == null ? "" : diagLog;
             this.rpm = rpm;
             this.speedKmh = speedKmh;
             this.coolantC = coolantC;
@@ -65,7 +82,12 @@ final class ObdScanner {
         }
 
         static Snapshot disconnected(String msg) {
-            return new Snapshot(false, msg, "", 0, 0, -999, -999, -1, -1, -1, -1, -1f, Collections.emptyList());
+            return disconnectedWithLog(msg, "");
+        }
+
+        static Snapshot disconnectedWithLog(String msg, String diagLog) {
+            return new Snapshot(false, false, msg, "", "", "", diagLog,
+                    0, -1, -999, -999, -1, -1, -1, -1, -1f, Collections.emptyList());
         }
     }
 
@@ -142,6 +164,7 @@ final class ObdScanner {
     private static volatile boolean running;
     private static volatile boolean scanDtcRequested;
     private static volatile boolean clearDtcRequested;
+    private static volatile boolean reprobeRequested;
     private static volatile Context appCtx;
     private static long lastOverheatAlertMs;
     private static long lastLowVoltAlertMs;
@@ -199,13 +222,43 @@ final class ObdScanner {
                 || u.contains("KONNWEI") || u.contains("CARISTA") || u.contains("VGATE") || u.contains("SCAN");
     }
 
+    private static BluetoothSocket openSocket(BluetoothDevice dev) throws Exception {
+        Exception lastErr = null;
+        try {
+            BluetoothSocket s = dev.createRfcommSocketToServiceRecord(SPP_UUID);
+            s.connect();
+            return s;
+        } catch (Exception e) {
+            lastErr = e;
+            Log.w(TAG, "Fallback a RFCOMM inseguro", e);
+        }
+        try {
+            BluetoothSocket s = dev.createInsecureRfcommSocketToServiceRecord(SPP_UUID);
+            s.connect();
+            return s;
+        } catch (Exception e) {
+            lastErr = e;
+            Log.w(TAG, "Fallback a createRfcommSocket(1)", e);
+        }
+        try {
+            Method m = dev.getClass().getMethod("createRfcommSocket", int.class);
+            BluetoothSocket s = (BluetoothSocket) m.invoke(dev, 1);
+            s.connect();
+            return s;
+        } catch (Exception e) {
+            lastErr = e;
+        }
+        throw lastErr != null ? lastErr : new Exception("No se pudo abrir socket RFCOMM");
+    }
+
     static synchronized void connect(final Context ctx, final String macAddress, final String displayName) {
         disconnect();
         if (ctx != null) appCtx = ctx.getApplicationContext();
         lastDtcCountAlerted = 0;
+        reprobeRequested = false;
         running = true;
-        publish(new Snapshot(false, "Conectando a " + displayName + "…", displayName,
-                0, 0, -999, -999, -1, -1, -1, -1, -1f, Collections.emptyList()));
+        publish(new Snapshot(false, false, "Conectando a " + displayName + "…", displayName,
+                "", "", "", 0, -1, -999, -999, -1, -1, -1, -1, -1f, Collections.emptyList()));
 
         worker = new Thread(() -> {
             InputStream in = null;
@@ -215,56 +268,102 @@ final class ObdScanner {
                 if (ba == null || !ba.isEnabled()) throw new Exception("Bluetooth apagado");
                 BluetoothDevice dev = ba.getRemoteDevice(macAddress);
                 ba.cancelDiscovery();
-                socket = dev.createRfcommSocketToServiceRecord(SPP_UUID);
-                socket.connect();
+                socket = openSocket(dev);
                 in = socket.getInputStream();
                 out = socket.getOutputStream();
 
-                // Inicializar ELM327
-                sendCmd(out, in, "ATZ", 1200);
-                sendCmd(out, in, "ATE0", 400);
-                sendCmd(out, in, "ATL0", 400);
-                sendCmd(out, in, "ATS0", 400);
-                sendCmd(out, in, "ATSP0", 700);
+                publish(new Snapshot(false, false, "Inicializando ELM327 y probando protocolos…", displayName,
+                        "", "", "Iniciando ATZ / ATI / ATRV y buscando ECU (OBD-II, K-Line, GM/Opel KWP2000)…",
+                        0, -1, -999, -999, -1, -1, -1, -1, -1f, Collections.emptyList()));
+
+                ObdProtocol.HandshakeResult hs = ObdProtocol.probeAndInit(out, in, false);
+                if (!hs.adapterReady) {
+                    running = false;
+                    publish(Snapshot.disconnectedWithLog("Sin respuesta ELM327 (revisa emparejamiento)", hs.diagLog));
+                    return;
+                }
 
                 List<String> dtcs = new ArrayList<>();
-                int rpm = 0, spd = 0, cool = -999, intake = -999, load = -1, thr = -1, map = -1, fuel = -1;
-                float volt = -1f;
+                int rpm = 0, spd = hs.ecuReady ? 0 : -1, cool = -999, intake = -999;
+                int load = -1, thr = -1, map = -1, fuel = -1;
+                float volt = hs.voltageV;
+                String liveLog = hs.diagLog;
 
                 while (running) {
-                    if (clearDtcRequested) {
-                        clearDtcRequested = false;
-                        sendCmd(out, in, "04", 1200);
-                        dtcs = new ArrayList<>();
-                        publish(new Snapshot(true, "Códigos borrados (04)", displayName,
-                                rpm, spd, cool, intake, load, thr, map, fuel, volt, dtcs));
-                    }
-                    if (scanDtcRequested) {
-                        scanDtcRequested = false;
-                        String raw = sendCmd(out, in, "03", 1500);
-                        dtcs = parseDtcs(raw);
+                    if (reprobeRequested) {
+                        reprobeRequested = false;
+                        publish(new Snapshot(true, false, "Re-probando ECU (OBD-II / K-Line / Corsa)…", displayName,
+                                hs.adapterVersion, hs.protocolName, liveLog,
+                                0, -1, -999, -999, -1, -1, -1, -1, volt, dtcs));
+                        hs = ObdProtocol.probeAndInit(out, in, false);
+                        if (!hs.adapterReady) {
+                            running = false;
+                            publish(Snapshot.disconnectedWithLog("Sin respuesta ELM327", hs.diagLog));
+                            return;
+                        }
+                        if (hs.voltageV > 0f) volt = hs.voltageV;
+                        spd = hs.ecuReady ? 0 : -1;
+                        liveLog = hs.diagLog;
                     }
 
-                    volt = parseVoltage(sendCmd(out, in, "ATRV", 350), volt);
-                    rpm = parseRpm(sendCmd(out, in, "010C", 350), rpm);
-                    spd = parseBytePid(sendCmd(out, in, "010D", 350), "410D", spd);
-                    cool = parseTempPid(sendCmd(out, in, "0105", 350), "4105", cool);
-                    load = parsePctPid(sendCmd(out, in, "0104", 350), "4104", load);
-                    thr = parsePctPid(sendCmd(out, in, "0111", 350), "4111", thr);
-                    intake = parseTempPid(sendCmd(out, in, "010F", 350), "410F", intake);
-                    map = parseBytePid(sendCmd(out, in, "010B", 350), "410B", map);
-                    fuel = parsePctPid(sendCmd(out, in, "012F", 350), "412F", fuel);
+                    if (ObdProtocol.MODE_OBD2.equals(hs.mode)) {
+                        if (clearDtcRequested) {
+                            clearDtcRequested = false;
+                            ObdProtocol.sendCmd(out, in, "04", 1500);
+                            dtcs = new ArrayList<>();
+                            publish(new Snapshot(true, true, "Códigos borrados (04)", displayName,
+                                    hs.adapterVersion, hs.protocolName, liveLog,
+                                    rpm, spd, cool, intake, load, thr, map, fuel, volt, dtcs));
+                        }
+                        if (scanDtcRequested) {
+                            scanDtcRequested = false;
+                            String raw = ObdProtocol.sendCmd(out, in, "03", 2000);
+                            dtcs = ObdProtocol.parseDtcs(raw);
+                        }
 
-                    Snapshot snap = new Snapshot(true, "OBD-II en vivo", displayName,
-                            rpm, spd, cool, intake, load, thr, map, fuel, volt, dtcs);
-                    publish(snap);
-                    checkPreventiveAlerts(snap);
-                    Thread.sleep(250L);
+                        volt = ObdProtocol.parseVoltage(ObdProtocol.sendCmd(out, in, "ATRV", 500), volt);
+                        rpm = ObdProtocol.parseRpm(ObdProtocol.sendCmd(out, in, "010C", 600), rpm);
+                        spd = ObdProtocol.parseBytePid(ObdProtocol.sendCmd(out, in, "010D", 600), "410D", spd);
+                        cool = ObdProtocol.parseTempPid(ObdProtocol.sendCmd(out, in, "0105", 600), "4105", cool);
+                        load = ObdProtocol.parsePctPid(ObdProtocol.sendCmd(out, in, "0104", 600), "4104", load);
+                        thr = ObdProtocol.parsePctPid(ObdProtocol.sendCmd(out, in, "0111", 600), "4111", thr);
+                        intake = ObdProtocol.parseTempPid(ObdProtocol.sendCmd(out, in, "010F", 600), "410F", intake);
+                        map = ObdProtocol.parseBytePid(ObdProtocol.sendCmd(out, in, "010B", 600), "410B", map);
+                        fuel = ObdProtocol.parsePctPid(ObdProtocol.sendCmd(out, in, "012F", 600), "412F", fuel);
+
+                        Snapshot snap = new Snapshot(true, true, "OBD-II en vivo · " + hs.protocolName, displayName,
+                                hs.adapterVersion, hs.protocolName, liveLog,
+                                rpm, spd, cool, intake, load, thr, map, fuel, volt, dtcs);
+                        publish(snap);
+                        checkPreventiveAlerts(snap);
+                        Thread.sleep(250L);
+                    } else if (ObdProtocol.MODE_GM_KWP.equals(hs.mode)) {
+                        volt = ObdProtocol.parseVoltage(ObdProtocol.sendCmd(out, in, "ATRV", 500), volt);
+                        String raw2101 = ObdProtocol.sendCmd(out, in, "2101", 1200);
+                        String gmLog = hs.diagLog + "\nÚltima trama 2101: " + (raw2101.isEmpty() ? "(vacía)" : raw2101);
+                        Snapshot snap = new Snapshot(true, true, "GM/Opel KWP2000 activo", displayName,
+                                hs.adapterVersion, hs.protocolName, gmLog,
+                                rpm, -1, cool, intake, load, thr, map, fuel, volt, dtcs);
+                        publish(snap);
+                        checkPreventiveAlerts(snap);
+                        Thread.sleep(800L);
+                    } else {
+                        volt = ObdProtocol.parseVoltage(ObdProtocol.sendCmd(out, in, "ATRV", 600), volt);
+                        Snapshot snap = new Snapshot(true, false,
+                                "ELM327 OK (" + hs.adapterVersion + ") · Solo voltaje", displayName,
+                                hs.adapterVersion, hs.protocolName, liveLog,
+                                0, -1, -999, -999, -1, -1, -1, -1, volt, Collections.emptyList());
+                        publish(snap);
+                        checkPreventiveAlerts(snap);
+                        Thread.sleep(1500L);
+                    }
                 }
             } catch (Exception e) {
                 if (running) {
                     Log.w(TAG, "OBD desconectado", e);
-                    publish(Snapshot.disconnected("Error OBD: " + (e.getMessage() != null ? e.getMessage() : "sin conexión")));
+                    publish(Snapshot.disconnectedWithLog(
+                            "Error OBD: " + (e.getMessage() != null ? e.getMessage() : "sin conexión"),
+                            "Error de conexión Bluetooth SPP: " + (e.getMessage() != null ? e.getMessage() : "desconocido")));
                 }
             } finally {
                 running = false;
@@ -279,91 +378,14 @@ final class ObdScanner {
 
     static void requestScanDtcs() { scanDtcRequested = true; }
     static void requestClearDtcs() { clearDtcRequested = true; }
+    static void requestReprobe() { reprobeRequested = true; }
 
     static synchronized void disconnect() {
         running = false;
+        reprobeRequested = false;
         try { if (socket != null) socket.close(); } catch (Exception ignored) { }
         socket = null;
         publish(Snapshot.disconnected("Desconectado"));
-    }
-
-    private static String sendCmd(OutputStream out, InputStream in, String cmd, long waitMs) throws Exception {
-        out.write((cmd + "\r").getBytes(StandardCharsets.US_ASCII));
-        out.flush();
-        long end = System.currentTimeMillis() + waitMs;
-        StringBuilder sb = new StringBuilder();
-        while (System.currentTimeMillis() < end) {
-            while (in.available() > 0) {
-                int c = in.read();
-                if (c < 0 || c == '>') return sb.toString().toUpperCase(Locale.ROOT);
-                sb.append((char) c);
-            }
-            Thread.sleep(20L);
-        }
-        return sb.toString().toUpperCase(Locale.ROOT);
-    }
-
-    private static float parseVoltage(String raw, float fallback) {
-        if (raw == null) return fallback;
-        String cleaned = raw.replaceAll("[^0-9.]", "");
-        try {
-            float v = Float.parseFloat(cleaned);
-            return (v > 5f && v < 25f) ? v : fallback;
-        } catch (Exception e) {
-            return fallback;
-        }
-    }
-
-    private static int parseRpm(String raw, int fallback) {
-        String hex = raw.replaceAll("[^0-9A-F]", "");
-        int idx = hex.indexOf("410C");
-        if (idx >= 0 && hex.length() >= idx + 8) {
-            try {
-                int a = Integer.parseInt(hex.substring(idx + 4, idx + 6), 16);
-                int b = Integer.parseInt(hex.substring(idx + 6, idx + 8), 16);
-                return ((a * 256) + b) / 4;
-            } catch (Exception ignored) { }
-        }
-        return fallback;
-    }
-
-    private static int parseBytePid(String raw, String prefix, int fallback) {
-        String hex = raw.replaceAll("[^0-9A-F]", "");
-        int idx = hex.indexOf(prefix);
-        if (idx >= 0 && hex.length() >= idx + 6) {
-            try { return Integer.parseInt(hex.substring(idx + 4, idx + 6), 16); } catch (Exception ignored) { }
-        }
-        return fallback;
-    }
-
-    private static int parseTempPid(String raw, String prefix, int fallback) {
-        int b = parseBytePid(raw, prefix, -1);
-        return b >= 0 ? (b - 40) : fallback;
-    }
-
-    private static int parsePctPid(String raw, String prefix, int fallback) {
-        int b = parseBytePid(raw, prefix, -1);
-        return b >= 0 ? Math.round((b * 100f) / 255f) : fallback;
-    }
-
-    private static List<String> parseDtcs(String raw) {
-        List<String> out = new ArrayList<>();
-        if (raw == null) return out;
-        String hex = raw.replaceAll("[^0-9A-F]", "");
-        int idx = hex.indexOf("43");
-        if (idx < 0) return out;
-        String data = hex.substring(idx + 2);
-        char[] types = {'P', 'C', 'B', 'U'};
-        for (int i = 0; i + 4 <= data.length(); i += 4) {
-            String chunk = data.substring(i, i + 4);
-            if ("0000".equals(chunk)) continue;
-            int first = Integer.parseInt(chunk.substring(0, 1), 16);
-            char prefix = types[(first >> 2) & 0x3];
-            int second = first & 0x3;
-            String code = "" + prefix + second + chunk.substring(1);
-            if (!out.contains(code)) out.add(code);
-        }
-        return out;
     }
 
     private static void checkPreventiveAlerts(Snapshot s) {

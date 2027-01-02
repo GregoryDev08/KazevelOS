@@ -44,6 +44,6 @@
             android:text="Cerrar"
             android:textColor="#FFFFFF"
             android:textStyle="bold"
-            android:backgroundTint="#EC4899" />
+            android:backgroundTint="#0EA5E9" />
     </LinearLayout>
 </LinearLayout>

@@ -19,7 +19,7 @@ import android.widget.Toast;
 final class AlarmMenuDialog {
 
     private static final int GREEN = 0xFF10B981;
-    private static final int PINK = 0xFFEC4899;
+    private static final int PINK = 0xFF38BDF8;
     private static final int CYAN = 0xFF06B6D4;
     private static final int AMBER = 0xFFF59E0B;
     private static final int SLATE = 0xFF94A3B8;

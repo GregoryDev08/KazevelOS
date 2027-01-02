@@ -22,7 +22,7 @@ import android.widget.Toast;
 /** Base de las pantallas propias (Bluetooth y radio): arte de fondo, barra superior y botones. */
 public abstract class DashActivity extends Activity {
 
-    protected static final int PINK = 0xFFEC4899, VIOLET = 0xFF7C3AED, CYAN = 0xFF22D3EE, BLUE = 0xFF2563EB;
+    protected static final int PINK = 0xFF38BDF8, VIOLET = 0xFF7C3AED, CYAN = 0xFF22D3EE, BLUE = 0xFF2563EB;
 
     protected LauncherPrefs prefs;
     protected FrameLayout root;

@@ -51,7 +51,7 @@ final class NotificationBanner extends LinearLayout implements PhoneBridgeStore.
 
         ImageView icon = new ImageView(a);
         icon.setImageResource(R.drawable.tb_bell);
-        icon.setColorFilter(0xFFEC4899);
+        icon.setColorFilter(0xFF38BDF8);
         LayoutParams icLp = new LayoutParams(px(24), px(24));
         icLp.rightMargin = px(10);
         addView(icon, icLp);

@@ -274,7 +274,7 @@ final class HighwayMotionHome extends FrameLayout implements ThemeOverlay, ObdSc
 
         boolean light = (atm == HighwayRoadView.Atmosphere.DAY_PEARL);
         boolean synth = (atm == HighwayRoadView.Atmosphere.SYNTHWAVE_80S);
-        int accent = synth ? 0xFFEC4899 : (light ? 0xFF0284C7 : 0xFF38BDF8);
+        int accent = synth ? 0xFF38BDF8 : (light ? 0xFF0284C7 : 0xFF38BDF8);
         int secAccent = synth ? 0xFF22D3EE : (light ? 0xFF0EA5E9 : 0xFF818CF8);
         int cardFill = light ? 0xE6FFFFFF : (synth ? 0xCC190B32 : 0xCC0A1324);
         int cardStroke = light ? 0xFFCBD5E1 : (synth ? 0x66EC4899 : 0x4438BDF8);

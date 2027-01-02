@@ -12,12 +12,12 @@ import org.json.JSONObject
 import java.util.TimeZone
 
 /**
- * Recolecta estado ligero del celular (batería, carga, red, operador, hora y estado real
- * de linterna/No Molestar/timbre) para enviarlo por Bluetooth SPP a Kazevel OS.
+ * Recolecta estado real ligero del celular para enviarlo por Bluetooth SPP a Kazevel OS.
  */
 object PhoneStateMonitor {
 
     fun buildPhoneStateJson(context: Context): JSONObject {
+        PhoneUtilitiesHelper.ensureTorchCallback(context)
         val batteryIntent = runCatching {
             context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         }.getOrNull()
@@ -47,9 +47,22 @@ object PhoneStateMonitor {
             .put("torchOn", PhoneUtilitiesHelper.isTorchOn())
             .put("dndOn", PhoneUtilitiesHelper.isDndEnabled(context))
             .put("ringerMode", PhoneUtilitiesHelper.getRingerModeName(context))
+            .put("wifiOn", PhoneUtilitiesHelper.isWifiEnabled(context))
+            .put("mobileDataOn", netLabel == "Móvil")
+            .put("hotspotOn", false)
+            .put("airplaneOn", PhoneUtilitiesHelper.isAirplaneEnabled(context))
+            .put("btOn", PhoneUtilitiesHelper.isBtEnabled())
+            .put("nfcOn", PhoneUtilitiesHelper.isNfcEnabled(context))
+            .put("locationOn", PhoneUtilitiesHelper.isLocationEnabled(context))
+            .put("autoSyncOn", PhoneUtilitiesHelper.isAutoSyncEnabled())
+            .put("batterySaverOn", PhoneUtilitiesHelper.isBatterySaverEnabled(context))
+            .put("autoRotateOn", PhoneUtilitiesHelper.isAutoRotateEnabled(context))
+            .put("darkModeOn", PhoneUtilitiesHelper.isDarkModeEnabled(context))
+            .put("brightnessPct", PhoneUtilitiesHelper.getBrightnessPct(context))
+            .put("mediaVolPct", PhoneUtilitiesHelper.getMediaVolumePct(context))
+            .put("hotspotClients", 0)
     }
 
-    @Suppress("DEPRECATION")
     private fun resolveNetworkLabel(context: Context): String {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
             ?: return ""
