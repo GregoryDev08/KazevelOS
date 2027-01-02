@@ -61,7 +61,7 @@ final class ControlCenterDialog {
     private static final int CYAN = 0xFF00F0FF;
     private static final int GREEN = 0xFF10B981;
     private static final int LIME = 0xFF39FF14;
-    private static final int PINK = 0xFFFF007A;
+    private static final int PINK = 0xFF0EA5E9;
     private static final int RED = 0xFFFF1E42;
     private static final int AMBER = 0xFFF59E0B;
     private static final int MUTED = 0xFF94A3B8;

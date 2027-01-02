@@ -53,7 +53,7 @@ final class SpectrumView extends View {
 
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
-        p.setShader(new LinearGradient(0, 0, w, 0, new int[]{0xFFEC4899, 0xFFA855F7, 0xFF22D3EE},
+        p.setShader(new LinearGradient(0, 0, w, 0, new int[]{0xFF38BDF8, 0xFFA855F7, 0xFF22D3EE},
                 null, Shader.TileMode.CLAMP));
     }
 

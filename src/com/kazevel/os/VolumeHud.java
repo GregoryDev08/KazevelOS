@@ -274,7 +274,7 @@ final class VolumeHud implements McuAudio.VolumeListener {
         dLp.setMargins(px(12), 0, px(12), 0);
         dialRow.addView(dial, dLp);
 
-        dialRow.addView(stepCircle("+", 0xFFEC4899, v -> {
+        dialRow.addView(stepCircle("+", 0xFF38BDF8, v -> {
             step(1);
             scheduleHide();
         }), new LinearLayout.LayoutParams(px(52), px(52)));
@@ -433,7 +433,7 @@ final class VolumeHud implements McuAudio.VolumeListener {
             if (w != lastW) {
                 lastW = w;
                 arc.setShader(new SweepGradient(cx, cy,
-                        new int[]{0xFF22D3EE, 0xFF818CF8, 0xFFEC4899, 0xFFF59E0B, 0xFF22D3EE},
+                        new int[]{0xFF22D3EE, 0xFF818CF8, 0xFF38BDF8, 0xFFF59E0B, 0xFF22D3EE},
                         null));
             }
 

@@ -77,7 +77,10 @@ final class SpeedometerView extends View {
     private boolean compact;
     private boolean swipeEnabled = true;
     private int accent = 0xFF22D3EE;
-    private int secondaryAccent = 0xFFEC4899;
+    private int secondaryAccent = 0xFF38BDF8;
+    private int maxSpeedOverride = -1;
+    private String unitOverride = null;
+    private float redlineFraction = 0.85f;
 
     private float targetKmh;
     private float shownKmh;
@@ -172,9 +175,23 @@ final class SpeedometerView extends View {
         this.swipeEnabled = enabled;
     }
 
+    void applyVehicleProfile(VehicleProfile vp) {
+        if (vp == null) return;
+        this.maxSpeedOverride = vp.maxSpeed;
+        this.unitOverride = vp.unitLabel();
+        this.redlineFraction = vp.redlineFraction();
+        invalidate();
+    }
+
+    int effectiveMaxSpeed() {
+        return maxSpeedOverride > 0 ? maxSpeedOverride : prefs.gaugeMaxKmh();
+    }
+
     void setSpeed(float kmh) {
-        float maxKmh = prefs.gaugeMaxKmh();
-        float clamped = Math.max(0f, Math.min(maxKmh, kmh));
+        VehicleProfile vp = prefs.activeVehicleProfile();
+        float display = vp.formatSpeedValue(kmh);
+        float maxVal = effectiveMaxSpeed();
+        float clamped = Math.max(0f, Math.min(maxVal, display));
         if (Math.abs(clamped - targetKmh) > 0.1f) {
             targetKmh = clamped;
             postInvalidateOnAnimation();
@@ -247,33 +264,50 @@ final class SpeedometerView extends View {
 
     private void showQuickPicker() {
         Context ctx = getContext();
-        if (ctx == null) return;
+        if (!(ctx instanceof android.app.Activity)) return;
+        android.app.Activity act = (android.app.Activity) ctx;
+        SakuraDialog d = new SakuraDialog(act, "Velocímetro", style.label, "Escala y unidad del vehículo", 0.52f);
         Style[] all = Style.values();
-        String[] labels = new String[all.length + 2];
-        for (int i = 0; i < all.length; i++) {
-            labels[i] = (all[i] == style ? "● " : "○ ") + all[i].label;
+        for (int i = 0; i < all.length; i += 2) {
+            android.widget.LinearLayout row = d.row();
+            final Style s1 = all[i];
+            android.widget.Button b1 = d.button(s1.label, UiPalette.accent, v -> {
+                setStyle(s1, true, true);
+                d.dismiss();
+            });
+            d.select(b1, s1 == style, UiPalette.accent);
+            d.add(row, b1);
+            if (i + 1 < all.length) {
+                final Style s2 = all[i + 1];
+                android.widget.Button b2 = d.button(s2.label, UiPalette.accent, v -> {
+                    setStyle(s2, true, true);
+                    d.dismiss();
+                });
+                d.select(b2, s2 == style, UiPalette.accent);
+                d.add(row, b2);
+            }
         }
-        boolean mph = prefs.speedUnitMph();
-        labels[all.length] = "Unidad: " + (mph ? "mph (cambiar a km/h)" : "km/h (cambiar a mph)");
-        int max = prefs.gaugeMaxKmh();
-        int nextMax = max == 160 ? 200 : (max == 200 ? 240 : 160);
-        labels[all.length + 1] = "Escala máx.: " + max + " → cambiar a " + nextMax + " km/h";
-
-        new AlertDialog.Builder(ctx)
-                .setTitle("Velocímetro · " + style.label)
-                .setItems(labels, (dlg, which) -> {
-                    if (which < all.length) {
-                        setStyle(all[which], true, true);
-                    } else if (which == all.length) {
-                        prefs.setSpeedUnitMph(!mph);
-                        invalidate();
-                    } else {
-                        prefs.setGaugeMaxKmh(nextMax);
-                        invalidate();
-                    }
-                })
-                .setNegativeButton("Cerrar", null)
-                .show();
+        VehicleProfile vp = prefs.activeVehicleProfile();
+        android.widget.LinearLayout optRow = d.row();
+        android.widget.Button unitBtn = d.button("Unidad: " + vp.unitLabel(), 0xFF10B981, v -> {
+            prefs.saveVehicleProfile(new VehicleProfile(vp.vehicleId, vp.maxSpeed, !vp.useMph,
+                    vp.maxRpm, vp.redlineRpm, vp.speedSource, vp.calibPct, vp.calibOffset));
+            applyVehicleProfile(prefs.activeVehicleProfile());
+            d.dismiss();
+        });
+        int[] scales = VehicleProfile.SPEED_SCALES;
+        int curIdx = 0;
+        for (int i = 0; i < scales.length; i++) if (scales[i] == vp.maxSpeed) curIdx = i;
+        final int nextMax = scales[(curIdx + 1) % scales.length];
+        android.widget.Button scaleBtn = d.button("Máx: " + vp.maxSpeed + " → " + nextMax, 0xFF0EA5E9, v -> {
+            prefs.saveVehicleProfile(new VehicleProfile(vp.vehicleId, nextMax, vp.useMph,
+                    vp.maxRpm, vp.redlineRpm, vp.speedSource, vp.calibPct, vp.calibOffset));
+            applyVehicleProfile(prefs.activeVehicleProfile());
+            d.dismiss();
+        });
+        d.add(optRow, unitBtn);
+        d.add(optRow, scaleBtn);
+        d.show();
     }
 
     @Override
@@ -298,12 +332,12 @@ final class SpeedometerView extends View {
             anim = true;
         }
 
-        boolean mph = prefs.speedUnitMph();
-        float maxKmh = prefs.gaugeMaxKmh();
-        float frac = Math.max(0f, Math.min(1f, shownKmh / Math.max(1f, maxKmh)));
-        int displayVal = Math.round(mph ? shownKmh * KMH_TO_MPH : shownKmh);
-        String unit = mph ? "mph" : "km/h";
-        int displayMax = Math.round(mph ? maxKmh * KMH_TO_MPH : maxKmh);
+        VehicleProfile vp = prefs.activeVehicleProfile();
+        int maxVal = effectiveMaxSpeed();
+        float frac = Math.max(0f, Math.min(1f, shownKmh / Math.max(1f, maxVal)));
+        int displayVal = Math.round(shownKmh);
+        String unit = unitOverride != null ? unitOverride : vp.unitLabel();
+        int displayMax = maxVal;
 
         float cx = w / 2f;
         float cy = h / 2f;
@@ -402,13 +436,14 @@ final class SpeedometerView extends View {
         float sw = Math.max(3f, r * 0.065f);
         box.set(cx - r, cy - r, cx + r, cy + r);
 
-        // Arco base + zona roja final (ultimo 20%)
+        // Arco base + zona roja dinamica segun redlineFraction del vehiculo
+        float okPart = Math.max(0.55f, Math.min(0.92f, redlineFraction));
         pArc.setShader(null);
         pArc.setStrokeWidth(sw);
         pArc.setColor(trackColor());
-        c.drawArc(box, START_DEG, SWEEP_DEG * 0.8f, false, pArc);
+        c.drawArc(box, START_DEG, SWEEP_DEG * okPart, false, pArc);
         pArc.setColor(0xFFEF4444);
-        c.drawArc(box, START_DEG + SWEEP_DEG * 0.8f, SWEEP_DEG * 0.2f, false, pArc);
+        c.drawArc(box, START_DEG + SWEEP_DEG * okPart, SWEEP_DEG * (1f - okPart), false, pArc);
 
         // Marcas cada 10%
         pTick.setStrokeWidth(Math.max(1.5f, r * 0.02f));

@@ -427,7 +427,7 @@ final class SoundStageHome extends FrameLayout implements ThemeOverlay, McuAudio
         LinearLayout pLeft = new LinearLayout(a);
         pLeft.setOrientation(LinearLayout.VERTICAL);
         pLeft.setPadding(p, p, p, p);
-        pLeft.setBackground(new TuningDrawables.PanelDrawable(carbon, false, carbon, 0xEE182030, 0xEE0B0E16, 0xFF00F0FF, 0xFFFF007A, sp.px(14)));
+        pLeft.setBackground(new TuningDrawables.PanelDrawable(carbon, false, carbon, 0xEE182030, 0xEE0B0E16, 0xFF00F0FF, 0xFF0EA5E9, sp.px(14)));
         pLeft.addView(gauge, new LinearLayout.LayoutParams(-1, 0, 1f));
         pLeft.addView(odoRow, new LinearLayout.LayoutParams(-1, sp.px(24)));
         shell.addView(pLeft, lpMargin(0, 1.0f, sp.px(8)));
@@ -435,7 +435,7 @@ final class SoundStageHome extends FrameLayout implements ThemeOverlay, McuAudio
         LinearLayout pMid = new LinearLayout(a);
         pMid.setOrientation(LinearLayout.VERTICAL);
         pMid.setPadding(p, p, p, p);
-        pMid.setBackground(new TuningDrawables.PanelDrawable(carbon, false, carbon, 0xEE182030, 0xEE0B0E16, 0xFFFF007A, 0xFF00F0FF, sp.px(14)));
+        pMid.setBackground(new TuningDrawables.PanelDrawable(carbon, false, carbon, 0xEE182030, 0xEE0B0E16, 0xFF0EA5E9, 0xFF00F0FF, sp.px(14)));
         LinearLayout topM = new LinearLayout(a);
         topM.setOrientation(LinearLayout.HORIZONTAL);
         topM.addView(cover, new LinearLayout.LayoutParams(sp.px(74), sp.px(74)));
@@ -476,7 +476,7 @@ final class SoundStageHome extends FrameLayout implements ThemeOverlay, McuAudio
         if (bg != null) bgView.setImageBitmap(bg);
 
         int glowA = isCarbon ? 0xFFFF1E42 : 0xFF00F0FF;
-        int glowB = isCarbon ? 0xFF39FF14 : 0xFFFF007A;
+        int glowB = isCarbon ? 0xFF39FF14 : 0xFF0EA5E9;
         int amber = 0xFFFFB703;
         boolean slanted = !isCarbon;
 
@@ -493,7 +493,7 @@ final class SoundStageHome extends FrameLayout implements ThemeOverlay, McuAudio
         gauge.bindTheme(ThemeConfig.STYLE_SOUND_STAGE,
                 isCarbon ? SpeedometerView.Style.DIAL : SpeedometerView.Style.SPL_RING,
                 isCarbon ? 0xFFFFB703 : 0xFF00F0FF,
-                isCarbon ? 0xFFFF1E42 : 0xFFFF007A,
+                isCarbon ? 0xFFFF1E42 : 0xFF0EA5E9,
                 false);
 
         if (!hasArt) {
@@ -507,7 +507,7 @@ final class SoundStageHome extends FrameLayout implements ThemeOverlay, McuAudio
 
         // Botones metalicos transporte & fuente
         prevBtn.setBackground(new TuningDrawables.MetalButtonDrawable(slanted, 0xEE2B3340, 0xEE11161F, 0xAAFFFFFF, glowA, glowA, sp.px(8), 0.35f));
-        playBtn.setBackground(new TuningDrawables.MetalButtonDrawable(slanted, isCarbon ? 0xFFFF2E55 : 0xFFFF1E8C, isCarbon ? 0xFFA60D2A : 0xFF7B0C5E, 0xFFFFFFFF, glowA, isCarbon ? 0xFFFF1E42 : 0xFFFF007A, sp.px(10), 0.9f));
+        playBtn.setBackground(new TuningDrawables.MetalButtonDrawable(slanted, isCarbon ? 0xFFFF2E55 : 0xFFFF1E8C, isCarbon ? 0xFFA60D2A : 0xFF7B0C5E, 0xFFFFFFFF, glowA, isCarbon ? 0xFFFF1E42 : 0xFF0EA5E9, sp.px(10), 0.9f));
         nextBtn.setBackground(new TuningDrawables.MetalButtonDrawable(slanted, 0xEE2B3340, 0xEE11161F, glowB, 0xAAFFFFFF, glowB, sp.px(8), 0.35f));
 
         srcBt.setBackground(new TuningDrawables.MetalButtonDrawable(slanted, 0xEE252C38, 0xEE11151D, glowA, 0x66FFFFFF, glowA, sp.px(8), 0.25f));

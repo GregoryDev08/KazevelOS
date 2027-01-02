@@ -36,7 +36,7 @@ final class AlarmHomeWidget extends LinearLayout implements SppRemoteService.Ala
 
     private String styleKey = ThemeConfig.STYLE_CLASSIC;
     private int unlockColor = 0xFF10B981;
-    private int lockColor = 0xFFEC4899;
+    private int lockColor = 0xFF38BDF8;
     private int bgFill = 0xCC0B1220;
     private int borderColor = 0x6638BDF8;
     private int dividerColor = 0x33FFFFFF;
@@ -137,7 +137,7 @@ final class AlarmHomeWidget extends LinearLayout implements SppRemoteService.Ala
             borderColor = 0xBB00F0FF;
             dividerColor = 0x55FF2A85;
             unlockColor = 0xFF00F0FF;
-            lockColor = 0xFFFF2A85;
+            lockColor = 0xFF06B6D4;
             defX = 42.6f;
             defY = 85.0f;
             radiusDp = 16f;
@@ -155,7 +155,7 @@ final class AlarmHomeWidget extends LinearLayout implements SppRemoteService.Ala
             borderColor = 0x8838BDF8;
             dividerColor = 0x33FFFFFF;
             unlockColor = 0xFF10B981;
-            lockColor = 0xFFEC4899;
+            lockColor = 0xFF38BDF8;
             defX = 77.4f;
             defY = 76.2f;
             radiusDp = 20f;
@@ -183,7 +183,7 @@ final class AlarmHomeWidget extends LinearLayout implements SppRemoteService.Ala
             borderColor = 0x99EC4899;
             dividerColor = 0x33FFFFFF;
             unlockColor = 0xFF10B981;
-            lockColor = 0xFFEC4899;
+            lockColor = 0xFF38BDF8;
             defX = 37.6f;
             defY = 12.2f;
         }
@@ -216,7 +216,7 @@ final class AlarmHomeWidget extends LinearLayout implements SppRemoteService.Ala
     private void updateAvailability(boolean ready) {
         // Incluso sin conexión SPP mostramos un tinte suave para distinguir Abrir (verde) de Cerrar (rosa).
         int unlockTint = ready ? unlockColor : (lightTheme ? 0x99059669 : 0xAA34D399);
-        int lockTint = ready ? lockColor : (lightTheme ? 0x99E11D48 : 0xAAF472B6);
+        int lockTint = ready ? lockColor : (lightTheme ? 0x99E11D48 : 0xAA38BDF8);
         btnUnlock.setColorFilter(unlockTint);
         btnLock.setColorFilter(lockTint);
         setAlpha(ready ? 1.0f : 0.85f);

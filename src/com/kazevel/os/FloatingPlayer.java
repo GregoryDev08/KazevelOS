@@ -167,7 +167,7 @@ final class FloatingPlayer implements NowPlaying.Listener {
         panel.addView(info, new LinearLayout.LayoutParams(px(164), -2));
 
         panel.addView(button(R.drawable.ic_prev, 0x66FFFFFF, 14, v -> music.skip(false)), cell(50));
-        play = button(R.drawable.ic_play, 0xFFEC4899, 15, v -> music.playPause());
+        play = button(R.drawable.ic_play, 0xFF38BDF8, 15, v -> music.playPause());
         panel.addView(play, cell(58));
         panel.addView(button(R.drawable.ic_next, 0x66FFFFFF, 14, v -> music.skip(true)), cell(50));
 
@@ -376,7 +376,7 @@ final class FloatingPlayer implements NowPlaying.Listener {
             }
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(r * 0.1f);
-            p.setColor(0xFFEC4899);
+            p.setColor(0xFF38BDF8);
             c.drawCircle(cx, cy, r - r * 0.05f, p);
         }
     }

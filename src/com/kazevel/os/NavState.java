@@ -57,12 +57,18 @@ final class NavState {
         final String text;
         final String street;
         final String icon;
+        final String lanesHint;
         final int index;
 
         Step(String text, String street, String icon, int index) {
+            this(text, street, icon, "↑ ↑ ↑", index);
+        }
+
+        Step(String text, String street, String icon, String lanesHint, int index) {
             this.text = text;
             this.street = street;
             this.icon = icon;
+            this.lanesHint = lanesHint == null ? "↑ ↑ ↑" : lanesHint;
             this.index = index;
         }
     }
@@ -140,6 +146,7 @@ final class NavState {
     private String nextIcon = "⬆";
     private String nextDist = "";
     private String nextStreet = "";
+    private String nextLanes = "↑ ↑ ↑";
     private String status = "";
     private Location last;
     private long lastRouteRequest;
@@ -177,6 +184,22 @@ final class NavState {
     String nextManeuverIcon() { return nextIcon; }
     String nextManeuverDistance() { return nextDist; }
     String nextManeuverStreet() { return nextStreet; }
+    String nextManeuverLanes() { return nextLanes; }
+
+    Location lastLocation() {
+        if (last != null) return last;
+        if (p.contains("last_lat") && p.contains("last_lon")) {
+            double lat = Double.longBitsToDouble(p.getLong("last_lat", 0L));
+            double lon = Double.longBitsToDouble(p.getLong("last_lon", 0L));
+            if (Math.abs(lat) > 0.0001 || Math.abs(lon) > 0.0001) {
+                Location l = new Location("cached");
+                l.setLatitude(lat);
+                l.setLongitude(lon);
+                return l;
+            }
+        }
+        return null;
+    }
     double remainingMeters() { return remainingMeters >= 0 ? remainingMeters : routeMeters; }
     double remainingSeconds() { return remainingSeconds >= 0 ? remainingSeconds : routeSeconds; }
 
@@ -282,6 +305,10 @@ final class NavState {
         if (l == null) return;
         boolean first = last == null;
         last = new Location(l);
+        p.edit()
+                .putLong("last_lat", Double.doubleToRawLongBits(l.getLatitude()))
+                .putLong("last_lon", Double.doubleToRawLongBits(l.getLongitude()))
+                .apply();
         checkNearbyIncidents(l);
         if (destination == null) return;
 
@@ -417,56 +444,58 @@ final class NavState {
     private void requestRoute() {
         final Place to = destination;
         if (to == null || routing) return;
-        if (last == null) {
-            status = "esperando señal GPS";
-            return;
+        Location origin = lastLocation();
+        final double startLat;
+        final double startLon;
+        final boolean approxOrigin;
+        if (origin != null) {
+            startLat = origin.getLatitude();
+            startLon = origin.getLongitude();
+            approxOrigin = "cached".equals(origin.getProvider());
+        } else {
+            // Ultimo respaldo para no bloquear el trazado si el radio aun no fija GPS en frio
+            startLat = -0.9352;
+            startLon = -78.6155;
+            approxOrigin = true;
         }
         lastRouteRequest = SystemClock.elapsedRealtime();
         routing = true;
+        status = approxOrigin ? "calculando ruta (ubicación aproximada)…" : "calculando ruta…";
         final int id = ++requestId;
-        final String url = ROUTE_URL + last.getLongitude() + "," + last.getLatitude() + ";" + to.lon + "," + to.lat
-                + "?alternatives=true&overview=full&geometries=geojson&steps=true";
         new Thread(() -> {
             final List<RouteOption> foundRoutes = new ArrayList<>();
             String error = "";
             try {
-                JSONArray routes = new JSONObject(download(url)).getJSONArray("routes");
-                int max = Math.min(3, routes.length());
+                List<NavApiClient.RouteResult> apiRoutes =
+                        NavApiClient.fetchRoutes(startLat, startLon, to.lat, to.lon);
+                int max = Math.min(3, apiRoutes.size());
                 for (int ri = 0; ri < max; ri++) {
-                    JSONObject r = routes.getJSONObject(ri);
-                    double seconds = r.getDouble("duration");
-                    double meters = r.getDouble("distance");
+                    NavApiClient.RouteResult rr = apiRoutes.get(ri);
                     List<GeoPoint> points = new ArrayList<>();
-                    List<Step> foundSteps = new ArrayList<>();
-                    String via = "";
-                    JSONArray legs = r.getJSONArray("legs");
-                    for (int i = 0; i < legs.length(); i++) {
-                        JSONObject leg = legs.getJSONObject(i);
-                        if (via.isEmpty()) via = leg.optString("summary", "");
-                        JSONArray st = leg.getJSONArray("steps");
-                        for (int k = 0; k < st.length(); k++) {
-                            JSONObject step = st.getJSONObject(k);
-                            if (k > 0) {
-                                String[] desc = describeDetailed(step);
-                                foundSteps.add(new Step(desc[0], desc[1], desc[2], Math.max(0, points.size() - 1)));
-                            }
-                            JSONArray c = step.getJSONObject("geometry").getJSONArray("coordinates");
-                            for (int n = points.isEmpty() ? 0 : 1; n < c.length(); n++) {
-                                JSONArray xy = c.getJSONArray(n);
-                                points.add(new GeoPoint(xy.getDouble(1), xy.getDouble(0)));
-                            }
-                        }
+                    for (NavApiClient.LatLon ll : rr.points) {
+                        points.add(new GeoPoint(ll.lat, ll.lon));
                     }
-                    if (points.size() > 1) {
-                        foundRoutes.add(new RouteOption(points, foundSteps, meters, seconds,
-                                via.isEmpty() ? ("Ruta " + (ri + 1)) : via));
+                    List<Step> foundSteps = new ArrayList<>();
+                    for (int k = 0; k < rr.steps.size(); k++) {
+                        NavApiClient.RouteStep st = rr.steps.get(k);
+                        int approxIdx = rr.steps.size() <= 1 ? 0
+                                : Math.min(points.size() - 1, (k * points.size()) / rr.steps.size());
+                        String icon = maneuverIconFor(st.maneuverType, st.modifier);
+                        foundSteps.add(new Step(st.instruction, st.roadName, icon, st.lanesHint, approxIdx));
+                    }
+                    String via = (rr.steps.size() > 1 && !rr.steps.get(1).roadName.isEmpty())
+                            ? rr.steps.get(1).roadName
+                            : rr.provider;
+                    if (points.size() >= 2) {
+                        foundRoutes.add(new RouteOption(points, foundSteps, rr.distanceM, rr.durationS, via));
                     }
                 }
-            } catch (IOException e) {
-                error = "sin internet";
-            } catch (JSONException e) {
-                Log.w(TAG, "respuesta de ruta no valida", e);
-                error = "no se encontró ruta";
+                if (foundRoutes.isEmpty()) {
+                    error = "no se encontró ruta vehicular";
+                }
+            } catch (Throwable e) {
+                Log.w(TAG, "error ruteo real", e);
+                error = "sin conexión de ruteo";
             }
             final String err = error;
             main.post(() -> {
@@ -477,12 +506,26 @@ final class NavState {
                     alternatives.clear();
                     alternatives.addAll(foundRoutes);
                     selectAlternative(0);
+                    if (!foundRoutes.get(0).steps.isEmpty()) {
+                        nextLanes = foundRoutes.get(0).steps.get(0).lanesHint;
+                    }
                 } else {
                     changed();
                 }
             });
         }, "route").start();
         changed();
+    }
+
+    private static String maneuverIconFor(String type, String mod) {
+        if ("arrive".equals(type)) return "🏁";
+        if ("roundabout".equals(type) || "rotary".equals(type)) return "↺";
+        if (mod != null) {
+            if (mod.contains("uturn")) return "↩";
+            if (mod.contains("left")) return "↰";
+            if (mod.contains("right")) return "↱";
+        }
+        return "⬆";
     }
 
     /** Devuelve {texto completo, nombre de calle, ícono direccional}. */
@@ -583,29 +626,25 @@ final class NavState {
     }
 
     void search(final String query, final Location near, final Results out) {
+        final Location bias = near != null ? near : lastLocation();
         new Thread(() -> {
             final List<Place> places = new ArrayList<>();
             String error = null;
             try {
-                String url = SEARCH_URL + "?format=json&limit=15&accept-language=es&q="
-                        + URLEncoder.encode(query, "UTF-8");
-                if (near != null) {
-                    double lat = Math.round(near.getLatitude() * 10) / 10.0;
-                    double lon = Math.round(near.getLongitude() * 10) / 10.0;
-                    url += "&viewbox=" + (lon - 0.5) + "," + (lat + 0.5) + "," + (lon + 0.5) + "," + (lat - 0.5);
-                }
-                JSONArray a = new JSONArray(download(url));
-                for (int i = 0; i < a.length(); i++) {
-                    JSONObject o = a.getJSONObject(i);
-                    String name = o.getString("display_name");
+                Double nLat = bias != null ? bias.getLatitude() : null;
+                Double nLon = bias != null ? bias.getLongitude() : null;
+                List<NavApiClient.GeoPlace> found = NavApiClient.geocode(query, nLat, nLon, 10);
+                for (NavApiClient.GeoPlace gp : found) {
+                    String full = gp.subtitle.isEmpty() ? gp.name : (gp.name + ", " + gp.subtitle);
                     boolean repeated = false;
-                    for (Place pl : places) repeated |= pl.name.equalsIgnoreCase(name);
-                    if (!repeated) places.add(new Place(name, o.getDouble("lat"), o.getDouble("lon")));
+                    for (Place pl : places) repeated |= pl.name.equalsIgnoreCase(full);
+                    if (!repeated) places.add(new Place(full, gp.lat, gp.lon));
                 }
-            } catch (IOException e) {
-                error = "Sin internet: usa un lugar guardado, mapa offline o mantén pulsado el mapa.";
-            } catch (JSONException e) {
-                error = "No se pudo leer la respuesta de la búsqueda.";
+                if (places.isEmpty()) {
+                    error = "Sin resultados para \"" + query + "\".";
+                }
+            } catch (Throwable e) {
+                error = "Sin conexión: usa un lugar guardado, mapa offline o mantén pulsado el mapa.";
             }
             final String err = error;
             main.post(() -> out.onResults(places, err));

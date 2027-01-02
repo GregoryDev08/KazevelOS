@@ -364,7 +364,7 @@ public class WebHomeActivity extends Activity implements NowPlaying.Listener, Lo
 
     private void styleRound(ImageButton b) {
         StateListDrawable s = new StateListDrawable();
-        s.addState(new int[]{android.R.attr.state_pressed}, oval(0xCCFF4D8D));
+        s.addState(new int[]{android.R.attr.state_pressed}, oval(0xCC0EA5E9));
         s.addState(new int[]{}, oval(0xCC101534));
         b.setBackground(s);
     }

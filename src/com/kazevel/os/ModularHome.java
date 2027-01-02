@@ -192,7 +192,7 @@ final class ModularHome extends FrameLayout implements ThemeOverlay, McuAudio.Vo
         int bgBot = light ? 0xFFE2E8F0 : (PRESET_AUDIO.equals(preset) ? 0xFF120B1F : 0xFF0E1729);
         int cardFill = light ? 0xEEFFFFFF : 0xCC0F172A;
         int cardStroke = light ? 0xFFCBD5E1 : (PRESET_AUDIO.equals(preset) ? 0x55FF2E63 : 0x4438BDF8);
-        int accent = PRESET_AUDIO.equals(preset) ? 0xFFFF2E63 : (light ? 0xFFDC2626 : 0xFF38BDF8);
+        int accent = PRESET_AUDIO.equals(preset) ? 0xFF06B6D4 : (light ? 0xFFDC2626 : 0xFF38BDF8);
         int secAccent = light ? 0xFF0284C7 : 0xFF22D3EE;
         int txtMain = light ? 0xFF0F172A : Color.WHITE;
         int txtSub = light ? 0xFF475569 : 0xFF94A3B8;
@@ -262,7 +262,7 @@ final class ModularHome extends FrameLayout implements ThemeOverlay, McuAudio.Vo
                         }
                     }));
             dockBar.addView(spacer(sp.px(6)));
-            dockBar.addView(alarmDockBtn(R.drawable.tb_lock, 0xFFEC4899,
+            dockBar.addView(alarmDockBtn(R.drawable.tb_lock, 0xFF38BDF8,
                     v -> {
                         if (!SppRemoteService.sendAlarmCommand("lock")) {
                             Toast.makeText(a, SppRemoteService.alarmStatusReason(), Toast.LENGTH_SHORT).show();
@@ -549,7 +549,7 @@ final class ModularHome extends FrameLayout implements ThemeOverlay, McuAudio.Vo
             mapArrow.setVisibility(GONE);
             tap.setVisibility(GONE);
             if (inlineVideo != null) inlineVideo.activate();
-            tabVid.setBackground(roundRect(0xDDFF2A54, 0x66FFFFFF, sp.px(10)));
+            tabVid.setBackground(roundRect(0xDD0284C7, 0x66FFFFFF, sp.px(10)));
             tabMap.setBackground(roundRect(0xCC0F172A, stroke, sp.px(10)));
         });
         topSwitch.addView(tabMap, new LinearLayout.LayoutParams(0, sp.px(32), 1.15f));

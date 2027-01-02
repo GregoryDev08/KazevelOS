@@ -19,9 +19,8 @@ final class PhoneBridgeStore {
     static final int MAX_NOTIFS = 30;
     static final String[] QUICK_REPLIES = {
             "Voy manejando",
-            "Ya llego",
-            "Te llamo luego",
-            "OK"
+            "Llego en 10 min",
+            "Te llamo luego"
     };
 
     static final class PhoneState {
@@ -35,10 +34,28 @@ final class PhoneBridgeStore {
         final boolean torchOn;
         final boolean dndOn;
         final String ringerMode;
+        final boolean wifiOn;
+        final boolean mobileDataOn;
+        final boolean hotspotOn;
+        final boolean airplaneOn;
+        final boolean btOn;
+        final boolean nfcOn;
+        final boolean locationOn;
+        final boolean autoSyncOn;
+        final boolean batterySaverOn;
+        final boolean autoRotateOn;
+        final boolean darkModeOn;
+        final int brightnessPct;
+        final int mediaVolPct;
+        final int hotspotClients;
         final long receivedAtMs;
 
         PhoneState(int battery, boolean charging, String net, String operator, String name,
-                   long phoneTimeMs, String tzId, boolean torchOn, boolean dndOn, String ringerMode) {
+                   long phoneTimeMs, String tzId, boolean torchOn, boolean dndOn, String ringerMode,
+                   boolean wifiOn, boolean mobileDataOn, boolean hotspotOn, boolean airplaneOn,
+                   boolean btOn, boolean nfcOn, boolean locationOn, boolean autoSyncOn,
+                   boolean batterySaverOn, boolean autoRotateOn, boolean darkModeOn,
+                   int brightnessPct, int mediaVolPct, int hotspotClients) {
             this.battery = battery;
             this.charging = charging;
             this.net = net == null ? "" : net;
@@ -49,6 +66,20 @@ final class PhoneBridgeStore {
             this.torchOn = torchOn;
             this.dndOn = dndOn;
             this.ringerMode = (ringerMode == null || ringerMode.isEmpty()) ? "NORMAL" : ringerMode;
+            this.wifiOn = wifiOn;
+            this.mobileDataOn = mobileDataOn;
+            this.hotspotOn = hotspotOn;
+            this.airplaneOn = airplaneOn;
+            this.btOn = btOn;
+            this.nfcOn = nfcOn;
+            this.locationOn = locationOn;
+            this.autoSyncOn = autoSyncOn;
+            this.batterySaverOn = batterySaverOn;
+            this.autoRotateOn = autoRotateOn;
+            this.darkModeOn = darkModeOn;
+            this.brightnessPct = brightnessPct;
+            this.mediaVolPct = mediaVolPct;
+            this.hotspotClients = hotspotClients;
             this.receivedAtMs = System.currentTimeMillis();
         }
     }
@@ -190,7 +221,21 @@ final class PhoneBridgeStore {
                 obj.optString("tzId", ""),
                 obj.optBoolean("torchOn", false),
                 obj.optBoolean("dndOn", false),
-                obj.optString("ringerMode", "NORMAL")
+                obj.optString("ringerMode", "NORMAL"),
+                obj.optBoolean("wifiOn", false),
+                obj.optBoolean("mobileDataOn", false),
+                obj.optBoolean("hotspotOn", false),
+                obj.optBoolean("airplaneOn", false),
+                obj.optBoolean("btOn", false),
+                obj.optBoolean("nfcOn", false),
+                obj.optBoolean("locationOn", false),
+                obj.optBoolean("autoSyncOn", false),
+                obj.optBoolean("batterySaverOn", false),
+                obj.optBoolean("autoRotateOn", false),
+                obj.optBoolean("darkModeOn", false),
+                obj.optInt("brightnessPct", -1),
+                obj.optInt("mediaVolPct", -1),
+                obj.optInt("hotspotClients", 0)
         );
         notifyState();
     }

@@ -391,7 +391,7 @@ final class TuningDrawables {
                 if (i < lit) {
                     int col;
                     if (carbon) col = f < 0.55f ? 0xFF39FF14 : (f < 0.80f ? 0xFFFFB703 : 0xFFFF1E42);
-                    else col = f < 0.48f ? 0xFF00F0FF : (f < 0.82f ? 0xFFFF007A : 0xFFFFB703);
+                    else col = f < 0.48f ? 0xFF00F0FF : (f < 0.82f ? 0xFF0EA5E9 : 0xFFFFB703);
                     p.setColor(col);
                     p.setStrokeWidth(baseStroke * 2.1f);
                     p.setAlpha(68);
@@ -562,7 +562,7 @@ final class TuningDrawables {
                         if (carbon) {
                             color = fr < 0.50f ? 0xFF39FF14 : (fr < 0.78f ? 0xFFFFB703 : 0xFFFF1E42);
                         } else {
-                            color = fc < 0.35f ? 0xFF00F0FF : (fc < 0.72f ? 0xFFFF007A : 0xFFFFB703);
+                            color = fc < 0.35f ? 0xFF00F0FF : (fc < 0.72f ? 0xFF0EA5E9 : 0xFFFFB703);
                         }
                         boolean isPeak = (row == peakRow && row >= litRows);
                         p.setColor(color);

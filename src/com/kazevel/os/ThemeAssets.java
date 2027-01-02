@@ -6,16 +6,17 @@ import android.graphics.BitmapFactory;
 import android.util.LruCache;
 
 import java.io.InputStream;
+import java.util.Map;
 
 /**
- * Cargador ligero de assets visuales en {@code assets/themes/} (fondos 3D, sprites metalicos
- * y miniaturas de temas para el carrusel del Centro de Control).
+ * Cargador ligero de assets visuales en {@code assets/themes/} con liberacion explicita
+ * al cambiar de tema para evitar OOM en radios Android con 2-4 GB de RAM.
  */
 final class ThemeAssets {
 
     private static final String DIR = "themes/";
-    // Cache en memoria acotada (~6 MB) para hardware automotriz AC8227L (1-2 GB RAM)
-    private static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>(6 * 1024) {
+    // Cache acotada (~10 MB) para equilibrar nitidez y baja huella de memoria
+    private static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>(10 * 1024) {
         @Override
         protected int sizeOf(String key, Bitmap value) {
             return Math.max(1, value.getByteCount() / 1024);
@@ -46,7 +47,7 @@ final class ThemeAssets {
     }
 
     static Bitmap loadScaled(Context ctx, String fileName, int reqW, int reqH) {
-        if (ctx == null || fileName == null || reqW <= 0 || reqH <= 0) return null;
+        if (ctx == null || fileName == null || fileName.isEmpty() || reqW <= 0 || reqH <= 0) return null;
         String key = fileName + "@" + reqW + "x" + reqH;
         synchronized (CACHE) {
             Bitmap cached = CACHE.get(key);
@@ -65,7 +66,10 @@ final class ThemeAssets {
             }
             BitmapFactory.Options opts = new BitmapFactory.Options();
             opts.inSampleSize = sample;
-            opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
+            opts.inPreferredConfig = Bitmap.Config.RGB_565; // 2x menos RAM para fondos opacos
+            if (fileName.startsWith("hw_") || fileName.startsWith("prop_")) {
+                opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
+            }
             Bitmap bmp;
             try (InputStream is2 = ctx.getAssets().open(DIR + fileName)) {
                 bmp = BitmapFactory.decodeStream(is2, null, opts);
@@ -81,19 +85,30 @@ final class ThemeAssets {
         }
     }
 
-    static String thumbFileForTheme(String themeId, String soundStageMood) {
-        if (ThemeConfig.STYLE_SOUND_STAGE.equals(themeId)) {
-            return "spl_carbon".equals(soundStageMood)
-                    ? "thumb_sound_stage_carbon.webp"
-                    : "thumb_sound_stage_pro.webp";
+    /** Libera fondos pesados de temas anteriores cuando el usuario cambia de tema. */
+    static void clearBackgroundCache() {
+        synchronized (CACHE) {
+            Map<String, Bitmap> snap = CACHE.snapshot();
+            for (String k : snap.keySet()) {
+                if (k.startsWith("bg_") || k.startsWith("tex_")) {
+                    CACHE.remove(k);
+                }
+            }
         }
-        if (ThemeConfig.STYLE_RETRO.equals(themeId)) {
-            themeId = ThemeConfig.STYLE_HIGHWAY;
-        }
-        return "thumb_" + themeId + ".webp";
     }
 
-    static Bitmap thumbForTheme(Context ctx, String themeId, String soundStageMood) {
-        return load(ctx, thumbFileForTheme(themeId, soundStageMood));
+    static void trimAll() {
+        synchronized (CACHE) {
+            CACHE.evictAll();
+        }
+    }
+
+    static String thumbFileForTheme(String themeId, String ignoredLegacyMood) {
+        String id = ThemeConfig.normalizeStyleId(themeId, "", ignoredLegacyMood, "");
+        return "thumb_" + id + ".webp";
+    }
+
+    static Bitmap thumbForTheme(Context ctx, String themeId, String ignoredLegacyMood) {
+        return load(ctx, thumbFileForTheme(themeId, ignoredLegacyMood));
     }
 }

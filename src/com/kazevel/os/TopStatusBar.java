@@ -326,8 +326,7 @@ final class TopStatusBar implements PhoneBridgeStore.Listener {
     }
 
     private void refreshThemeStyle() {
-        String style = new LauncherPrefs(ctx).themeStyle();
-        boolean light = ThemeConfig.STYLE_LUXURY.equals(style);
+        boolean light = ThemeTokens.isLightMode(ctx);
         if (styleInitialized && light == lastLightTheme) return;
         styleInitialized = true;
         lastLightTheme = light;
@@ -351,8 +350,8 @@ final class TopStatusBar implements PhoneBridgeStore.Listener {
         if (ivUsb2 != null) ivUsb2.setColorFilter(fg);
         if (tvUsb1 != null) tvUsb1.setTextColor(fg);
         if (tvUsb2 != null) tvUsb2.setTextColor(fg);
-        if (ivBell != null) ivBell.setColorFilter(0xFFEC4899);
-        if (tvBellCount != null) tvBellCount.setTextColor(0xFFEC4899);
+        if (ivBell != null) ivBell.setColorFilter(0xFF38BDF8);
+        if (tvBellCount != null) tvBellCount.setTextColor(0xFF38BDF8);
         if (ivPhoneBat != null) ivPhoneBat.setColorFilter(fg);
         if (tvPhoneBat != null) tvPhoneBat.setTextColor(fg);
         if (clockPill != null) clockPill.setBackground(liquidGlassCapsule(px(22), false));

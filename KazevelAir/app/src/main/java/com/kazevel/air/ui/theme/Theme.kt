@@ -21,7 +21,7 @@ object KazevelColors {
 
     val Cyan = Color(0xFF22D3EE)
     val CyanDim = Color(0x2822D3EE)
-    val Pink = Color(0xFFEC4899)
+    val Pink = Color(0xFF0EA5E9)
     val PinkDim = Color(0x28EC4899)
     val Emerald = Color(0xFF10B981)
     val EmeraldDim = Color(0x2810B981)

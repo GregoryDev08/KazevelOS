@@ -78,15 +78,11 @@ final class MiniMap {
     MiniMap(Context c, FrameLayout container, boolean mini) {
         this.mini = mini;
         ctx = c.getApplicationContext();
-        // Con Waze o Google Maps como navegador no se carga el mapa propio (ahorra memoria): se muestra la
-        // tarjeta con la maniobra y el tiempo restante que publica esa app.
-        if (mini && WazeCard.enabled(ctx)) {
-            WazeCard.attach(c, container, mini && container.getTag() == null ? 56 : 12);
-            return;
-        }
+        // Regla universal: SIEMPRE se muestra el mapa nativo Kazevel OS con la ruta activa
+        // (nativa o sincronizada desde Waze/Google Maps). Al tocar se abre el navegador elegido.
         try {
             org.osmdroid.config.IConfigurationProvider cfg = Configuration.getInstance();
-            cfg.setUserAgentValue("com.kazevel.os/11.5 (GreSoft Automotive)");
+            cfg.setUserAgentValue(NavApiClient.USER_AGENT);
             File tiles = MapStyles.tileCacheDir(ctx);
             cfg.setOsmdroidBasePath(tiles.getParentFile());
             cfg.setOsmdroidTileCache(tiles);
@@ -417,9 +413,10 @@ final class MiniMap {
     // ---------- GPS y ciclo de vida ----------
 
     void onLocation(Location l) {
-        if (map == null || l == null) return;
+        if (l == null) return;
+        if (mini) NavState.get(ctx).onLocation(l);
+        if (map == null) return;
         try {
-            if (mini) NavState.get(ctx).onLocation(l);
             if (!follow) return;
             map.getController().setCenter(new GeoPoint(l.getLatitude(), l.getLongitude()));
             if (l.hasBearing() && l.hasSpeed() && l.getSpeed() > MIN_BEARING_SPEED) {

@@ -201,7 +201,7 @@ final class HighwayRoadView extends View {
         c.drawLine(cx + roadHalfTop, hzY, cx + roadHalfBottom, h, pLine);
 
         // Rayas discontinuas proyectadas por distancia (NEAR_M .. FAR_M)
-        int dashColor = atmosphere == Atmosphere.SYNTHWAVE_80S ? 0xFFEC4899
+        int dashColor = atmosphere == Atmosphere.SYNTHWAVE_80S ? 0xFF38BDF8
                 : (atmosphere == Atmosphere.DAY_PEARL ? 0xFF334155 : 0xE6E2E8F0);
         for (float d = -phaseMeters; d < FAR_M; d += DASH_PERIOD_M) {
             float d0 = Math.max(NEAR_M, d);
@@ -280,7 +280,7 @@ final class HighwayRoadView extends View {
             roadShader = new LinearGradient(0, hzY, 0, h,
                     new int[]{0xFF120829, 0xFF0A061A}, null, Shader.TileMode.CLAMP);
             sunShader = new LinearGradient(0, hzY - h * 0.24f, 0, hzY,
-                    new int[]{0xFFFFD166, 0xFFFF5E7E, 0xFFEC4899}, null, Shader.TileMode.CLAMP);
+                    new int[]{0xFFFFD166, 0xFFFF5E7E, 0xFF38BDF8}, null, Shader.TileMode.CLAMP);
         } else if (atmosphere == Atmosphere.DAY_PEARL) {
             skyShader = new LinearGradient(0, 0, 0, hzY,
                     new int[]{0xFFCBD5E1, 0xFFE2E8F0, 0xFFF1F5F9}, null, Shader.TileMode.CLAMP);

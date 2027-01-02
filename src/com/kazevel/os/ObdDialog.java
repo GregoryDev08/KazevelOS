@@ -79,7 +79,7 @@ final class ObdDialog {
         // Fila 2 de indicadores
         LinearLayout r2 = row(a, sp.px(8));
         final TextView vLoad = gaugeCard(a, sp, r2, "CARGA MOTOR", 0xFFA855F7);
-        final TextView vThr = gaugeCard(a, sp, r2, "ACELERADOR", 0xFFEC4899);
+        final TextView vThr = gaugeCard(a, sp, r2, "ACELERADOR", 0xFF38BDF8);
         final TextView vInt = gaugeCard(a, sp, r2, "ADMISIÓN", CYAN);
         final TextView vFuel = gaugeCard(a, sp, r2, "TANQUE ECU", GREEN);
         body.addView(r2);

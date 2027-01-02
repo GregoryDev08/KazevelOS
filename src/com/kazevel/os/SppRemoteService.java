@@ -118,6 +118,10 @@ public class SppRemoteService extends Service implements NowPlaying.Listener {
         return sendRawPhoneCmd(new JSONObject(), "find_phone", "action", start ? "start" : "stop");
     }
 
+    static boolean sendPhoneUtility(String cmd) {
+        return sendPhoneUtility(cmd, "");
+    }
+
     static boolean sendPhoneUtility(String cmd, String value) {
         try {
             JSONObject json = new JSONObject().put("cmd", cmd);

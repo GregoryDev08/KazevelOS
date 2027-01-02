@@ -28,6 +28,8 @@ object FindPhoneHelper {
     private val _isRinging = MutableStateFlow(false)
     val isRinging: StateFlow<Boolean> = _isRinging.asStateFlow()
 
+    var onStoppedByUser: ((String) -> Unit)? = null
+
     private var ringtone: Ringtone? = null
     private var previousAlarmVol: Int = -1
     private var torchCameraId: String? = null
@@ -111,7 +113,11 @@ object FindPhoneHelper {
 
     fun stop(context: Context) {
         val app = context.applicationContext
-        handler.post { stopInternal(app) }
+        val wasRinging = _isRinging.value
+        handler.post {
+            stopInternal(app)
+            if (wasRinging) onStoppedByUser?.invoke("Silenciado")
+        }
     }
 
     private fun stopInternal(app: Context) {

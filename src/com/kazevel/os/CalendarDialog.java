@@ -195,7 +195,7 @@ final class CalendarDialog {
         t.setTextSize(20);
         t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         t.setTextColor(holiday ? HOLIDAY : Color.WHITE);
-        int fill = today ? 0xCCFF4D8D : 0x22FFFFFF;
+        int fill = today ? 0xCC0EA5E9 : 0x22FFFFFF;
         int stroke = holiday ? HOLIDAY : pico ? BLUE : notes ? UiPalette.accent : 0x33FFFFFF;
         t.setBackground(SakuraDialog.pill(fill, stroke, sd.px(10), sd.px(holiday || pico || today ? 2 : 1)));
         t.setClickable(true);

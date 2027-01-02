@@ -101,7 +101,7 @@ final class CoverView extends View {
             p.setShader(shader);
         } else {
             p.setShader(new LinearGradient(left, top, left + side, top + side,
-                    new int[]{0xFFEC4899, 0xFF7C3AED, 0xFF0EA5E9}, null, Shader.TileMode.CLAMP));
+                    new int[]{0xFF38BDF8, 0xFF7C3AED, 0xFF0EA5E9}, null, Shader.TileMode.CLAMP));
         }
         c.drawRoundRect(box, radius, radius, p);
         p.setShader(null);
